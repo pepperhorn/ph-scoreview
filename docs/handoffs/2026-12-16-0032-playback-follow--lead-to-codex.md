@@ -1,8 +1,8 @@
 # Handoff 0032 — Native playback follow (lead → Codex)
 
-- **Date:** 2026-12-16 · **Type:** dispatch · **Status:** open
+- **Date:** 2026-12-16 · **Type:** dispatch · **Status:** closed
 - **Ledger:** 0032 · [Spec](../specs/0032-playback-follow.md) · [Plan](../plans/0032-playback-follow.md) T1
-- **Branch:** orch/0032-playback-follow · **Worktree:** created by T3 · **PR:** draft against main
+- **Branch:** orch/0032-playback-follow · **Worktree:** created by T3 · **PR:** [#100](https://github.com/pepperhorn/ph-scoreview/pull/100)
 - **Base commit:** 8dc2588f9fdea1b31f26cf54e88e714b9ecfe9ea · **Port:** 5520 if needed
 
 ## Goal

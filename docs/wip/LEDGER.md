@@ -11,7 +11,6 @@ Next ID: 0033
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0032 | Native playback follow | ready | ci | codex/gpt-6.1-sol | orch/0032-playback-follow | [#100](https://github.com/pepperhorn/ph-scoreview/pull/100) | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-f418e0fc-b009d8fe9a757edd | thread:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-impl-r1 | specs/0032-playback-follow.md | plans/0032-playback-follow.md | handoffs/2026-12-16-0032-playback-follow--codex-to-lead.md | 2026-12-16 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
 | 0025 | Editor via private GitHub Packages + licence tooling (0003 P1/P3) | merged | human: rotate licence key → send public JWK + re-signed demo key (quick PR swaps them); then npm login to GitHub Packages + publish | codex/gpt-6.1-sol | orch/0025-editor-github-packages | https://github.com/pepperhorn/ph-scoreview/pull/93 |  | task `0025-impl-r1` / childThread `thread:delegated-task:command%3Amcp%3A51c1bb6f-63bb-41c0-a9cd-7cbd193eebe7%3Adelegate-task%3A659e21e6-7e3f-4cec-809b-062024e53050` | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md | handoffs/2026-11-11-0025-editor-github-packages--lead-to-codex.md | 2026-11-11 |
@@ -20,6 +19,7 @@ Next ID: 0033
 
 | K | Title | PR | Merged | Notes |
 |---|---|---|---|---|
+| 0032 | Native playback follow | https://github.com/pepperhorn/ph-scoreview/pull/100 | 2026-12-16 | 178bc64, independent approval and three CI passes. Playback-follow passed on main. Consumer verification separate. |
 | 0024 | [quick] Self-hosted runner switch (CI_RUNS_ON) | https://github.com/pepperhorn/ph-scoreview/pull/89 | 2026-11-12 | runner installed; t3box CPU lacks AVX2 → astro build SIGILL in test:pack; CI_RUNS_ON unset (repo public = free hosted minutes) |
 | 0030 | [quick] CI image source label (GHCR publish) | https://github.com/pepperhorn/ph-scoreview/pull/99 | 2026-11-12 | merged; ci-image publish green; switch-on: human makes package public → lead sets CI_IMAGE |
 | 0028 | [quick] WebKit hairline outline on overlapping marks (S36) | https://github.com/pepperhorn/ph-scoreview/pull/98 | 2026-11-12 | merged; --ps-mark drives pitch-head color; for 0.5.2 |
@@ -114,6 +114,8 @@ Next ID: 0033
 Last health scan: never
 
 ## Log
+
+2026-12-16 0032 ready → merged → closed — #100 at 178bc644dad952b6d975aee872f3b86b43c82a67. Chromium validation and Firefox/WebKit reader passed on reviewed head 94057863. Only ledger differs from reviewed tree. npm run test:playback-follow passed again on main. Live consumer, physical devices and release separate.
 
 2026-12-16 0032 ready — [Claude review](https://github.com/pepperhorn/ph-scoreview/pull/100#pullrequestreview-6368363144) approved 94057863e7d8b73d28b44601ef39d093da83d386. PR marked ready, waiting on three CI jobs.
 

@@ -6,12 +6,12 @@
 - **Dispatch and receiver ack:** [lead to Codex](2026-12-16-0032-playback-follow--lead-to-codex.md)
 - **Branch:** `orch/0032-playback-follow`
 - **Worktree:** `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-f418e0fc-b009d8fe9a757edd`
-- **PR:** https://github.com/pepperhorn/ph-scoreview/pull/100 (draft against `main`)
+- **PR:** https://github.com/pepperhorn/ph-scoreview/pull/100 (merged)
 - **Base commit:** fetched `origin/main` at `84b68cd7fe9d2e4b01179db8017241bf76702d58`, with dispatch `55bc07dbcc75bd5e138fb2163023377875696ffd` verified as an ancestor.
 - **Implementation commit:** `7b6f202ee6514bea4e63b11093ccc6077b3dc897`
 - **Acknowledgement commit:** `06aaf4a`
 - **Port:** validation used ephemeral loopback ports; no server remains running.
-- **Status:** closed (candidate complete; review and CI pending)
+- **Status:** closed (merged after approval and green CI)
 
 ## Goal
 Integrate the standalone playback scrolling fix for review, prove the regression on the broken base, and submit a draft PR. Review and green full CI are required before merge.
