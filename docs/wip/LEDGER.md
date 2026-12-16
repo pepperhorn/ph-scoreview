@@ -11,7 +11,7 @@ Next ID: 0033
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0032 | Native playback follow | dispatched | child node:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-impl-r1 | codex/gpt-6.1-sol | orch/0032-playback-follow | | T3 | thread:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-impl-r1 | specs/0032-playback-follow.md | plans/0032-playback-follow.md | handoffs/2026-12-16-0032-playback-follow--lead-to-codex.md | 2026-12-16 |
+| 0032 | Native playback follow | in-review | review node:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-review-r1 | codex/gpt-6.1-sol | orch/0032-playback-follow | [#100](https://github.com/pepperhorn/ph-scoreview/pull/100) | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-f418e0fc-b009d8fe9a757edd | thread:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-impl-r1 | specs/0032-playback-follow.md | plans/0032-playback-follow.md | handoffs/2026-12-16-0032-playback-follow--codex-to-lead.md | 2026-12-16 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
 | 0025 | Editor via private GitHub Packages + licence tooling (0003 P1/P3) | merged | human: rotate licence key → send public JWK + re-signed demo key (quick PR swaps them); then npm login to GitHub Packages + publish | codex/gpt-6.1-sol | orch/0025-editor-github-packages | https://github.com/pepperhorn/ph-scoreview/pull/93 |  | task `0025-impl-r1` / childThread `thread:delegated-task:command%3Amcp%3A51c1bb6f-63bb-41c0-a9cd-7cbd193eebe7%3Adelegate-task%3A659e21e6-7e3f-4cec-809b-062024e53050` | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md | handoffs/2026-11-11-0025-editor-github-packages--lead-to-codex.md | 2026-11-11 |
@@ -111,6 +111,8 @@ Next ID: 0033
 Last health scan: never
 
 ## Log
+
+2026-12-16 0032 in-review — acknowledged return for #100 at 94057863e7d8b73d28b44601ef39d093da83d386. Five T1 files plus handoffs. Claude Opus review r1, three checks pending.
 
 2026-12-16 0032 dispatched — codex/gpt-6.1-sol integrating the standalone patch in an isolated worktree.
 
