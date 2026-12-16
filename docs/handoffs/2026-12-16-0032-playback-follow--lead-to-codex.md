@@ -28,3 +28,4 @@ GBrain project projects/scoreflow-music-reader. Local Chromium is independent of
 None.
 
 ## Receiver ack
+Codex, 2026-12-16: I will integrate only plan T1's five files from the supplied standalone patch in this T3 worktree on `orch/0032-playback-follow`, based on fetched `origin/main` with dispatch `55bc07dbcc75bd5e138fb2163023377875696ffd` verified as an ancestor. First I will verify the patch hash and reproduce the host-at-end failure using only its validation files, then apply its remaining files and run the candidate checks. I will run orch-deslop, commit a return handoff with evidence and gaps, push only this branch and open a draft PR against main. Full validation remains a CI merge gate. No 0031, release, deployment, secrets, nested agents or PR watching. GBrain search read `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/gotchas-abc-import`; repository docs govern this task. No open questions.
