@@ -11,7 +11,7 @@ Next ID: 0033
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0032 | Native playback follow | in-review | review node:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-review-r1 | codex/gpt-6.1-sol | orch/0032-playback-follow | [#100](https://github.com/pepperhorn/ph-scoreview/pull/100) | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-f418e0fc-b009d8fe9a757edd | thread:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-impl-r1 | specs/0032-playback-follow.md | plans/0032-playback-follow.md | handoffs/2026-12-16-0032-playback-follow--codex-to-lead.md | 2026-12-16 |
+| 0032 | Native playback follow | ready | ci | codex/gpt-6.1-sol | orch/0032-playback-follow | [#100](https://github.com/pepperhorn/ph-scoreview/pull/100) | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-f418e0fc-b009d8fe9a757edd | thread:delegated-task:command%3Amcp%3Ad6cf8e5f-e07b-4a6a-9d8d-f5893fc34a4b%3Adelegate-task%3A0032-playback-follow-impl-r1 | specs/0032-playback-follow.md | plans/0032-playback-follow.md | handoffs/2026-12-16-0032-playback-follow--codex-to-lead.md | 2026-12-16 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
 | 0025 | Editor via private GitHub Packages + licence tooling (0003 P1/P3) | merged | human: rotate licence key → send public JWK + re-signed demo key (quick PR swaps them); then npm login to GitHub Packages + publish | codex/gpt-6.1-sol | orch/0025-editor-github-packages | https://github.com/pepperhorn/ph-scoreview/pull/93 |  | task `0025-impl-r1` / childThread `thread:delegated-task:command%3Amcp%3A51c1bb6f-63bb-41c0-a9cd-7cbd193eebe7%3Adelegate-task%3A659e21e6-7e3f-4cec-809b-062024e53050` | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md | handoffs/2026-11-11-0025-editor-github-packages--lead-to-codex.md | 2026-11-11 |
@@ -106,11 +106,16 @@ Next ID: 0033
 | S38 | risk | Flaky validate: validation/skin.mjs:469 `.ps-toast-dismiss` click times out after toast was visible (toast likely auto-dismissed under CI load); PR #96 run 43130274360 | CI job 130892411022 | S | medium (red CI, reruns) | 0027 | new |
 | S39 | risk | Flaky WebKit reader job: validation/pdf.mjs:875 strict locator `.skin-reader .pdf-trigger` matches two buttons after reload/skin update (S34's intermittent duplicate trigger); wait for toolbar state, target visible control | PR #98 CI job 130912106066; Codex review r1 | S | medium (red CI) | 0028 | new |
 | S40 | infra | t3box runner (registered to ph-scoreview, now idle): either deregister, or re-register for private repos with heavy CI (pepperhorn-platform, chordcards, new-rangesevents, ggr ~100 runs/30 d). User account → one runner registration per repo; check each toolchain runs on x86-64-v2 (no AVX2) | run 43183805870; CPU i7-3610QM | M | high (private-repo minutes) | 0024 | new |
+| S41 | fix | Retain pending paused seeks through paint reveal and refresh outdated suspension comments | PepperScore.tsx:1423–1425, 1249, 1267 | S | Avoid missed paused turns during redraw | PR #100 review | new |
+| S42 | docs | Document playbackFollow and consider exporting its options type | packages/pepperscore/README.md:213, src/index.ts:11 | S | Host integration | PR #100 review | new |
+| S43 | UX | Consider suspending follow for host keyboard scrolling | playback-follow.ts:83 | S | Keyboard users | PR #100 review | new |
 | S1 | fix | Emit a mid-bar `<keySig>` only in layer 1; Verovio draws one per layer | `packages/pepperscore/src/lib/notation/document.ts:249` (probe: 2 layers → 3 keySig groups) | S | low today (ABC overlays are separate parts); matters for MIDI/multi-layer | PR #60 review r2 | done (0005, PR #63) |
 
 Last health scan: never
 
 ## Log
+
+2026-12-16 0032 ready — [Claude review](https://github.com/pepperhorn/ph-scoreview/pull/100#pullrequestreview-6368363144) approved 94057863e7d8b73d28b44601ef39d093da83d386. PR marked ready, waiting on three CI jobs.
 
 2026-12-16 0032 in-review — acknowledged return for #100 at 94057863e7d8b73d28b44601ef39d093da83d386. Five T1 files plus handoffs. Claude Opus review r1, three checks pending.
 
