@@ -30,7 +30,8 @@ import { isLargeFile, isLargeScore, largeScoreMessage, staffMeasures } from '../
 import { isSameFile, lastFileToFile, type LastFileInfo } from '../lib/last-file';
 import { withEngravingDocument } from '../lib/notation/document';
 import { SCORE_FILE_ACCEPT } from '../lib/score-files';
-import { PAGE_PAD_PX, pageOfSystem, systemPages, turnTarget, type ReadingPage, type SystemSpan } from '../lib/paging';
+import { PlaybackFollower, type PlaybackFollow } from '../lib/playback-follow';
+import { PAGE_PAD_PX, systemPages, turnTarget, type ReadingPage, type SystemSpan } from '../lib/paging';
 import { fetchScoreFile } from '../lib/remote-score';
 import OpenScoreDialog from './OpenScoreDialog';
 import InstrumentChooser from './InstrumentChooser';
@@ -210,6 +211,13 @@ export type PepperScoreProps = {
    * Pass a stable object (a new object re-subscribes).
    */
   clock?: ExternalClock;
+  /**
+   * Follow playback for either clock (default true). Pass false for host-controlled scrolling.
+   * For a natural-height Vertical score, pass { container } with the scrolling ancestor.
+   * A null container waits for the element. insetTop and insetBottom exclude fixed controls in CSS pixels.
+   * Endless mode follows horizontally inside the reader.
+   */
+  playbackFollow?: PlaybackFollow;
   /** `false` never loads or schedules sound: self-driven playback runs silently on wall-clock time. Default `true`. */
   audio?: boolean;
   /** With a `clock`: a click on a note or measure (or `handle.seek`) reports its time here instead of seeking. */
@@ -285,7 +293,7 @@ function PartName({ label }: { label: { name: string; switched?: string } }) {
   </span>;
 }
 
-export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: preset = 'full', controls, skin, view, height, className, ariaLabel, settings, persist, assetBaseUrl, verovioBaseUrl, soundPack = 'core', soundSources, onReady, onPlay, onStop, onError, clock, audio: withAudio = true, onSeek, onTimeUpdate, onElementClick, onRender, highlights, autoFocus, paintTransition = 'reveal', ref }: PepperScoreProps) {
+export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: preset = 'full', controls, skin, view, height, className, ariaLabel, settings, persist, assetBaseUrl, verovioBaseUrl, soundPack = 'core', soundSources, onReady, onPlay, onStop, onError, clock, playbackFollow = true, audio: withAudio = true, onSeek, onTimeUpdate, onElementClick, onRender, highlights, autoFocus, paintTransition = 'reveal', ref }: PepperScoreProps) {
   const themeKey = skinKey(skin);
   const themeStyle = useMemo(() => ({ ...skinStyle(skin), ...pitchColourStyle(skin?.pitchColours) }), [themeKey]);
   useEffect(() => {
@@ -457,6 +465,17 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const pageTailRef = useRef(0);
   /** Destination of the last programmatic smooth scroll, so a turn or follow during it builds on where it lands. */
   const scrollTargetRef = useRef<{ top: number; left: number; at: number } | null>(null);
+  const follower = useMemo(() => new PlaybackFollower(), []);
+  const refreshPendingRef = useRef(false);
+  const [followRevision, setFollowRevision] = useState(0);
+  const followOptions = typeof playbackFollow === 'object' ? playbackFollow : undefined;
+  const followContainer = followOptions?.container;
+  const followEnabled = playbackFollow !== false;
+  const before = followOptions?.insetTop ?? 0, after = followOptions?.insetBottom ?? 0;
+  useLayoutEffect(() => {
+    const view = followContainer === undefined ? viewportRef.current : followContainer;
+    if (view && followEnabled && prefs.mode === 'portrait') return follower.attach(view, before, after);
+  }, [follower, followEnabled, followContainer, before, after, prefs.mode, scoreRevision]);
   const userScrollAtRef = useRef(-Infinity);
   /** The reader's last scroll, wheel, touch or press on the viewport (`scrollIntoView`'s `interactedSince`), and whether a pointer is down. */
   const interactedAtRef = useRef(-Infinity);
@@ -609,6 +628,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const playbackOwner = useMemo(() => ({ stop: () => stopRef.current(true) }), []);
   /** End the running playback (loop, scheduling, sounding notes) without changing the playing/loading state. */
   const halt = useCallback(() => {
+    follower.reset();
     releasePlayback(playbackOwner);
     playRunRef.current += 1;
     if (playRef.current) { cancelAnimationFrame(playRef.current.frame); clearInterval(playRef.current.interval); }
@@ -1178,13 +1198,14 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       return { top, bottom: top + block.offsetHeight };
     });
   };
+  // Stay inside the previous system's blank bottom margin (20 Verovio units).
+  const pagePadding = () => Math.min(PAGE_PAD_PX, 16 * (renderRef.current?.scale ?? 1));
   /** Recompute the Vertical pages from the rendered systems, and pad the score so the last page start is reachable. */
   const refreshPages = () => {
     const viewport = viewportRef.current, content = contentRef.current;
     if (!viewport || !content) return pagesRef.current;
     const spans = modeRef.current === 'portrait' ? systemSpans() : [];
-    // The pad above a page stays inside the previous system's blank bottom margin (20 Verovio units).
-    const pad = Math.min(PAGE_PAD_PX, 16 * (renderRef.current?.scale ?? 1));
+    const pad = pagePadding();
     // A natural-height root shows its whole score: no pages, and no tail (which would grow the root it is measured by).
     const pages = spans.length && !natural ? systemPages(spans, viewport.clientHeight, overlapRef.current, pad) : [];
     const lastStart = pages.at(-1)?.start ?? 0;
@@ -1213,6 +1234,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const turn = useCallback((direction: number) => {
     const el = viewportRef.current;
     if (!el) return;
+    follower.suspend();
     userScrollAtRef.current = performance.now();
     const pending = pendingScroll();
     if (prefs.mode === 'landscape') {
@@ -1271,7 +1293,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   /** handle.scrollIntoView (see PepperScoreHandle). */
   const revealTarget = async (target: PepperScoreScrollTarget, options: PepperScoreScrollOptions = {}) => {
     // Playback follow owns the view while it plays; the reader's own interaction always wins.
-    const interrupted = () => Boolean(playRef.current) || (clockRef.current ? clockFollowRef.current.playing : false)
+    const interrupted = () => (followEnabled && (Boolean(playRef.current) || (clockRef.current ? clockFollowRef.current.playing : false)))
       || pointerDownRef.current || (options.interactedSince !== undefined && interactedAtRef.current >= options.interactedSince);
     const result = renderRef.current, canvas = canvasRef.current;
     if (!result || !canvas || interrupted()) return false;
@@ -1395,28 +1417,21 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       line.style.left = `${note?.element ? note.x : measure!.x + measure!.width * measureCursor!.fraction}px`;
       block.appendChild(line);
     }
-    // Follow playback in page jumps: nothing moves while the active system is in view, a smooth scroll in flight
-    // is left to land, and a reader who just scrolled keeps their view for a moment.
     const viewport = viewportRef.current;
-    const following = Boolean(playRef.current) || (clock ? clockFollowRef.current.playing || clockFollowRef.current.seekPending : false);
-    if (!viewport || !following || performance.now() - userScrollAtRef.current < FOLLOW_SUSPEND_MS || pendingScroll()) return;
+    const following = playingNow || (clock && clockFollowRef.current.seekPending);
+    if (!viewport || !followEnabled || !following || refreshPendingRef.current) return;
     clockFollowRef.current.seekPending = false;
-    if (prefs.mode === 'landscape') {
-      const view = viewport.getBoundingClientRect();
-      const x = (line || block).getBoundingClientRect().left;
-      if (x > view.left + view.width * .78 || x < view.left + view.width * .18) scrollViewport({ left: viewport.scrollLeft + x - view.left - view.width * .35 });
+    if (prefs.mode === 'portrait') {
+      if (!painting) follower.follow(block, followContainer ? undefined : pagePadding());
       return;
     }
-    const { pages, spans } = refreshPages();
-    const index = [...canvasRef.current?.querySelectorAll(':scope > .score-system') || []].indexOf(block);
-    const span = spans[index], page = pageOfSystem(pages, index);
-    if (!span || !page) return;
-    const top = viewport.scrollTop, bottom = top + viewport.clientHeight;
-    // A tall system is followed while any of it (and so the playback line) is in view; others must be wholly in view.
-    const inView = page.tall ? span.top < bottom && span.bottom > top : span.top >= top - 1 && span.bottom <= bottom + 1;
-    if (!inView && Math.abs(page.start - top) > 1) scrollViewport({ top: page.start });
+    if (performance.now() - userScrollAtRef.current < FOLLOW_SUSPEND_MS || pendingScroll()) return;
+    const view = viewport.getBoundingClientRect();
+    const x = (line || block).getBoundingClientRect().left;
+    if (x > view.left + view.width * .78 || x < view.left + view.width * .18) scrollViewport({ left: viewport.scrollLeft + x - view.left - view.width * .35 });
   // measureCursor is read through its key, so the effect re-runs when the line moves rather than on every frame.
-  }, [active, activeNotes, prefs.mode, painting, measureCursorKey, layoutTick]);
+  }, [active, activeNotes, prefs.mode, painting, measureCursorKey, layoutTick, drawTick, playing, clockPlaying,
+    followRevision, followEnabled, followContainer, before, after, scoreRevision]);
 
   // Returns null when the device can't produce sound (no output device, autoplay blocked, resume() never settling),
   // so playback falls back to a silent wall-clock run instead of hanging on a suspended AudioContext. Also null when the
@@ -1515,6 +1530,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
         if (playRef.current) playRef.current.frame = requestAnimationFrame(tick);
       };
       playRef.current = { start: started, beat: secondsStart, frame: requestAnimationFrame(tick), interval };
+      setFollowRevision(n => n + 1);
       setPlaying(true);
     } catch (e) { if (run === playRunRef.current) { setLoadingAudio(false); if (from !== undefined) setPlaying(false); releasePlayback(playbackOwner); setError(e instanceof Error ? e.message : 'Audio could not start.'); } }
   };
@@ -1528,6 +1544,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     let timeline: BaseTimeline | null = null;
     const paint = () => {
       if (!timeline) return;
+      if (refreshPendingRef.current) { refreshPendingRef.current = false; setFollowRevision(n => n + 1); }
       const raw = clock.now();
       const seconds = Number.isFinite(raw) ? raw : 0;
       moveTo(seconds);
@@ -1541,13 +1558,18 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     clockFollowRef.current.playing = clock.playing;
     setClockPlaying(clock.playing);
     const unsubscribe = clock.subscribe(event => {
+      if (event.type !== 'rate') {
+        follower.reset();
+        clockFollowRef.current.seekPending = false;
+        refreshPendingRef.current = true;
+      }
       if (event.type === 'play' || event.type === 'pause') { clockFollowRef.current.playing = event.type === 'play'; setClockPlaying(event.type === 'play'); }
       if (event.type === 'seek') clockFollowRef.current.seekPending = true;
       restart();
     });
     loadTimeline().then(built => { if (cancelled) return; timeline = built; restart(); })
       .catch(e => { if (!cancelled) showError(e, 'Could not build the playback timeline.'); });
-    return () => { cancelled = true; cancelAnimationFrame(frame); unsubscribe(); };
+    return () => { cancelled = true; cancelAnimationFrame(frame); follower.reset(); refreshPendingRef.current = false; clockFollowRef.current.seekPending = false; unsubscribe(); };
   }, [clock, loaded, loadTimeline]);
   /** A click on the engraving: `onElementClick` gets what it hit; with a clock, the note's (or measure's) time goes to `onSeek`. */
   const onScoreClick = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -1845,7 +1867,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const pdfSnapshot = (): PdfCapture => ({ score: displayScore, prefs, hiddenPartIds: renderHiddenIds, channel: channelRef.current,
     pitchColours: skin?.pitchColours && prefs.pitchColours && rootRef.current ? resolvePitchColours(rootRef.current) : undefined });
   const headerElements: Partial<Record<HeaderControlId, React.ReactNode>> = {
-    stop: clock ? null : <button className="icon-button stop-button" aria-label="Stop playback" title="Stop playback" onClick={() => { stop(true); viewportRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }); }}><Square size={17} fill="currentColor"/></button>,
+    stop: clock ? null : <button className="icon-button stop-button" aria-label="Stop playback" title="Stop playback" onClick={() => { stop(true); if (followEnabled && !followContainer) viewportRef.current?.scrollTo({ top: 0, left: 0, behavior: scrollBehavior() }); }}><Square size={17} fill="currentColor"/></button>,
     play: clock ? null : <button className={`play-button ${loadingAudio ? 'is-loading' : ''}`} aria-label={playing || loadingAudio ? 'Pause playback' : 'Play score'} onClick={() => void play()}>{playing || loadingAudio ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}<span className="play-button-label">{loadingAudio ? 'Loading' : playing ? 'Pause' : 'Play'}</span></button>,
     openFile: <button className="header-open-file" aria-label="Open score file" title="Open score file" aria-haspopup="dialog" aria-expanded={openDialog} onClick={() => { setDrawer(false); setMoreOpen(false); setOpenDialog(true); }}><FolderOpen size={17}/><span className="header-open-file-label">Open</span></button>,
     bpm: clock ? null : <label className="bpm-control"><span>BPM</span><input type="number" min={MIN_BPM} max={MAX_BPM} value={prefs.bpm} onChange={e => { stop(true); update({ bpm: clampBpm(Number(e.target.value) || 96) }); }}/></label>,
@@ -1987,7 +2009,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
 
     <section className={`reader-area ps-${prefs.mode} ${readerParts.length > 4 ? 'has-many-staves' : ''} ${chrome.zoom ? '' : 'no-page-controls'}`}>
       <div className="edge-fade edge-start"/><div className="edge-fade edge-end"/>
-      <div className="score-viewport" ref={viewportRef} onTouchStart={e => {
+      <div className="score-viewport" ref={viewportRef} style={followContainer && prefs.mode === 'portrait' ? { touchAction: 'pan-y' } : undefined} onTouchStart={e => {
         if (chrome.zoom && readerParts.length > 4 && e.touches.length === 2) {
           const distance = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
           pinchRef.current = { distance, zoom: renderedZoomRef.current, nextZoom: renderedZoomRef.current };
@@ -2007,6 +2029,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
           swipeRef.current = null;
           return;
         }
+        if (followContainer && prefs.mode === 'portrait') { swipeRef.current = null; return; }
         if (!swipeRef.current) return;
         const dx = e.changedTouches[0].clientX - swipeRef.current.x, dy = e.changedTouches[0].clientY - swipeRef.current.y;
         const delta = prefs.mode === 'landscape' ? dx : dy;
