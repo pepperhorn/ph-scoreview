@@ -1,6 +1,6 @@
 # 0036-t2 — Idle Verovio worker reuse (Codex to lead)
 
-**Partial checkpoint, 2026-12-18.** Both full non-benchmark validations passed. The browser checks show keyed reuse, synchronous busy termination and final cleanup. Total post-GC page heap still trends upward. See the breakdown below. Waiting for the lead’s separate exclusive timing clearance. No paired run, push or PR.
+**Partial checkpoint, 2026-12-18, timing r1.** Defer for lead decision. The keyed gain passed its screen. Same-instance median uncertainty exceeded the protection limit on both devices. Busy replacement timing exhausted the load retries. No further timing, push, PR or AC2 claim. The tested candidate remains at `350fa77a009f8113c192cb92065578c8b43967b1`. This checkpoint updates only the return.
 
 - Branch `orch/0036-t2-worker-reuse` in `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-50d828e1-8aca8dd6dd7d0a9f`, port 5562
 - [Dispatch and ack](2026-12-18-0036-t2-worker-reuse--lead-to-codex.md) · [Ledger](https://github.com/pepperhorn/ph-scoreview/blob/c1bd15523383e9dc3e64698a4e163acbec812feb/docs/wip/LEDGER.md) · [Approved spec](https://github.com/pepperhorn/ph-scoreview/blob/c1bd15523383e9dc3e64698a4e163acbec812feb/docs/specs/0036-component-load.md) · [Plan T2](https://github.com/pepperhorn/ph-scoreview/blob/c1bd15523383e9dc3e64698a4e163acbec812feb/docs/plans/0036-component-load.md)
@@ -65,7 +65,7 @@ tab-bake: all 784 checks passed
 | B-proof2.json | `4f007a918206e0930678aae05c8710a36272b6e01529269109fbb7d89e247e50` |
 | extended-memory.json | `a988c9952baaa7d53887f0c169786b878e76d80a9f95fd2c7ce419283892a632` |
 | 12 pinned T5 files | `4a7cd9780d7a607c2a92511c4a75bec6393f5a39c3e6b924e5efd476ec579da1` |
-| Approved T5 source archive | `a36b99c2ec2f0867dab035eb691a49e8102286d28da6789ddca99c56a6cd8920` |
+| Approved T5 harness archive | `a36b99c2ec2f0867dab035eb691a49e8102286d28da6789ddca99c56a6cd8920` |
 | T2 observer files | `59738868b314908a105ac795354fc84a971d5e02919fe66092aa241a0739399f` |
 | Candidate dist | `56526385924826153506cb5370a87318278720cb5764cf28d64cc8584cb77156` |
 
@@ -89,12 +89,54 @@ node validation/component-load.mjs fade
 
 Run `node validation/component-load.mjs MODE` separately for stale, seek, faint, covered and preload. Require exit 1 for the expected reason with zero trials. Preserve both arms' evidence. Check integration separately against current main per plan.
 
-## Open gates — performance not run
+## Supplemental stock memory comparison
 
-The lead must separately reserve exclusive timing. No earlier calibration is usable. In that window only, verify the pinned harness and follow the dispatch A/A and keyed screen commands, saving all output. Only after a fresh calibrated ten-round A/A and complete matching screen, run the additional paired protections with the same B, C and reports.
+Scratch-only diagnostics on 350fa77 and stock 30d8008 used the same Chromium, observer, 495 distinct XML hashes, matching positions, page and worker GC, and 15 block-end snapshots as extended-memory.json. Stock asserted per-document churn. Both arms added the same Node audit and an unmount snapshot. No pinned harness changes. See `/home/shaun/.cache/pepperscore/0036/t2-memory-20261217T212109Z-VUV56Nuf/REPORT.md` and its 78-entry SHA256SUMS, digest `46fc5206f46767a077caf61e3146d7ca300f9c4544d6a78c01a55eb95970fa5f`.
+
+- From block 3 to 15, page heap grew by 443,168 B on T5 and 440,320 B on T2. V8 code increased by 404,916 and 396,832 B respectively. Both retained flat object and closure sizes. Late page slopes over blocks 9–15 were +26,376 and +23,029 B per 33 documents. Native changes were +141,809 and −9,419 B. The earlier T2 run showed +58,165 B native. Browser timing entries and variable native allocations limit attribution. Page and snapshot accounting differ. No total page plateau or native improvement established.
+- T2 worker heap was about 127 KB higher at block ends with two baselines versus one. Both kept 128 MiB WASM. All 990 stock and 510 T2 workers closed, including parsers. Each arm detached all 45 worker CDP sessions. No worker targets or live Playwright worker handles survived final collection.
+- Both builds retained 1,278 DOM nodes after two, 33 and 495 documents. The two- and 33-document controls traced the first score and SVG through a document font listener and the last clicked SVG through the fixture context. The single-document control had 651 nodes. The 33- and 495-document runs both ended with 186 detached native nodes. These controls show shared retention and leave the cost of a large first reader unresolved. See ledger S52 and S53.
+
+## Timing r1 — defer
+
+Lead reservation `68b85f18a23d14af4a919763a7f041f8e3413c8b`. Verified the remote T5 tip, approval and three green checks, clean 350fa77, exact 12 pinned files, source archives and prior manifests. The first preflight script confused the library and harness archive digests. It stopped before timing. The corrected script verified each separately. The runner built both arms from archives and verified delivered assets. No concurrent local jobs by this agent.
+
+Evidence in `/home/shaun/.cache/pepperscore/0036/t2-timing-r1-20261217T215631Z-erR1YlfZ`. All 30 entries verified. SHA256SUMS digest `fccdab505318e364e8b5467182d5318a88584a1674a10c474144aa92526d361e`. See runs, individual JSON reports and stderr logs, intervals.csv for both clocks and fixtures, and busy-partial.json for every busy attempt. The initial offline busy audit looked for delivered hashes on the build manifest. The corrected audit matched the full browser proof maps. No timing repeats.
+
+Commands already run in sequence, with B set to the full T5 SHA, C to the full 350fa77 SHA and OUT to the new directory. Do not resume or pool this window.
 
 ```sh
+node validation/component-pair.mjs aa "$B" > "$OUT/aa.json" 2> "$OUT/aa.log"
+node validation/component-pair.mjs screen "$B" "$C" "$OUT/aa.json" keyed > "$OUT/screen.json" 2> "$OUT/screen.log"
 node validation/component-reuse.mjs busy "$B" "$C" "$OUT/aa.json" "$OUT/screen.json" > "$OUT/busy.json" 2> "$OUT/busy.log"
 ```
 
-No performance result or 50% claim. Keep inconclusive windows and stop without pooling or selective retry. Add timing disposition and remaining memory limits to this return before pushing only this branch and opening a stacked draft against T5. No open product question.
+**A/A calibrated, exit 0.** Ten rounds, 60 valid pairs on 60 attempts, 480 trials, no failures. All 12 end intervals included 1. Maximum arm boundary load per available CPU was 0.7042. Offline replay reproduced the stored analysis. SHA-256 `90813287d93351ddc42c3a1f76a29e668b20c32b13c9cc3d62c2d2d2775c6f90`.
+
+**Keyed screen deferred, exit 2.** Five rounds extended once to ten. All 60 pairs completed on first attempt, 480 trials, no failures. Maximum arm boundary load per CPU was 0.7017. The analysis replay matched. SHA-256 `7f3ec2fb21d75e8b024f7e726ba1414b2580f0a14c70bed689988f44befcad13`. End times in ms, 40 per arm per row. Ratios use T2/T5 and 95% intervals from 10,000 paired whole-round draws.
+
+| Path | Median T5 → T2 | Ratio [95%] | p95 T5 → T2 | Ratio [95%] |
+|---|---:|---:|---:|---:|
+| Desktop cold | 1263.30 → 1270.45 | 1.006 [0.979, 1.056] | 1451.5 → 1444.1 | 0.995 [0.945, 1.125] |
+| Desktop keyed | 1143.65 → 696.75 | 0.609 [0.589, 0.624] | 1265.8 → 758.5 | 0.599 [0.566, 0.620] |
+| Desktop same | 323.30 → 322.90 | 0.999 [0.817, 1.190] | 532.0 → 785.5 | 1.477 [0.857, 1.732] |
+| Phone cold | 1276.65 → 1285.55 | 1.007 [0.948, 1.042] | 2059.2 → 1546.0 | 0.751 [0.562, 1.702] |
+| Phone keyed | 1154.50 → 718.00 | 0.622 [0.601, 0.642] | 1404.3 → 763.9 | 0.544 [0.491, 0.625] |
+| Phone same | 332.10 → 332.15 | 1.000 [0.969, 1.174] | 534.5 → 779.0 | 1.457 [0.678, 1.753] |
+
+Desktop keyed median fell 39.1%. The runner investigated both phone cold and same after five rounds. The provisional phone cold p95 lower bound of 1.003 fell below 1 after extension. Both same-instance median upper bounds exceeded 1.10. The same-instance p95 point estimates increased, with intervals spanning 1. No confirmed regression at ten rounds. The plan requires deferral.
+
+**Busy incomplete, exit 2.** The keyed screen was complete and valid despite its deferred decision. The busy runner verified its input hashes and analysis. Phone layout at zero-based round 3 exceeded 0.75 on all three attempts, with peaks of 1.1942, 0.8467 and 0.7650. The runner stopped. Eight of 23 attempts exceeded load. All 184 trials across those attempts passed immediate interruption checks and all 46 arm teardowns reached zero. SHA-256 `5b31fe11c1f141639894c15a291ed7a672dff5153606ce1bbf162d67e8cab1f1`.
+
+Only 15 pairs passed load. Descriptive end times below use those pairs. No busy path reached five rounds, so the approved bootstrap yields no interval or protection decision.
+
+| Busy path | n per arm | Median ms T5 → T2 | p95 ms T5 → T2 |
+|---|---:|---:|---:|
+| Desktop import | 16 | 1192.05 → 1224.75 | 1608.2 → 1604.3 |
+| Desktop layout | 16 | 1006.45 → 936.25 | 1217.3 → 1107.1 |
+| Phone import | 16 | 1320.50 → 1268.45 | 2053.7 → 1708.8 |
+| Phone layout | 12 | 932.90 → 975.25 | 1178.9 → 1372.8 |
+
+## Open decision
+
+Preserve the candidate for lead review of same-instance variability and the incomplete busy protections. The timing reservation can end. Any new comparison needs a separately approved window and new calibration. No selective reruns, threshold changes, push or PR.
