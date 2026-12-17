@@ -121,6 +121,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-17 0034 clarification — use stave name flags for engraving apps and resolve at intake. No contract, plan, scope or acceptance changes.
 2026-12-17 0034 roles review — OpenAI author, Anthropic reviewer at de1562cc5a018da7a67952997bb68af01091841e, plan dae97ad50b9602385f639ca27ca5a4a22bf5cb57, roles fc71a77440dbdf862a8bd7810883ca0ff8a7798c. Task node:delegated-task:command%3Amcp%3A78f10eaf-560a-4c31-b76f-78ecb5bae7ce%3Adelegate-task%3A0034-roles-planreview-r1, thread:delegated-task:command%3Amcp%3A78f10eaf-560a-4c31-b76f-78ecb5bae7ce%3Adelegate-task%3A0034-roles-planreview-r1.
 2026-12-17 0034 planned amendment — approved Part Roles direction. T8 resolution after T2 before T3. Private T1 unchanged under original dispatch, new contract requires review before further dispatch. Per-part MusicXML 4.0 XSD probe passed, reversed order rejected.
 2026-12-17 0034 dispatched — T1 running as node:delegated-task:command%3Amcp%3A78f10eaf-560a-4c31-b76f-78ecb5bae7ce%3Adelegate-task%3A0034-t1-impl-r1 on dispatch commit 027e484.

@@ -95,3 +95,7 @@ A concrete test for beginner trumpet is concert F7. In the current G3–C5 sound
 - **Goal and scope** One timed source for held backing, silent student reference and Chordl shapes. Only PepperScore owns implementation here. My Toolkit, member permissions, series order, CRF ID crosswalk, song assets, feedback and preferences stay with consumers. No publication or deployment.
 - **Acceptance and verification** AC1–AC8 and task commands below the linked plan headings. Prove independent sound and visibility first. For TAB overrides use actual staff IDs from onReady (for example P1-1 and P2-1). Chordee source is PepperHorn-Group/chordee.
 - **Open questions** None on musical intent. Require evidence of the introductory card mapping before approving a beginner shape. No new dependency assumed.
+
+## Engraver workflow clarification
+
+Use trailing name flags for routine Sibelius and MuseScore authoring. PepperScore resolves them at intake when enabled. No manual XML edits required. Verify the exported part-name, since the editor's part title and long instrument label can differ. A flag applies to the entire MusicXML part. Use the [Part Roles](../specs/0034-part-roles.md) structured metadata or host overrides for individual staves of one grand staff and explicit functions. Keep host > metadata > marker precedence. This clarifies the authoring path without changing the reviewed contract.
