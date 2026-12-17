@@ -17,11 +17,11 @@ async function checkImports(page, xml) {
     const { readerPartsInfo } = await import('/packages/pepperscore/src/lib/instrument-switch-state.ts');
     const { baseTimelineFor } = await import('/packages/pepperscore/src/lib/playback/timeline.ts');
     const worker = text => importMusicXmlText(text, 'MusicXML', 0, true).score;
-    const snapshot = score => {
+    const snapshot = (score, parts = {}) => {
       const source = rolesFor(score);
       const { session, ...projection } = resolvePartRoles(score, {
         enabled: true, arrangement: 'ensemble', revision: '1', generate: ['chords', 'bass'], reference: true,
-        host: { version: 1, generated: { bass: { role: 'accompaniment', function: 'bass', gain: 75 } } },
+        host: { version: 1, parts, generated: { bass: { role: 'accompaniment', function: 'bass', gain: 75 } } },
       });
       return {
         projection, raw: score.parts.map(({ id, name, instrument, gmSoundfont }) => [id, name, instrument, gmSoundfont]),
@@ -43,7 +43,12 @@ async function checkImports(page, xml) {
       + [...doc.querySelectorAll('part')].map(part => '<part id="' + part.id + '">' + part.firstElementChild.innerHTML + '</part>').join('')
       + '</measure></score-timewise>';
     const invalid = xml.replace('"gain":60', '"gain":60,"g\\u0061in":0');
-    const badJSON = xml.replace('"gain":60', '"gain":');
+    const badJSON = xml.replace('"gain":60', '"gain":"' + '\\"'.repeat(4096));
+    const rejected = xml.replace(/\{"version":1,"role":"melody".*?<\/miscellaneous-field>/,
+      '{"version":1,"role":"reference","gain":10,"g\\u0061in":20,"staves":{"2":{"gain":50}}}</miscellaneous-field>');
+    const split = xml.replace(/<miscellaneous-field name="pepperscore.partRoles">.*?<\/miscellaneous-field>/, '')
+      .replace('>Piano<', '>Piano [REF]<');
+    const override = { P1: { function: 'chords', gain: 40, staves: { 2: { role: 'accompaniment' } } } };
     const legacy = parseMusicXml(xml);
     const disabled = await importMusicXmlText(invalid).score;
     const original = score => new TextDecoder().decode(score.document.readOriginalBytes());
@@ -52,7 +57,9 @@ async function checkImports(page, xml) {
       roundTrip: snapshot(parseMusicXml(roundTrip, true)), timewise: snapshot(await worker(timewise)),
       timewiseDirect: snapshot(parseMusicXml(timewise, true)),
       invalid: snapshot(parseMusicXml(invalid, true)), invalidWorker: snapshot(await worker(invalid)),
-      badJSON: snapshot(await worker(badJSON)),
+      badJSON: snapshot(parseMusicXml(badJSON, true)), badJSONWorker: snapshot(await worker(badJSON)),
+      rejected: snapshot(parseMusicXml(rejected, true)), rejectedWorker: snapshot(await worker(rejected)),
+      split: snapshot(parseMusicXml(split, true), override), splitWorker: snapshot(await worker(split), override),
       unchanged: [direct, imported].every(score => score.document.originalText === xml && original(score) === xml
         && score.document.engravingText.includes('Étude &amp; variations &lt;1&gt;')),
       archive: mxl.document.originalText === xml && mxl.document.format === 'mxl'
@@ -85,6 +92,15 @@ async function checkImports(page, xml) {
   assert.deepEqual(projection.sounding, ['P1-1', 'P1-2', 'backing:bass']);
   assert.equal(projection.reference, false);
   assert.deepEqual(result.invalidWorker, result.invalid);
+  assert.deepEqual(result.badJSONWorker, result.badJSON);
+  assert.deepEqual(result.rejectedWorker, result.rejected);
+  assert.deepEqual(result.splitWorker, result.split);
+  const rejected = result.rejected.projection;
+  assert.deepEqual(result.rejected.diagnostics, [{ origin: 'embedded', target: 'P1', reason: 'Duplicate JSON key' }]);
+  assert.deepEqual([rejected.audio, rejected.mixer, rejected.cursor, rejected.tracks[1].gain], [['A-B-1'], ['A-B-1'], undefined, 50]);
+  const split = result.split.projection;
+  assert.deepEqual(split.diagnostics, [{ origin: 'host', target: 'P1-1', reason: 'Conflicting reference override' }]);
+  assert.deepEqual([split.tracks[1].function, split.tracks[1].gain, split.sounding], ['chords', 40, ['P1-2', 'backing:bass']]);
   for (const [value, reason] of [[result.invalid, 'Duplicate JSON key'], [result.badJSON, 'Invalid JSON']]) {
     assert.deepEqual(value.diagnostics, [{ origin: 'embedded', target: 'A-B', reason }]);
     assert.equal(value.projection.tracks[2].role, 'guide');

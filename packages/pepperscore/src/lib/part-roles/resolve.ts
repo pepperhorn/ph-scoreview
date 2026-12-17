@@ -35,8 +35,7 @@ export function editSession(session: Session, key: string, edit: Edit): Session 
 }
 
 function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartRules | undefined,
-  lower: RoleRule, diagnostics: Diagnostic[]) {
-  let role = lower.role;
+  role: Role | undefined, diagnostics: Diagnostic[]) {
   const result: RoleRule = {};
   function apply(layer?: RuleLayer) {
     const rule = layer?.fields;
@@ -45,7 +44,6 @@ function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartR
       diagnostics.push({ origin, target: target.id, reason: 'Conflicting reference override' });
       return;
     }
-    role = rule.role ?? role;
     Object.assign(result, rule);
   }
   apply(rules);
@@ -54,14 +52,18 @@ function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartR
 }
 
 function bind(target: RoleStaff, source: RolePart, hostRules: PartRules | undefined, diagnostics: Diagnostic[]) {
+  const layers = [hostRules?.staves.get(target.staff), hostRules, source.rules?.staves.get(target.staff), source.rules];
+  const role = layers.find(layer => layer?.fields?.role)?.fields?.role ?? source.marker;
   const marker = source.marker ? { role: source.marker } : {};
-  const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, marker, diagnostics) };
-  const host = mergeRules('host', target, hostRules, embedded, diagnostics);
+  const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, role, diagnostics) };
+  const host = mergeRules('host', target, hostRules, role, diagnostics);
   const bound = Object.keys(host).length > 0 || Object.keys(embedded).length > 0;
-  if (!bound) {
-    // An invalid rule cannot make a clearly silent staff sound if no valid layer remains.
-    const restrictions = [hostRules?.staves.get(target.staff), hostRules, source.rules?.staves.get(target.staff), source.rules];
-    for (const layer of restrictions) Object.assign(embedded, layer?.silence);
+  if (!role) {
+    // A gain or visibility binding alone cannot turn a rejected reference into a voice.
+    if (target.rejectedReference) embedded.role = 'reference';
+    for (const layer of layers) {
+      if (!bound || layer?.silence?.role === 'reference') Object.assign(embedded, layer?.silence);
+    }
   }
   return { target, host, embedded, bound, role: host.role ?? embedded.role };
 }
@@ -121,10 +123,9 @@ function authored(part: Part, binding: Binding | undefined, options: Options, se
 }
 
 function backing(tracks: ReturnType<typeof authored>[], options: Options, session: Session,
-  generated: GeneratedRules, diagnostics: Diagnostic[]) {
+  generated: GeneratedRules | undefined, diagnostics: Diagnostic[]) {
   const requested = new Set(options.generate);
   if (!requested.size) return [];
-  const uncertain = diagnostics.some(item => item.origin !== 'practice' && item.origin !== 'generation');
   let ambiguous = false;
   for (const track of tracks) {
     if (track.role === 'reference') continue;
@@ -134,7 +135,7 @@ function backing(tracks: ReturnType<typeof authored>[], options: Options, sessio
       ambiguous = true;
     }
   }
-  if (uncertain || ambiguous) return [];
+  if (!generated || ambiguous) return [];
   return (['chords', 'bass'] as const).filter(fn => requested.has(fn) && generated.get(fn) !== null).map(fn => {
     const key = JSON.stringify([options.arrangement, options.revision, 'generated', fn]);
     const voice = backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
@@ -155,7 +156,7 @@ export function resolvePartRoles(score: Score, options: Options) {
   const bindings = new Map<string, Binding>();
   let session: Session | undefined;
   let selected: Set<string> | undefined;
-  let generated: GeneratedRules = new Map();
+  let generated: GeneratedRules | undefined;
   if (options.enabled && !source) {
     diagnostics.push({ origin: 'source', target: format ?? score.source, reason: supported ? 'Missing import mapping' : 'Unsupported format' });
   }
@@ -164,7 +165,6 @@ export function resolvePartRoles(score: Score, options: Options) {
     session = options.session?.document === score.document && options.session?.scope === scope
       ? options.session : { document: score.document!, scope, edits: new Map() };
     const host = decodeRoles(options.host === undefined ? { version: 1 } : options.host, diagnostics);
-    generated = host.generated;
     for (const [id, rules] of host.parts) {
       const part = source.parts.get(id);
       if (!part) diagnostics.push({ origin: 'host', target: id, reason: 'Missing or ambiguous part' });
@@ -174,6 +174,9 @@ export function resolvePartRoles(score: Score, options: Options) {
         }
       }
     }
+    // Bad identities or rules can obscure ownership. A later conflict rejected because
+    // its target is a known reference cannot introduce a competing owner.
+    if (diagnostics.every(item => item.origin === 'generation')) generated = host.generated;
     for (const [id, part] of source.parts) {
       for (const staff of part.staves) bindings.set(staff.id, bind(staff, part, host.parts.get(id), diagnostics));
     }

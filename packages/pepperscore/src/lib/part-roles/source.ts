@@ -6,6 +6,7 @@ import { decodeRoles, type Diagnostic, type PartRules, type Role } from './rules
 export type RoleStaff = Pick<Part, 'id' | 'name' | 'instrument' | 'gmProgram' | 'gmSoundfont'> & {
   partId: string;
   staff: number;
+  rejectedReference?: boolean;
 };
 export type RolePart = {
   rawName: string;
@@ -27,14 +28,16 @@ export function rolesFor(score: Score) {
 }
 
 const suffix = /(?:^|\s)\[(ACC|REF|GUIDE)\]$/i;
-function labelFor(raw: string, id: string, diagnostics: Diagnostic[]): { name: string; marker?: Role } {
+function labelFor(raw: string, id: string, diagnostics: Diagnostic[]): { name: string; marker?: Role; rejectedReference?: boolean } {
   const name = raw.trim();
   const match = suffix.exec(name);
   if (!match) return { name: name || id };
   const base = name.slice(0, match.index).trimEnd();
   if (suffix.test(base)) {
     diagnostics.push({ origin: 'marker', target: id, reason: 'Repeated or conflicting role markers' });
-    return { name };
+    const tokens = name.split(/\s+/);
+    while (/^\[ref\]$/i.test(tokens.at(-1) ?? '')) tokens.pop();
+    return { name, rejectedReference: !suffix.test(tokens.at(-1) ?? '') };
   }
   const token = match[1].toUpperCase();
   return { name: ucfirst(base) || id, marker: token === 'ACC' ? 'accompaniment' : token === 'REF' ? 'reference' : 'guide' };
@@ -50,8 +53,10 @@ function readDefinition(definition: XmlElement, id: string, diagnostics: Diagnos
     .filter(item => item.getAttribute('name') === 'pepperscore.partRoles')
     .map(item => item.textContent);
   if (metadata.length > 1) diagnostics.push({ origin: 'embedded', target: id, reason: 'Duplicate metadata field' });
-  const rules = metadata.length === 1 ? decodeRoles(metadata[0], diagnostics, id).parts.get(id) : undefined;
-  return { rawName, metadata, rules, ...labelFor(rawName, id, diagnostics) };
+  const decoded = metadata.length && metadata.every(value => value === metadata[0])
+    ? decodeRoles(metadata[0], diagnostics, id).parts.get(id) : undefined;
+  return { rawName, metadata, rules: metadata.length === 1 ? decoded : undefined,
+    duplicate: metadata.length > 1 ? decoded : undefined, ...labelFor(rawName, id, diagnostics) };
 }
 
 /** Record the actual staff map while the parser still has the source numbers and part elements.
@@ -107,15 +112,17 @@ export class RoleCollector {
       if (this.duplicates.has(id) || this.invalid.has(id)) continue;
       const definition = this.definitions.get(id);
       if (!definition) { this.problem(id, 'Missing score-part'); continue; }
-      const { name, ...source } = readDefinition(definition, id, this.diagnostics);
+      const { name, duplicate, rejectedReference, ...source } = readDefinition(definition, id, this.diagnostics);
       const staves: RoleStaff[] = [];
       for (const [staff, part] of body) {
         if (!retained.has(part)) continue;
         const label = source.marker ? name : part.name;
         const instrument = source.marker && part.gmProgram === undefined && part.instrument !== 'drum-kit'
           ? instrumentForName(name) : part.instrument;
-        const target = { partId: id, staff, id: part.id, name: label, instrument,
+        const duplicateRole = duplicate?.staves.get(staff)?.fields?.role ?? duplicate?.fields?.role;
+        const target: RoleStaff = { partId: id, staff, id: part.id, name: label, instrument,
           gmProgram: part.gmProgram, gmSoundfont: part.gmSoundfont };
+        if (rejectedReference || duplicateRole === 'reference') target.rejectedReference = true;
         staves.push(target);
         mapped.set(part, target);
       }

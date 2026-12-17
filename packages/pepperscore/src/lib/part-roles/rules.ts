@@ -99,8 +99,11 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
     let duplicates: Map<string, Set<string> | null> | undefined;
     if (partId !== undefined) {
       if (typeof input !== 'string') return invalid('Expected JSON text');
-      duplicates = duplicateKeys(input);
-      input = JSON.parse(input);
+      const text = input;
+      input = JSON.parse(text);
+      // Scan complete strings only, using the original spelling before reading any parsed fields.
+      duplicates = duplicateKeys(text);
+      if (duplicates.get('')?.has('version')) return invalid('Duplicate JSON key');
     }
     const envelope = record(input);
     if (!envelope || envelope.version !== 1) return invalid('Expected version 1');
@@ -135,8 +138,7 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
       if (part) delete part.staves;
       const binding: PartRules = { ...layer(id, part, '', !!staves), staves: new Map() };
       result.parts.set(id, binding);
-      const repeated = duplicates?.get('');
-      if (repeated?.has('staves') || repeated?.has('version')) continue;
+      if (duplicates?.get('')?.has('staves')) continue;
       for (const [number, staff] of Object.entries(staves ?? {})) {
         const target = id + '/' + number;
         if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(Number(number))) report(target, 'Invalid staff key');

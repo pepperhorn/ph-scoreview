@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseMusicXml } from '../import';
 import { readerPartsInfo } from '../instrument-switch-state';
 import { editSession, resolvePartRoles } from './resolve';
@@ -8,6 +8,7 @@ import { decodeRoles, type Diagnostic } from './rules';
 const note = '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>';
 const field = (json: string) => '<miscellaneous-field name="pepperscore.partRoles">' + json + '</miscellaneous-field>';
 const metadata = (payload: string) => '<identification><miscellaneous>' + payload + '</miscellaneous></identification>';
+const twoStaves = note + note.replace('</note>', '<staff>2</staff></note>');
 function xml(names: string[], header = '', ids = names.map((_, i) => 'P' + (i + 1))) {
   const definitions = names.map((name, i) => '<score-part id="' + ids[i] + '">' + (i ? '' : header)
     + '<part-name>' + name + '</part-name></score-part>');
@@ -66,7 +67,7 @@ describe('MusicXML role identity and label inference', () => {
   it('cleans the base label before numbering and resolves each field across all five layers', () => {
     const embedded = '{"version":1,"role":"guide","gain":90,"staves":{"2":{"role":"melody","gain":60,"mixer":false}}}';
     const text = xml(['Piano [ACC]'], metadata(field(embedded)))
-      .replace(note, note + note.replace('</note>', '<staff>2</staff></note>'));
+      .replace(note, twoStaves);
     const original = resolve(text);
     expect(original.tracks.map(t => [t.name, t.role, t.gain])).toEqual([['Piano', 'guide', 90], ['Piano · 2', 'melody', 60]]);
     const part = { role: 'accompaniment', gain: 45, visible: true };
@@ -138,6 +139,23 @@ describe('MusicXML role identity and label inference', () => {
 });
 
 describe('Part Roles v1 wire format', () => {
+  it('rejects malformed text before scanning keys and checks valid text for escaped duplicates', () => {
+    const malformed = '{"version":1,"role":"' + '\\"'.repeat(4096);
+    const diagnostics: Diagnostic[] = [];
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      decodeRoles(malformed, diagnostics, 'P1');
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
+    decodeRoles('{"version":1,"gain":10,"g\\u0061in":40}', diagnostics, 'P2');
+    expect(diagnostics).toEqual([
+      { origin: 'embedded', target: 'P1', reason: 'Invalid JSON' },
+      { origin: 'embedded', target: 'P2', reason: 'Duplicate JSON key' },
+    ]);
+  });
+
   it('requires a v1 envelope and own map entries, including literal prototype names', () => {
     const text = xml(['Teacher', 'Piano'], '', ['constructor', '__proto__']);
     const parts = Object.create({ constructor: { role: 'reference' } });
@@ -206,6 +224,72 @@ describe('Part Roles v1 wire format', () => {
 });
 
 describe('Independent owners, mix and practice', () => {
+  const badReference = '{"version":1,"role":"reference","gain":200}';
+  it.each([
+    { name: 'host gain', payload: badReference, rule: { gain: 50 }, gain: 50, staff: 1 },
+    { name: 'host visibility', payload: badReference, rule: { visible: true }, gain: 100, staff: 1 },
+    { name: 'embedded gain', payload: '{"version":1,"gain":60}', rule: { role: 'reference', gain: 200 }, gain: 60, staff: 1 },
+    { name: 'staff gain', payload: '{"version":1,"role":"reference","gain":20,"g\\u0061in":40,"staves":{"2":{"gain":50}}}',
+      rule: undefined, gain: 50, staff: 2 },
+  ])('keeps a rejected reference silent with only $name remaining', ({ payload, rule, gain, staff }) => {
+    const text = xml(['Chart'], metadata(field(payload))).replace(note, staff === 2 ? twoStaves : note);
+    const result = resolve(text, { host: rule && host({ P1: rule }), practice: { targets: [{ partId: 'P1', staff }] } });
+    expect(result.tracks[staff - 1]).toMatchObject({ role: 'reference', gain, audible: false, mixer: false, mute: true });
+    expect(result.audio).toEqual([]);
+    expect(result.mixer).toEqual([]);
+    expect(result.sounding).toEqual([]);
+    expect(result.cursor).toBeUndefined();
+    expect(result.diagnostics).toContainEqual({ origin: 'practice', target: 'P1', reason: 'Missing or ineligible student staff' });
+  });
+
+  it('lets a valid lower marker win over a rejected reference and a role-less host', () => {
+    const result = resolve(xml(['Piano [ACC]'], metadata(field(badReference))), { host: host({ P1: { gain: 50 } }) });
+    expect(result.tracks[0]).toMatchObject({ role: 'accompaniment', gain: 50 });
+    expect(result.sounding).toEqual(['P1-1']);
+  });
+
+  it('retains only silence from repeated references and still rejects the declarations', () => {
+    const ref = field('{"version":1,"role":"reference","gain":40}');
+    for (const text of [xml(['Chart [REF] [ref]']), xml(['Chart'], metadata(ref + ref))]) {
+      const result = resolve(text);
+      expect(result.diagnostics).toHaveLength(1);
+      expect(result.tracks[0]).toMatchObject({ bound: false, gain: 100, mute: true, mixer: false, audible: false });
+      expect(result.cursor).toBeUndefined();
+      expect(resolve(text, { host: host({ P1: { role: 'melody' } }) }).sounding).toEqual(['P1-1']);
+    }
+  });
+
+  it('discards invalid envelopes and ambiguous roles without guessing a reference', () => {
+    const ref = field('{"version":1,"role":"reference"}');
+    for (const result of [
+      resolve(xml(['Chart']), { host: { ...host({ P1: { role: 'reference' } }), extra: true } }),
+      resolve(xml(['Chart'], metadata(field('{"version":2,"role":"reference"}')))),
+      resolve(xml(['Chart'], metadata(field('{"version":2,"versi\\u006fn":1,"role":"reference"}')))),
+      resolve(xml(['Chart'], metadata(field('{"version":1,"role":"reference","r\\u006fle":"guide"}')))),
+      resolve(xml(['Chart'], metadata(ref + field('{"version":1,"role":"melody"}')))),
+      resolve(xml(['Chart [REF] [ACC]'])),
+      resolve(xml(['Chart [ACC] [REF] [REF]'])),
+    ]) {
+      expect(result.diagnostics).toHaveLength(1);
+      expect(result.tracks[0].bound).toBe(false);
+      expect(result.sounding).toEqual(['P1-1']);
+    }
+  });
+
+  it('applies inherited part fields to the winning staff role and keeps its reference sibling safe', () => {
+    const text = xml(['Piano [REF]']).replace(note, twoStaves);
+    const parts = { P1: { function: 'chords', gain: 40, staves: { 2: { role: 'accompaniment' } } } };
+    const result = resolve(text, { host: host(parts), generate: both });
+    expect(result.tracks[1]).toMatchObject({ role: 'accompaniment', function: 'chords', gain: 40 });
+    expect(result.tracks[0]).toMatchObject({ role: 'reference', audible: false, mixer: false, mute: true });
+    expect(result.tracks[0].function).toBeUndefined();
+    expect(result.diagnostics).toEqual([{ origin: 'host', target: 'P1-1', reason: 'Conflicting reference override' }]);
+    expect(result.screen).toEqual(['P1-1']);
+    expect(result.cursor).toBeUndefined();
+    expect(result.sounding).toEqual(['P1-2', 'backing:bass']);
+    expect(result.mixer).toEqual(result.sounding);
+  });
+
   it('requires a separate generation request, deduplicates functions and keeps generated tracks off paper', () => {
     const text = xml(['Piano', 'Drums', 'Flute']);
     const config = {
