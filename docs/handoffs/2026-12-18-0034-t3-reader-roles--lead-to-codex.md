@@ -29,3 +29,9 @@ In minimal and full chrome, select LH, seek, switch student and return while pla
 ## Open decisions and receiver ack
 
 Commit acknowledgement first. Surface contract choices in the return, link tested code and evidence, and record gaps. The lead will obtain independent review and human API and merge approval separately.
+
+## Receiver ack
+
+I verified dispatch `cf962d1c846fd0b0b62a579d208cd699283390df`, its #106 ancestor and the approved plan blob. On `orch/0034-t3-reader-roles` I will integrate T8 once for opt-in authored and generated tracks, isolate the saved baseline, and test both clocks, practice, mixer, TAB, print and empty views. I will record both negative controls and repeat verification after cleanup. I will leave 0036, 0031, downstream work and consumers alone. The draft and return will present the full proposed contract for human review. API and merge approval remain open.
+
+GBrain consulted at `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/timed-harmony-0034`.
