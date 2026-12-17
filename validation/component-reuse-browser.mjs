@@ -1,0 +1,172 @@
+// Invoked in each archived arm by component-reuse.mjs.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { availableParallelism, cpus, release } from 'node:os';
+import { build, version as vite } from 'vite';
+import { chromium } from 'playwright-core';
+import { version as react } from 'react';
+import { digest, sha, songOrder, sourceHashes } from './component-load-calibration.mjs';
+import { songs } from './component-load-fixtures.mjs';
+import { observe, workerHeap } from './component-reuse-observe.mjs';
+
+const [mode, device = 'desktop', path, index] = process.argv.slice(2);
+const timeout = 15000;
+const viewports = { desktop: { width: 1280, height: 820 }, phone: { width: 390, height: 844 } };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2' };
+const bundle = await build({
+  root: 'validation', configFile: false, publicDir: false, envFile: false, logLevel: 'error',
+  plugins: [{
+    name: 'capture-reader-for-interruption', enforce: 'pre',
+    resolveId(source, importer) {
+      if (source === 'react-dom/client' && importer?.endsWith('/component-load-host.js')) {
+        return resolve('validation/component-reuse-root.js');
+      }
+    },
+  }],
+  build: { write: false, assetsInlineLimit: 0, rolldownOptions: { input: 'validation/component-load.html' } },
+});
+const files = new Map(bundle.output.map(item => ['/' + item.fileName, Buffer.from(item.code ?? item.source)]));
+files.set('/local/fonts/Bravura.woff2', await readFile('packages/pepperscore-sounds-complete/fonts/Bravura.woff2'));
+const hostAssets = ['/component-load.html', ...bundle.output.filter(item => item.type === 'chunk' &&
+  (item.isEntry || item.fileName.startsWith('assets/rolldown-runtime-'))).map(item => '/' + item.fileName)];
+const outputs = Object.fromEntries([...files].map(([name, bytes]) => [name, sha(bytes)]).sort());
+const delivered = {};
+const server = createServer((req, res) => {
+  if (!files.has(req.url)) return res.writeHead(404).end();
+  delivered[req.url] = outputs[req.url];
+  res.writeHead(200, { 'Content-Type': types[extname(req.url)], 'Cache-Control': 'public, max-age=3600' }).end(files.get(req.url));
+});
+
+// 512 measures keep the whole-document import and layout paths busy without chunking.
+const primer = songs[4];
+const bar = primer.xml.match(/<measure number="2">.*?<\/measure>/s)[0];
+const large = primer.xml.replace(primer.title, 'Interrupted').replace('</part>', Array.from({ length: 507 },
+  (_, i) => bar.replace('number="2"', 'number="' + (6 + i) + '"')).join('') + '</part>');
+const browser = await chromium.launch();
+const report = {
+  mode, started: new Date(), device, path, round: Number(index), outputs, delivered,
+  environment: { node: process.version, vite, react, chromium: browser.version(), cpu: cpus()[0].model,
+    cores: cpus().length, kernel: release(), available: availableParallelism(), profile: 'ephemeral',
+    transport: 'loopback HTTP uncompressed max-age=3600', viewports, timeout },
+  fixtures: [...songs.map(song => [song.title, sha(song.xml)]), ['Interrupted', sha(large)]],
+  hashes: { ...await sourceHashes(true), bundle: digest(Object.entries(outputs)) },
+  trials: [], failures: [], teardowns: [],
+};
+const args = next => ({ next, hostAssets, timeout, keyed: true });
+
+async function visit(page, next, busy) {
+  const point = busy ? await page.evaluate(input => window.replaceBusy(input), { args: args(next), xml: large, kind: busy })
+    : await page.evaluate(input => window.begin(input), args(next));
+  await page.mouse.click(point.x, point.y);
+  const marks = await page.evaluate(ms => window.finish(ms), timeout);
+  const ink = await page.evaluate(png => window.checkPixels(png), (await page.screenshot()).toString('base64'));
+  const state = await page.evaluate(() => window.reuseState());
+  const row = { device, path: busy, song: next.title, ...marks, ink, state };
+  assert.equal(state.channels, 1);
+  assert.equal(state.subscriptions, 1);
+  assert.equal(state.audio, 0);
+  if (busy) {
+    report.trials.push(row);
+    assert.equal(state.interrupted.kind, busy);
+    assert.equal(state.interrupted.immediate, true, 'old renderer did not terminate synchronously while busy');
+    assert.equal(state.generation, state.interrupted.generation + 1);
+  }
+  return row;
+}
+
+async function withReader(run, strict = false) {
+  const page = await browser.newPage({ viewport: viewports[device] });
+  page.on('pageerror', error => report.failures.push(error.message));
+  page.on('response', res => { if (!res.ok()) report.failures.push(res.url()); });
+  try {
+    await page.addInitScript(observe);
+    await page.goto('http://127.0.0.1:5562/component-load.html');
+    await page.evaluate(value => { window.strictReader = value; }, strict);
+    await run(page);
+    await page.evaluate(() => window.dispose());
+    const after = await page.evaluate(() => window.reuseState());
+    report.teardowns.push(after);
+    assert.deepEqual([after.active, after.channels, after.subscriptions, after.audio], [0, 0, 0, 0]);
+    assert.equal(page.workers().length, 0, 'live browser worker after disposal');
+  } finally {
+    await page.close();
+  }
+}
+
+async function memory(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const session = await browser.newBrowserCDPSession();
+  const samples = report.samples = [];
+  const documents = report.documents = [];
+  // Four equal cycles. Repeat the same shape at each position with distinct XML.
+  for (let n = 0; n < 132; n++) {
+    const position = n % 33;
+    const song = songs[position % 4];
+    const title = song.title + '-' + String(n).padStart(3, '0');
+    const next = { ...song, title, xml: song.xml.replace(song.title, title) };
+    await visit(page, next);
+    await page.waitForFunction(() => window.reuseState().pending === 0, null, { timeout });
+    const state = await page.evaluate(() => window.reuseState());
+    documents.push({ title, hash: sha(next.xml), ...state });
+    assert.equal(state.generation, 1 + Math.floor(n / 33));
+    assert.equal(state.imports, position + 1);
+    assert.equal(state.baselines, Math.min(position + 1, 2));
+    assert.ok(state.wasm > 0 && state.peak < 384 * 2 ** 20);
+    if (![1, 16, 32].includes(position)) continue;
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+    const sample = { position, ...state, page: usedSize, ...await workerHeap(session) };
+    assert.ok(sample.page > 0 && sample.worker > 0);
+    samples.push(sample);
+  }
+  assert.equal(new Set(documents.map(d => d.hash)).size, 132);
+  assert.equal(new Set(samples.map(s => s.targetId)).size, 4);
+  for (const generation of [1, 2, 3, 4]) {
+    assert.equal(new Set(samples.filter(s => s.generation === generation).map(s => s.targetId)).size, 1);
+  }
+  report.retention = [1, 16, 32].map(position => {
+    const rows = samples.filter(s => s.position === position);
+    const series = key => rows.map(row => row[key]);
+    return { position, page: series('page'), worker: series('worker'), wasm: series('wasm'), baselines: series('baselines') };
+  });
+}
+
+try {
+  await new Promise(resolve => server.listen(5562, '127.0.0.1', resolve));
+  if (mode === 'proof') {
+    for (const strict of [false, true]) {
+      await withReader(async page => {
+        const from = await visit(page, primer);
+        const to = await visit(page, songs[0]);
+        (report.idle ??= []).push({ strict, before: from.state, after: to.state });
+      }, strict);
+    }
+    for (const kind of ['import', 'render']) {
+      await withReader(async page => {
+        await visit(page, primer);
+        await visit(page, songs[0], kind);
+      });
+    }
+    for (const row of report.idle) {
+      assert.equal(row.after.generation, row.before.generation, 'idle replacement started another worker');
+    }
+  } else if (mode === 'memory') await withReader(memory);
+  else if (mode === 'round') {
+    assert.ok(['import', 'render'].includes(path));
+    await withReader(async page => {
+      await visit(page, primer);
+      for (const i of songOrder(report.round)) await visit(page, songs[i], path);
+    });
+  } else assert.equal(mode, 'manifest');
+} catch (error) {
+  report.failures.push(error.message);
+  console.error(error);
+} finally {
+  await browser.close();
+  server.close();
+  report.hashes.delivered = digest(Object.entries(delivered));
+  if (report.failures.length) process.exitCode = 1;
+  console.log(JSON.stringify(report));
+}

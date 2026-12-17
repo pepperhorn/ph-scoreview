@@ -91,6 +91,7 @@ describe('Verovio warm-up (main thread)', () => {
     api.closeVerovioChannel(b);
     const c = api.openVerovioChannel();
     api.warmVerovio();
+    expect(worker.terminated).toBe(false);
     await api.prepareVerovio(source, c);
     expect(worker.terminated).toBe(false);
     expect(worker.messages.map(m => m.kind)).toEqual(['configure', 'import']);
