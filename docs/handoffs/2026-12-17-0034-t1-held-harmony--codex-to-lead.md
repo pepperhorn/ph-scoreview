@@ -4,7 +4,7 @@
 - [Dispatch](2026-12-17-0034-t1-held-harmony--lead-to-codex.md) · [Spec AC1](../specs/0034-timed-harmony.md) · [Plan T1](../plans/0034-timed-harmony.md) · [Intake](2026-12-17-0034-first-songs--firstsongs-to-lead.md)
 - **Branch** `orch/0034-t1-held-harmony` · **Base** `027e4843229cb764e07bcd855d92ddcc92416c4e` · **Ack** `c9874bc`
 - **Worktree** `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-5f89475c-8645cae437fbfe80` · **Port** 5541 reserved. Automated checks used the repository's ephemeral loopback Vite harness.
-- **Draft PR** [Task branch](https://github.com/pepperhorn/ph-scoreview/pulls?q=is%3Apr+head%3Aorch%2F0034-t1-held-harmony) · **Tested code** `a28c83a830e6b0fb0c792f00204df5348b7d1e6b` · **Tree** `36955fa67aa26462d3307dd9d7f96d2b0d7ef296`
+- **Draft PR** [#102](https://github.com/pepperhorn/ph-scoreview/pull/102) · **Tested code** `a28c83a830e6b0fb0c792f00204df5348b7d1e6b` · **Tree** `36955fa67aa26462d3307dd9d7f96d2b0d7ef296`
 
 ## Goal and outcome
 
