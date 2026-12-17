@@ -67,11 +67,12 @@ function takeSimulatedOom(channel: number): boolean {
 
 /** `channel`: the reader a probe or render belongs to (imports are shared by every reader showing the score). */
 type Pending = { kind: VerovioRequest['kind']; channel?: number; resolve: (value: any) => void; reject: (reason: Error) => void };
-let worker: Worker | undefined;
-/** The Verovio files the running worker was configured with. */
-let workerFiles: VerovioFiles | undefined;
-/** Whether the running worker has been sent a request (until then it only warms up and can be replaced freely). */
-let workerUsed = false;
+/** Each start gets a new generation. Callbacks from a terminated worker may still be queued. */
+type Generation = { target: Worker; files: VerovioFiles; used: boolean; failed: boolean; takeovers: number };
+let worker: Generation | undefined;
+let idle: Generation | undefined;
+const MAX_TAKEOVERS = 32;
+const sameFiles = (a: VerovioFiles, b: VerovioFiles) => a.module === b.module && a.toolkit === b.toolkit;
 let nextId = 0;
 const pending = new Map<number, Pending>();
 
@@ -94,11 +95,7 @@ export function setVerovioBaseUrl(base: string | undefined): void {
   try { hostVerovio = verovioFilesAt(base.trim()); }
   catch { console.error(`pepperscore: verovioBaseUrl "${base}" is not a valid URL; the shipped Verovio is used.`); return; }
   // A worker that only warmed up (no request yet) with other files is replaced: nothing waits on it.
-  if (worker && !workerUsed && workerFiles && (workerFiles.module !== hostVerovio.module || workerFiles.toolkit !== hostVerovio.toolkit)) {
-    worker.terminate();
-    worker = undefined;
-    workerFiles = undefined;
-  }
+  if (worker && !worker.used && !sameFiles(worker.files, hostVerovio)) stopWorker(restarted());
 }
 
 /**
@@ -122,17 +119,19 @@ export function preloadVerovio(base?: string): void {
   warmVerovio();
 }
 
-function getWorker(): Worker {
+function getWorker(): Generation {
   if (worker) return worker;
-  worker = new Worker(new URL('./verovio.worker.ts', import.meta.url), { type: 'module' });
-  workerFiles = hostVerovio ?? bundledVerovioFiles();
-  workerUsed = false;
-  // The worker starts importing and instantiating Verovio as soon as it is configured (verovio.worker.ts).
-  worker.postMessage({ kind: 'configure', files: workerFiles } satisfies VerovioConfigure);
-  worker.onmessage = ({ data }: MessageEvent<VerovioReply>) => {
+  const files = hostVerovio ?? bundledVerovioFiles();
+  const target = new Worker(new URL('./verovio.worker.ts', import.meta.url), { type: 'module' });
+  const generation: Generation = { target, files, used: false, failed: false, takeovers: 0 };
+  worker = generation;
+  const current = () => worker === generation && worker.target === target;
+  target.onmessage = ({ data }: MessageEvent<VerovioReply>) => {
+    if (!current()) return;
     const item = pending.get(data.id);
-    if (!item) return;
+    if (!item) { generation.failed = true; return; }
     pending.delete(data.id);
+    if (data.code !== 'superseded' && (data.error !== undefined || !data.heap)) generation.failed = true;
     if (data.heap !== undefined) {
       heap = data.heap;
       // Exposed for diagnostics and the large-score validation (the WASM heap is not visible to the page otherwise).
@@ -146,15 +145,25 @@ function getWorker(): Worker {
     // and recycled again, over and over. Its heap is returned before the next score's import instead.
     // Other readers' requests still in flight fail as `restarted` and are sent again to the fresh worker; the failing
     // reader's own requests fail as out of memory (the same layout would only run out of memory again).
-    const idle = !pending.size && item.kind !== 'import' && importsInFlight === 0 && currentChunked;
+    const canRecycle = !pending.size && item.kind !== 'import' && importsInFlight === 0 && currentChunked;
     if (data.code === 'oom') stopWorker(restarted(), item.channel);
-    else if (heap > recycleHeapBytes && idle) stopWorker(restarted());
+    else if (heap > recycleHeapBytes && canRecycle) stopWorker(restarted());
   };
-  worker.onerror = event => {
+  target.onerror = event => {
+    if (!current()) return;
     event.preventDefault();
     stopWorker(new VerovioError(event.message || 'Verovio worker failed.'));
   };
-  return worker;
+  target.onmessageerror = () => {
+    if (current()) stopWorker(new VerovioError('Could not read Verovio worker reply.'));
+  };
+  try {
+    target.postMessage({ kind: 'configure', files } satisfies VerovioConfigure);
+  } catch (error) {
+    stopWorker(restarted());
+    throw error;
+  }
+  return generation;
 }
 
 /**
@@ -162,9 +171,9 @@ function getWorker(): Worker {
  * except the probes and renders of `outOfMemory` (the channel that ran out of memory), which fail as out of memory.
  */
 function stopWorker(reason: Error, outOfMemory?: number): void {
-  worker?.terminate();
-  worker = undefined;
-  workerFiles = undefined;
+  worker?.target.terminate();
+  worker = idle = undefined;
+  currentChunked = false;
   heap = 0;
   baselines.clear();
   for (const item of pending.values()) {
@@ -177,10 +186,16 @@ type Body = VerovioRequest extends infer R ? R extends unknown ? Omit<R, 'id'> :
 function request<T>(body: Body, transfer: Transferable[] = []): Promise<T> {
   const id = ++nextId;
   return new Promise<T>((resolve, reject) => {
+    const generation = getWorker();
     pending.set(id, { kind: body.kind, channel: 'channel' in body ? body.channel : undefined, resolve, reject });
-    const target = getWorker();
-    workerUsed = true;
-    target.postMessage({ ...body, id }, transfer);
+    generation.used = true;
+    try {
+      generation.target.postMessage({ ...body, id }, transfer);
+    } catch (error) {
+      pending.delete(id);
+      generation.failed = true;
+      reject(error);
+    }
   });
 }
 
@@ -205,11 +220,15 @@ let heap = 0;
 const RECYCLE_BEFORE_IMPORT_BYTES = 384 * 2 ** 20;
 /** Imports in flight on any channel (a worker is never recycled as idle while one runs). */
 let importsInFlight = 0;
+// Includes the gap between awaiting a cached baseline and posting its layout.
+let layoutsInFlight = 0;
 
 /** One channel per reader instance: its own render tickets, current/previous revisions and import in flight. */
 type Channel = { current: number; previous: number; importing?: number };
 const channels = new Map<number, Channel>();
 let nextChannel = 0;
+// Imports are shared. A restart may retry for another reader, but never past a final close.
+let lastDisposedChannel = 0;
 /**
  * Opened channels only exist from openVerovioChannel until closeVerovioChannel; a closed (or never opened) channel is
  * never brought back by a late request: its requests fail as `superseded`. Channel 0 always exists.
@@ -223,21 +242,42 @@ const closed = () => new VerovioError('Superseded score render (the reader close
 const publishChannels = () => { (globalThis as { __pepperscoreVerovioChannels?: number }).__pepperscoreVerovioChannels = [...channels.keys()].filter(id => id !== 0).length; };
 /** A reader mounted: a channel of its own, so its imports and renders never supersede another reader's. */
 export function openVerovioChannel(): number {
+  if (idle) {
+    if (idle === worker && reusable(idle) && sameFiles(idle.files, hostVerovio ?? bundledVerovioFiles())) {
+      idle.takeovers++;
+      idle = undefined;
+    } else stopWorker(restarted());
+  }
   const id = ++nextChannel;
   channels.set(id, { current: 0, previous: 0 });
   // Exposed for diagnostics and validation/embed.mjs: the number of open reader channels.
   publishChannels();
   return id;
 }
-/**
- * A reader unmounted: forget what only it used; the worker (and its WASM heap) goes when the last opened channel
- * closes. Channel 0, the default for direct callers of render.ts, is never opened and does not keep the worker.
- */
+// Configure has no acknowledgement. A warm-only worker may have cached a failed module fetch,
+// so require a successful request and a measured heap before handing it to another reader.
+function reusable(generation: Generation): boolean {
+  return !generation.failed && heap > 0 && heap < RECYCLE_BEFORE_IMPORT_BYTES &&
+    generation.takeovers < MAX_TAKEOVERS && baselines.size <= BASELINE_LIMIT &&
+    !pending.size && !importsInFlight && !layoutsInFlight;
+}
+
+/** Channel 0 (direct render callers) does not keep a worker alive after the last reader closes. */
 export function closeVerovioChannel(id: number): void {
-  channels.delete(id);
+  if (!channels.delete(id)) return;
   publishChannels();
-  if (![...channels.keys()].some(open => open !== 0)) { stopWorker(new VerovioError('Verovio renderer disposed.')); return; }
-  releaseUnused();
+  if ([...channels.keys()].some(open => open !== 0)) { releaseUnused(); return; }
+
+  lastDisposedChannel = nextChannel;
+  // Keep outstanding work visible until its reply, even when its reader has already cancelled.
+  const dispose = () => stopWorker(new VerovioError('Verovio renderer disposed.'));
+  if (!worker || !reusable(worker)) { dispose(); return; }
+  const candidate = worker;
+  idle = candidate;
+  const takeovers = candidate.takeovers;
+  queueMicrotask(() => {
+    if (idle === candidate && worker === candidate && candidate.takeovers === takeovers) dispose();
+  });
 }
 const inUse = (revision: number) => [...channels.values()].some(state => state.current === revision || state.previous === revision || state.importing === revision);
 /** Keep at least BASELINE_LIMIT baselines; beyond that drop (and release in the worker) the oldest no channel uses. */
@@ -276,6 +316,7 @@ export function prepareVerovio(document: SourceDocument, channel = 0): Promise<B
   };
   const attempt: Promise<BaselineInfo> = send().catch(error => {
     if (!isRestarted(error)) throw error;
+    if (channel && channel <= lastDisposedChannel) throw closed();
     // The restart cleared the cache: this import is still the one other renders of the revision wait for.
     if (!baselines.has(revision)) baselines.set(revision, attempt);
     return send();
@@ -309,8 +350,15 @@ export const nextRenderTicket = () => ++ticket;
 
 async function withBaseline<T>(document: SourceDocument, channel: number, run: (revision: number) => Promise<T>): Promise<T> {
   const revision = verovioRevision(document);
-  await verovioBaseline(document, channel);
-  try { return await run(revision); }
+  const layout = async () => {
+    await verovioBaseline(document, channel);
+    if (!channelState(channel)) throw closed();
+    const result = await run(revision);
+    if (!channelState(channel)) throw closed();
+    return result;
+  };
+  layoutsInFlight++;
+  try { return await layout(); }
   catch (error) {
     // The worker restarted under the request, or dropped this revision while it is still the channel's score:
     // import it again, once.
@@ -318,8 +366,9 @@ async function withBaseline<T>(document: SourceDocument, channel: number, run: (
     if (!isRestarted(error) && !missing) throw error;
     // After a restart the cache is already empty (and may hold another reader's fresh re-import of this revision).
     if (missing) baselines.delete(revision);
-    await verovioBaseline(document, channel);
-    return run(revision);
+    return await layout();
+  } finally {
+    layoutsInFlight--;
   }
 }
 
