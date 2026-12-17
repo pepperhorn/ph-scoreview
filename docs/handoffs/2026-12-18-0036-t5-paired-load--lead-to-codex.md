@@ -1,6 +1,6 @@
 # 0036-t5 — Calibrate paired component load measurements
 
-- 2026-12-18 · Dispatch prepared, held until lead confirms CI and reserves a quiet window · Kind perf · Risk low
+- 2026-12-18 · Dispatch open, CI confirmed and project benchmark window reserved. Check load before each pair · Kind perf · Risk low
 - [Ledger 0036](../wip/LEDGER.md) · [Spec](../specs/0036-component-load.md) · [Plan T5 and comparison rules](../plans/0036-component-load.md)
 - Branch `orch/0036-t5-paired-load` · T3 isolated checkout · port 5565 · draft PR against `orch/0036-t1-component-load`
 - Exact implementation base [#104](https://github.com/pepperhorn/ph-scoreview/pull/104) at `723814c6a9265f28017a592328492d1e2aad6500`. Lead docs parent `7b2601d3b2e5e02f7881ff19b0d978b0804630c9`. Record dispatch commit supplied by lead. Approved plan blob `d98108e7f670d24ea73eec667cdf0bd9ec599a41` at `8f34fded4fd9013d3d7ecbd0a868616b297ac771`.
