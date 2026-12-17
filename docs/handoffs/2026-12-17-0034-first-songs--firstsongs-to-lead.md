@@ -114,3 +114,27 @@ The second independent review approved the [Part Roles contract](../specs/0034-p
 - In full chrome seed a saved choir record using Soprano [ACC] and Bass Solo [ACC]. Exercise both a clean import and a saved record. Compare the entire saved parts object across enable, practice edits, exit, unload while enabled, disable and reload. Include instrument, gmSoundfont, switch, visible and volume. With no deliberate sound pick, expect the unchanged baseline after reload. Confirm clean-label inference while enabled even with a pre-existing record.
 - Preserve raw imported instrument and soundfont as the persistence baseline. Treat a saved sound matching that baseline as unmodified when no explicit choice is recorded. Test a genuinely different saved sound and an explicit new pick separately. Preserve those choices without saving projected instruments. See PepperScore.tsx loadScore and file-state.ts buildFileState.
 - Short-circuit empty screen and PDF projections before normal staff planning and rendering. Assert zero hidden-staff disclosure on both surfaces. Removing only the first-staff fallback can still engrave everything when the hidden list is empty. See render.ts planStaves and visibleParts fallback.
+
+## T5 evidence — introductory card mapping
+
+Read-only local comparison on 2026-12-17, using Chordcards 32de7b405d4d2e358264710f2b23c0f27a27302a, Chordl fb1c126921ad6946169d53c36d6a1e6906e63335 (cards 0.3.0, guitar 0.3.1) and OpenChords 3bde09e3143926ee7b9a13bfe0832785ea36993e. GBrain projects/chordcards provided context. This verifies the named print decks only. No product-wide default, separate First Songs index or live catalogue was assumed.
+
+| Chordcards deck | Side | Face | Verified records |
+|---|---|---|---|
+| decks/beginner-20.json | front | guitar-top3 | 20/20 |
+| decks/uke-guitar-beginner-20.json | back | guitar | 20/20 |
+| decks/uke-guitar-beginner-20.json | front | ukulele | 20/20 |
+
+Both decks list C, G, D, A, Em, Am, Dm, E, C7, G7, Bm, F, D7, E7, A7, Am7, Dm7, Em7, Fmaj7 and Gm in that order. The deck selects the face. The zero in the card key identifies a card realization. Never interpret it as a universal beginner index in a guitar chord database.
+
+To reproduce in a read-only Chordcards checkout with its local Chordl dependencies, use Node with tsx. For each listed chord and face, use symbolId and cardShapes from src/openchords/convert.ts with the parsed CRF default theme. Match exactly one catalogue/voicing-ids.json entry by chordId and card:<slug>:<face>:0. Require published and preferredPrinted, and match its id@1 to the same slug and face at order 0 in catalogue/allow-list.json. Compare shapeHash and pitchHash from chordl-voicing against the computed realization. Run loadPublishedRecords from src/openchords/published.ts on those pins and the OpenChords checkout. All 60 distinct records passed including content checks. Recheck when any pin or input changes.
+
+| Test vector | Pinned card | Absolute frets, string order | Sounding MIDI |
+|---|---|---|---|
+| C top three | v_3TQCZ99FH6CXPZ8WCPXER1QW92@1 | x x x 0 1 0 | 55 60 64 |
+| G7 top three | v_03PBJS7ZH13A4TF2P6Z72BQ9T9@1 | x x x 0 0 1 | 55 59 65 |
+| F top three | v_2SCG53BMS74T2S8DN1M9TTG8R1@1 | x x x 2 1 1 | 57 60 65 |
+| F six strings | v_01AY23YE9E0RY5S86W9GH7RMNG@1 | 1 3 3 2 1 1 | 41 48 53 57 60 65 |
+| C re-entrant ukulele | v_5S72GWFEEZEAYJ66AM244DDZBV@1 | 0 0 0 3 | 67 60 64 72 |
+
+Chordl cards requestFor with guitar-top3 rejected F/C, F/G, Fm6 and Bdim in this probe. For the specifically approved F/C example bind the F top-three card explicitly, preserve F/C and sound C separately. Keep this distinction in provenance. Never infer general permission to discard slash bass or quality. For other unsupported cases require an approved mapping or surface a gap. Preserve re-entrant string order even when MIDI pitches descend. T5 must use self-contained fixture records with full tuning, base fret, fingers, barres and hashes.
