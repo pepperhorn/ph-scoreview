@@ -1,0 +1,97 @@
+# First Songs, PepperScore and Chordee
+
+Proposed integration for review, 17 December 2026. API names below are proposals.
+
+## Musical contract
+
+Keep the melody and timed harmony as the editorial source. Export explicit piano and guitar parts only when the written music changes. A guitar score is a two-player practice arrangement. One player reads the melody and the other reads the same chord shapes they practise on their own cards. A combined solo fingerstyle arrangement would require separate editorial work.
+
+| Track | Default sound | Default visibility |
+| --- | --- | --- |
+| Melody | On | Visible in the selected notation or TAB |
+| Chords | On, held piano or guitar | Hidden in melody view, visible as LH or guitar accompaniment in the arranged view |
+| Bass | On, acoustic bass | Hidden, with its own mixer row |
+
+Use only one sounding chords track. If the arrangement supplies a matching part, use it. Never double existing authored accompaniments, or play TAB in addition to its matching notes. Skip automatic backing for authored piano editions unless explicitly requested. Keep all backing optional for other PepperScore consumers.
+
+Prefer root-position triads and four-note sevenths in piano range. Retain other written qualities, including sixths and suspensions. For F/C voice C below F and A. For F/G retain G as a separate bass even though it is outside the F triad. Default bass is the slash note when present and the root otherwise.
+
+For guitar use the chosen Chordl frame's pitches, strings and frets. A top-three shape can have only three pitches and can be inverted. The library's F/C on G–B–E is 2–1–1, sounding A–C–F. Play C below it on the bass track and keep the F/C label. If bass is muted, leave the frame intact. When a requested shape is unavailable, preserve the chord label, flag the gap for review and never imply that an unrelated shape is an exact match.
+
+## Frame display
+
+Use Chordee's Off, Strip, Above chords and Both modes. The strip lists unique shapes in first-use order. Place small frames above the actual chord changes and reserve space during layout, including print. Support a compact strip on narrow screens. Retain text labels and accessible descriptions. Show the same shape in the frame, the accompaniment TAB and the audio. A change of visibility alone must never revoice the chord.
+
+Resolve a per-occurrence override, then a song default, then the approved card shape. Use the original chord spelling and slash bass. Store a stable card reference with the resolved base fret, frets, fingerings and tuning. Pin the chord library version. Distinguish the guitar-top3 face from the six-string beginner selection. Check the actual introductory index mapping before treating a default six-string lookup as an approved beginner frame. Treat a transposed key or changed capo as a new shape lookup.
+
+## Playback and integration
+
+PepperScore main at 5a9c34f filters playback and the timeline by visible parts in packages/pepperscore/src/components/PepperScore.tsx. Add opt-in audio-only mixer tracks with independent gain and mute. Keep the existing hide-and-mute behaviour for normal score parts. Exclude backing from engraving, staff controls, cursor targets, automatic harmony inference and PDF. Keep it in the mixer. Moving between hidden and visible accompaniment must preserve mix settings and avoid a second attack.
+
+Build a single event list from authored harmony positions. Use score time through pickups, tuplets, offsets, repeats, rests and changes of tempo. Start on the first marked harmony, hold across empty bars and identical symbols, release at a new chord, explicit silence or the end. At a seek, recover the active harmony for the remaining duration. Stop old sounds on pause, stop, reload or a change of key. Chordee's fixed audition lengths do not set score durations.
+
+First Songs uses an external audio clock in player.js. Prefer native PepperScore playback for the integrated version once expression, rests and follow have passed regression tests. If retaining the external clock, feed host audio with mixer changes explicitly. BeCreative's ScoreEmbed should expose these options through its existing settings path and preserve per-arrangement preferences.
+
+## Preventing drift
+
+Generate the score, frame data and backing from the same revision. Track source, generator, card index and override hashes in a manifest. Use stable song and edition IDs plus a harmony event identifier for overrides. Reject stale overrides after a chord edit. Regenerate in CI and compare melody notes, expression, bar lengths, harmony events and derived pitches. Publish related assets together. Record the revision, edition, arrangement and frame selection with reviewer feedback.
+
+## Test cases
+
+- Hot Cross Buns tests root-position C and a G7 top-three shape with a separate bass.
+- Three Blind Mice tests equivalent pulses in the 4/4 triplet and 6/8 editions.
+- Happy Birthday tests silent pickup and F/C. When the Saints tests Fm6, C/G and F/G.
+- Danny Boy tests mid-bar changes and B diminished. Für Elise tests that an authored LH is preserved.
+- Check that muting bass, chords or melody affects only that track. Check seek into a held chord, looping, speed changes, transposition, print layout, and the absence of duplicate attacks in notation plus TAB.
+
+## Reference implementations
+
+- Chordee cc01080, src/lib/guitarFrames.ts, src/components/chord-chart/InlineGuitarFrames.tsx, src/lib/plugins/playback/audio-engine.ts and docs/specs/0037-inline-guitar-frames.md.
+- BeCreative 9f8f3c3, src/components/blocks/ChordGraphic.tsx and src/components/score/ScoreEmbed.tsx.
+- Chordl, packages/chordl-cards/src/faces.ts and packages/chordl-guitar/src/top3Generated.ts.
+
+## Ordered series and saved songs
+
+CRF Admin c1c53bd, spec 0166, already links series to Song through series_Song. Import the approved First Songs order once using an explicit crosswalk from immutable First Songs IDs to Song UUIDs. Reconcile duplicates before creating anything. Set ordered on the series and use series_Song.sort for the sequence. After import CRF Staff owns the published order. Review exports are proposals for an editor. A reorder never changes the song ID or a member's saved item.
+
+Each student owns their saved songs in **My Toolkit**, alongside chords, scales and grooves. Reuse the WWWO song action from BeCreative’s BlockWwwo.astro and SongToolkitButton on the series and reader pages. Use the existing member_song_collection key (member, Song UUID), permissions and progress workflow. In a member context pass the authorised memberId. In a family context use the existing member picker. Keep one toolkit entry across series, instruments, editions and score revisions. Preserve levels, notes and content access checks. No new favourites collection is needed.
+
+Verify that two students in one family can independently add the same song. Changing one student's view or removing their song must leave the other student's entry untouched. Opening a saved song through a second series must preserve the student's existing progress.
+
+Use one canonical concert-pitch edition with stable identity and timed harmonies. Resolve the view from the selected instrument, range level, edition, notation/TAB preference, chord display and frame choice. Prefer an explicit selection over the member's usual instrument and offer a picker to multi-instrument students. Store preferences separately from song membership and learning progress. Preserve series context for previous/next. Link to a standalone song from saved items without relying on a specific series position.
+
+## Twelve instrument profiles
+
+Map CRF instrument IDs explicitly. Names and search aliases are editable. Use PepperScore's sounding ranges and written transpositions, with separate instructional register limits for LH piano and constraints from approved fretted shapes.
+
+| CRF instrument | PepperScore ID or proposed mapping | Default view |
+| --- | --- | --- |
+| Piano | piano | Treble melody and bass LH |
+| Guitar | guitar | Treble melody, chord frames or chord TAB, optional melody TAB |
+| Bass guitar | bassguitar | Bass clef, optional TAB, in-range chord reference |
+| Ukulele | Dedicated profile needed, existing ukulele TAB support | Treble or TAB with ukulele frames, account for re-entrant strings |
+| Violin | violin | Treble and optional finger TAB |
+| Cello | cello | Bass and optional finger TAB |
+| Flute | flute | Concert treble |
+| Clarinet | clarinet | B-flat treble |
+| Alto sax | alto-saxophone | E-flat treble |
+| Tenor sax | tenor-saxophone | B-flat treble, octave accounted for |
+| Trumpet | trumpet | B-flat treble |
+| Trombone | trombone | Concert bass |
+
+Fit the melody by phrase. For harmonic reference, enumerate closed root-position voicings across every feasible octave before trying inversions. Use the nearest comfortable register and minimise jumps among equally ranked choices. Preserve chord quality, spelling and any specified bass. If a written bass conflicts with the reference range, keep it sounding on the separate bass track. Explicitly flag impossible shapes for review. Apply transposition once to displayed notes, chord names and slash bass. Keep all players in the same sounding key.
+
+For single-note instruments, show a second staff labelled **Chord reference** below the melody. Stack the in-range tones vertically at the chord onset, using the student's written pitch and clef. The student plays the melody. Sustain the harmony on the backing instrument until the next change. The reference staff adds no playback attacks. Hiding it leaves the backing audible, and muting the backing leaves the reference visible. Verify both behaviours and check that a held chord crossing a barline has no extra attack.
+
+A concrete test for beginner trumpet is concert F7. In the current G3–C5 sounding range neither F3 nor F4 permits a complete root-position stack. A3–C4–E♭4–F4 fits. Show B3–D4–F4–G4 with written G7 and retain sounding F in the backing bass. Changing the reference inversion alone never rewrites the authored harmony as a slash chord.
+
+---
+
+## Receiver ack
+
+- **Type** human dispatch from First Songs, 2026-12-17, acknowledged by PepperScore lead. The text above is the supplied copy from 50songs. Product and musical decisions are confirmed. API names remain proposals.
+- **Ledger** 0034 · [Native spec](../specs/0034-timed-harmony.md) · [Plan and ownership](../plans/0034-timed-harmony.md)
+- **Base** main 5a9c34fb6406ec30ec59e9a419afad77176d9810 · first branch `orch/0034-t1-held-harmony`, T3 worktree, port 5541.
+- **Goal and scope** One timed source for held backing, silent student reference and Chordl shapes. Only PepperScore owns implementation here. My Toolkit, member permissions, series order, CRF ID crosswalk, song assets, feedback and preferences stay with consumers. No publication or deployment.
+- **Acceptance and verification** AC1–AC8 and task commands below the linked plan headings. Prove independent sound and visibility first. For TAB overrides use actual staff IDs from onReady (for example P1-1 and P2-1). Chordee source is PepperHorn-Group/chordee.
+- **Open questions** None on musical intent. Require evidence of the introductory card mapping before approving a beginner shape. No new dependency assumed.

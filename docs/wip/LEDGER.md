@@ -5,12 +5,13 @@
 > Waiting on: `child <taskId>` · `review <taskId>` · `ci` · `human: <why>` · `lead: <next action>`. Set it on every status change. A row needs the lead when it starts with `lead`, or when it's empty and Status is dispatched, in-review, changes-requested, ready, or merged. The lead's Stop hook won't let the lead end its turn while any row needs it.
 > Type: normal items have a spec and plan. Quick items have the title prefix `[quick]` (no spec or plan, a short handoff). PRs adopted by `orch-sweep` have the prefix `[pr]`.
 
-Next ID: 0034
+Next ID: 0035
 
 ## Active
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0034 | Timed harmony, backing and chord references | planned | lead: request independent plan review | lead | | | | | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-first-songs--firstsongs-to-lead.md | 2026-12-17 |
 | 0033 | [quick] Release pepperscore 0.6.0 | merged | human: t3box owns npm publication and registry readback | codex/gpt-6.1-sol | orch/0033-release-0-6-0 | https://github.com/pepperhorn/ph-scoreview/pull/101 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-6b110684-a6d17c9a4e62ce41 | thread:delegated-task:command%3Amcp%3Afd821176-17cd-4e65-a4b2-f73f95d56378%3Adelegate-task%3A0033-release-060-impl-r1 | | | handoffs/2026-12-17-0033-release-0-6-0--codex-to-lead.md | 2026-12-17 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
@@ -118,6 +119,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-17 0034 planned — accepted First Songs musical contract. Reusable PepperScore work only. T1 proves hidden backing and silent reference.
 2026-12-17 0033 merged — #101 e6f18dbdcd237f78673446705630092d30e803ff after approval and 3/3 CI. Fresh main pack matches transferred candidate byte for byte (SHA256 4b86e12f0dcbcb1a6d8547831aea5088dda369462c19f323264f2059dcde5f3a). Cleared for publication by t3box.
 2026-12-17 0033 ready — https://github.com/pepperhorn/ph-scoreview/pull/101#pullrequestreview-6383976338 approved de6a3047cbc0eaa69173a7940ad627b78aa5e29f. Draft cleared, waiting on CI.
 2026-12-17 0033 in-review — #101 de6a3047cbc0eaa69173a7940ad627b78aa5e29f. Independent review requested, three CI checks pending. Publication held on t3box until merged pack comparison.
