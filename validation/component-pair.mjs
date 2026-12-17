@@ -17,7 +17,7 @@ const revisions = { A: base, B: mode === 'aa' ? base : other };
 const harness = git('rev-parse', 'HEAD');
 const work = mkdtempSync(join(tmpdir(), 'component-pair-'));
 const report = {
-  mode, target, started: new Date(), command: process.argv.slice(1), npm: execFileSync('npm', ['-v'], { encoding: 'utf8' }).trim(),
+  mode, target, started: new Date(), command: 'node validation/component-pair.mjs ' + process.argv.slice(2).join(' '), npm: execFileSync('npm', ['-v'], { encoding: 'utf8' }).trim(),
   harness: { revision: harness }, fixtures: songs.map(({ title, xml }) => [title, sha(xml)]),
   builds: {}, pairs: [], failures: [],
 };
@@ -31,10 +31,14 @@ function archive(revision, paths) {
 }
 
 function extract(cwd, bytes) {
-  execFileSync('tar', ['-xf', '-'], { cwd, input: bytes });
-  const names = execFileSync('tar', ['-tf', '-'], { input: bytes, encoding: 'utf8' }).trim().split('\n');
+  const names = execFileSync('tar', ['-xvf', '-'], { cwd, input: bytes, encoding: 'utf8' }).trim().split('\n');
   const entries = names.filter(name => !name.endsWith('/')).sort().map(name => [name, sha(readFileSync(join(cwd, name)))]);
   return { archive: sha(bytes), files: Object.fromEntries(entries), digest: digest(entries) };
+}
+
+function environment(data) {
+  const keys = ['node', 'vite', 'react', 'chromium', 'cpu', 'cores', 'kernel', 'available', 'profile', 'transport', 'viewports', 'timeout'];
+  return Object.fromEntries(keys.map(key => [key, data[key]]));
 }
 
 function prepare() {
@@ -53,23 +57,37 @@ function prepare() {
     if (label === 'A') Object.assign(report.harness, manifest);
     else assert.deepEqual(manifest.files, report.harness.files);
     const commands = [['ci'], ['run', 'build', '-w', 'pepperscore']];
-    report.builds[label] = { revision, source, commands: commands.map(args => 'npm ' + args.join(' ')) };
+    const build = report.builds[label] = { revision, source, commands: commands.map(args => 'npm ' + args.join(' ')) };
     for (const args of commands) execFileSync('npm', args, { cwd, stdio: ['ignore', 2, 2] });
+    const args = ['validation/component-load.mjs', 'manifest'];
+    build.commands.push('node ' + args.join(' '));
+    const data = JSON.parse(execFileSync(process.execPath, args, { cwd }));
+    report.environment ??= environment(data);
+    assert.deepEqual(environment(data), report.environment);
+    assert.deepEqual(data.fixtures, report.fixtures);
+    const { harness: code, dist, bundle } = data.hashes;
+    assert.equal(code, report.harness.digest);
+    build.hashes = { harness: code, dist, bundle };
+    build.outputs = data.outputs;
+    checkAssets(build.outputs, bundle);
   }
   const { A, B } = report.builds;
   const files = new Set([...Object.keys(A.source.files), ...Object.keys(B.source.files)]);
   report.changed = [...files].filter(name => A.source.files[name] !== B.source.files[name]);
   for (const name of report.changed) assert.match(name, /^packages\/pepperscore\/src\/lib\/(verovio-runtime|verovio\.worker|verovio-protocol|render)(\.test)?\.ts$/);
+  if (!report.changed.length) assert.deepEqual(A.hashes, B.hashes, 'same inputs produced different bundles');
   if (mode === 'aa') assert.deepEqual(A, B);
   else {
     const bytes = readFileSync(calibration);
     const sham = JSON.parse(bytes);
     assert.equal(sham.mode, 'aa');
     assert.equal(analyse(verifiedPairs(sham), 'aa', 10).status, 'calibrated', 'invalid A/A window');
-    assert.equal(sham.harness.digest, report.harness.digest);
+    assert.deepEqual(sham.harness.files, report.harness.files);
+    assert.deepEqual(sham.environment, report.environment);
+    assert.equal(sham.npm, report.npm);
     assert.deepEqual(sham.fixtures, report.fixtures);
-    assert.equal(sham.builds.A.source.digest, A.source.digest);
-    report.calibration = { sha256: sha(bytes), environment: sham.environment, hashes: sham.builds.A.hashes };
+    assert.deepEqual(sham.builds.A.source.files, A.source.files);
+    report.calibration = { sha256: sha(bytes), hashes: sham.builds.A.hashes };
   }
 }
 
@@ -85,22 +103,17 @@ function run(label, { device, path, round }) {
     assert.equal(child.status, 0, child.stderr);
     assert.equal(data.round, round);
     assert.deepEqual(data.fixtures, report.fixtures);
-    const fields = ['node', 'vite', 'react', 'chromium', 'cpu', 'cores', 'kernel', 'available', 'profile', 'transport', 'viewports', 'timeout'];
-    const environment = Object.fromEntries(fields.map(key => [key, data[key]]));
-    report.environment ??= environment;
-    assert.deepEqual(environment, report.environment);
-    assert.equal(hashes.harness, report.harness.digest);
+    assert.deepEqual(environment(data), report.environment);
     checkAssets(delivered, hashes.delivered);
     const build = report.builds[label];
-    build.hashes ??= hashes;
+    for (const [name, hash] of Object.entries(delivered)) assert.equal(hash, build.outputs[name], name);
+    build.hashes.delivered ??= hashes.delivered;
+    build.hashes.servedJS ??= hashes.servedJS;
     build.delivered ??= delivered;
     assert.deepEqual(hashes, build.hashes, 'build or served assets changed');
-    if (report.calibration) {
-      assert.deepEqual(environment, report.calibration.environment);
-      if (label === 'A') assert.deepEqual(hashes, report.calibration.hashes);
-    }
+    if (report.calibration && label === 'A') assert.deepEqual(hashes, report.calibration.hashes);
     const { A, B } = report.builds;
-    if (!report.changed.length && A.hashes && B.hashes) assert.deepEqual(A.hashes, B.hashes, 'identical inputs produced different assets');
+    if (!report.changed.length && A.delivered && B.delivered) assert.deepEqual(A.delivered, B.delivered, 'served asset mismatch');
   } catch (error) {
     failures.push({ error: error.message, hashes, delivered });
   }

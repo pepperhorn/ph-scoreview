@@ -3,7 +3,7 @@ import { build, version as vite } from 'vite';
 import { chromium } from 'playwright-core';
 import { version as react } from 'react';
 import { createServer } from 'node:http';
-import { calibrate, digest, paths, rounds, sha, songOrder, sourceHashes, summary } from './component-load-calibration.mjs';
+import { calibrate, digest, legacySchedule, paths, rounds, sha, songOrder, sourceHashes, summary } from './component-load-calibration.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import { instrument, replay, resources } from './component-load-trace.mjs';
 import { songs } from './component-load-fixtures.mjs';
 
 const mode = process.argv[2] || 'baseline';
-if (!['baseline', 'smoke', 'stale', 'seek', 'trace', 'lifecycle', 'profiles', 'aa', 'faint', 'covered', 'fade', 'round', 'preload'].includes(mode)) throw new Error('unknown mode');
+if (!['baseline', 'smoke', 'stale', 'seek', 'trace', 'lifecycle', 'profiles', 'aa', 'faint', 'covered', 'fade', 'round', 'manifest', 'preload'].includes(mode)) throw new Error('unknown mode');
 const url = 'http://127.0.0.1:5565/component-load.html';
 const timeout = 15000;
 const viewports = { desktop: { width: 1280, height: 820 }, phone: { width: 390, height: 844 } };
@@ -24,9 +24,10 @@ const controls = {
 const available = availableParallelism();
 const relativeLoad = () => loadavg()[0] / available;
 const dirty = () => execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trimEnd();
-const archived = mode === 'round' && !existsSync('.git');
+const paired = mode === 'round' || mode === 'manifest';
+const archived = paired && !existsSync('.git');
 const initialDirty = archived ? null : dirty();
-const hashes = await sourceHashes(mode === 'round');
+const hashes = await sourceHashes(paired);
 if (mode === 'aa') {
   execFileSync('npm', ['run', 'build', '-w', 'pepperscore'], { stdio: ['ignore', 2, 2] });
   if ((await sourceHashes()).dist !== hashes.dist) throw new Error('stale dist differs from fresh build, rerun on fresh output');
@@ -40,6 +41,7 @@ const files = new Map(bundle.output.map(item => ['/' + item.fileName, Buffer.fro
 files.set('/local/fonts/Bravura.woff2', await readFile('packages/pepperscore-sounds-complete/fonts/Bravura.woff2'));
 const assets = new Map([...files].map(([path, bytes]) => [path, sha(bytes)]));
 hashes.bundle = digest(assets);
+const outputs = mode === 'manifest' ? Object.fromEntries([...assets].sort()) : undefined;
 const hostAssets = new Set(['/component-load.html']);
 for (const chunk of bundle.output) {
   if (chunk.type !== 'chunk' || !(chunk.isEntry || chunk.fileName.startsWith('assets/rolldown-runtime-'))) continue;
@@ -69,7 +71,7 @@ const server = createServer((request, response) => {
 });
 await new Promise(resolve => server.listen(5565, '127.0.0.1', resolve));
 const report = {
-  mode, vite, react, head, dirty: initialDirty, rebuilt: mode === 'aa', hashes, available,
+  mode, outputs, vite, react, head, dirty: initialDirty, rebuilt: mode === 'aa', hashes, available,
   profile: mode === 'profiles' ? 'see individual traces' : 'ephemeral', transport: 'loopback HTTP uncompressed max-age=3600', hostAssets: [...hostAssets],
   started: new Date(), node: process.version, kernel: release(),
   cpu: cpus()[0].model, cores: cpus().length, load: loadavg(), viewports, timeout,
@@ -139,7 +141,6 @@ async function runPath(device, path, order) {
   } else await run(device, path, order);
 }
 
-
 async function matchedRounds() {
   report.arms = [];
   for (let round = 0; round < rounds; round++) {
@@ -165,6 +166,10 @@ async function matchedRounds() {
 try {
   if (mode === 'aa') {
     await matchedRounds();
+  } else if (mode === 'manifest') {
+    const browser = await chromium.launch();
+    report.chromium = browser.version();
+    await browser.close();
   } else if (mode === 'round') {
     const [, , , device, index, path] = process.argv;
     if (!Object.hasOwn(viewports, device) || !/^\d+$/.test(index) || !Number.isSafeInteger(Number(index)) ||
@@ -210,17 +215,11 @@ try {
   } else if (mode === 'stale' || mode === 'seek') {
     await run('desktop', 'same', [0], mode);
   } else {
-    for (const device of Object.keys(viewports)) {
-      const count = device === 'desktop' && mode === 'baseline' ? rounds : 1;
-      for (let round = 0; round < count; round++) {
-        const order = songOrder(round);
-        for (const path of paths) {
-          await runPath(device, path, order);
-          const load = loadavg()[0];
-          report.loads.push([device, round, path, load]);
-          console.error(device, round, path, report.trials.length, load);
-        }
-      }
+    for (const { device, round, path, order } of legacySchedule(mode)) {
+      await runPath(device, path, order);
+      const load = loadavg()[0];
+      report.loads.push([device, round, path, load]);
+      console.error(device, round, path, report.trials.length, load);
     }
   }
 } finally {

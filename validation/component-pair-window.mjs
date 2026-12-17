@@ -24,7 +24,10 @@ export async function collectPair(record, run, clock = system) {
       const load = clock.load();
       const now = clock.now();
       wait.push({ elapsed: Math.round(now - start), load });
-      if (now >= deadline) return attempt.reason = 'no quiet window in 15 minutes';
+      if (now >= deadline) {
+        attempt.reason = 'no quiet window in 15 minutes';
+        return attempt.reason;
+      }
       if (load >= 0 && load <= ceiling) break;
       await clock.sleep(Math.min(15000, deadline - now));
     }
@@ -69,7 +72,9 @@ export function verifiedPairs(report) {
   assert.equal(report.failures.length, 0);
   if (mode === 'aa') assert.deepEqual(builds.A, builds.B, 'A/A build mismatch');
   for (const build of Object.values(builds)) {
+    checkAssets(build.outputs, build.hashes.bundle);
     checkAssets(build.delivered, build.hashes.delivered);
+    for (const [name, hash] of Object.entries(build.delivered)) assert.equal(hash, build.outputs[name], name);
     assert.equal(build.hashes.harness, report.harness.digest);
   }
   return report.pairs.map(({ device, path, round, attempts }) => {

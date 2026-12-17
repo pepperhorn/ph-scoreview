@@ -44,7 +44,7 @@ export function bootstrap(pairs, key = 'end') {
   function interval(stat) {
     const values = ratios[stat].sort((a, b) => a - b);
     const ratio = b[stat] / a[stat];
-    return { ratio, changePct: (ratio - 1) * 100, low: values[249], high: values[9749] };
+    return { ratio, changePct: (ratio - 1) * 100, low: values[draws * 0.025 - 1], high: values[draws * 0.975 - 1] };
   }
   return { a, b, median: interval('median'), p95: interval('p95') };
 }
@@ -109,8 +109,9 @@ export function analyse(pairs, mode, count, target) {
     } else {
       ends.push(end);
       result.tail = end.p95.high <= 1 ? 'no worse' : end.p95.low > 1 && count === 10 ? 'regression' : 'inconclusive';
-      if (target === 'keyed' && name.endsWith('-keyed')) targets.push(end);
-      if (target === 'visible') targets.push(result.visible = bootstrap(rows, 'visible'));
+      if (target === 'visible') result.visible = bootstrap(rows, 'visible');
+      if (name === 'desktop-keyed' && target === 'keyed') targets.push(end);
+      if (name.startsWith('desktop-') && target === 'visible') targets.push(result.visible);
     }
   }
   let status;

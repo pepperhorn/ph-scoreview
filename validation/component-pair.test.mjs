@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { digest, paths, sha, songOrder } from './component-load-calibration.mjs';
+import { digest, legacySchedule, paths, sha, songOrder } from './component-load-calibration.mjs';
 import { songs } from './component-load-fixtures.mjs';
 import { analyse, bootstrap, devices, finalDecision, order, screen } from './component-pair-stats.mjs';
 import { checkAssets, collectPair, verifiedPairs } from './component-pair-window.mjs';
@@ -20,6 +21,13 @@ function matched() {
   return pairs;
 }
 
+test('legacy baseline reproduces all 72 archived device, path and song positions', async () => {
+  const saved = JSON.parse(await readFile(new URL('./component-load-r1.json', import.meta.url)));
+  const actual = [...legacySchedule('baseline')].flatMap(({ device, path, order }) =>
+    order.map(i => [device, path, songs[i].title]));
+  assert.deepEqual(actual, saved.one.baseline.trials.map(row => row.slice(0, 3)));
+});
+
 test('desktop and phone rotate together and retain legacy path and first-round order', () => {
   assert.deepEqual(paths, ['cold', 'keyed', 'same']);
   assert.deepEqual(songOrder(0), [0, 1, 2, 3]);
@@ -38,6 +46,19 @@ function compare(factors, commonTail = false) {
     B: (Array.isArray(factor) ? factor : Array(4).fill(factor)).map((f, i) => ({ end: commonTail && i === 3 ? 200 : 100 * f })),
   })));
 }
+
+test('a false gain or a confirmed regression invalidates the entire sham window', () => {
+  const pairs = matched();
+  for (const pair of pairs) {
+    if (pair.device !== 'desktop') continue;
+    const b = pair.arms.find(arm => arm.label === 'B');
+    const end = pair.path === 'cold' ? 45 : pair.path === 'keyed' ? 125 : 100;
+    for (const trial of b.trials) Object.assign(trial, { end, component: end - trial.mount });
+  }
+  const result = analyse(pairs, 'aa', 10);
+  assert.equal(result.status, 'invalid');
+  assert.deepEqual(result.reasons, ['desktop-cold false gain', 'desktop-keyed sham regression']);
+});
 
 test('whole-round draws preserve correlation, even medians and noisy null uncertainty', () => {
   const factors = Array(5).fill([0.8, 1.2]).flat();
@@ -88,7 +109,7 @@ test('actual served bytes and rejected attempts are checked on replay', () => {
   const hash = digest(Object.entries(delivered));
   checkAssets(delivered, hash);
   assert.throws(() => checkAssets({ ...delivered, '/reader.js': sha('other') }, hash), /asset mismatch/);
-  const build = { delivered, hashes: { delivered: hash, harness: 'abc' } };
+  const build = { delivered, outputs: delivered, hashes: { bundle: hash, delivered: hash, harness: 'abc' } };
   const { arms, ...pair } = matched()[0];
   for (const a of arms) a.delivered = hash;
   const attempt = { arms, wait: [{ load: 0.4 }] };

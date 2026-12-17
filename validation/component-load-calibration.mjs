@@ -5,6 +5,14 @@ import { join, relative } from 'node:path';
 export const paths = ['cold', 'keyed', 'same'];
 export const rounds = 5;
 export const songOrder = round => [0, 1, 2, 3].map(i => (round + i) % 4);
+export function* legacySchedule(mode) {
+  for (const device of ['desktop', 'phone']) {
+    const count = device === 'desktop' && mode === 'baseline' ? rounds : 1;
+    for (let round = 0; round < count; round++) {
+      for (const path of paths) yield { device, round, path, order: songOrder(round) };
+    }
+  }
+}
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 export const digest = entries => sha(JSON.stringify([...entries].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
 
