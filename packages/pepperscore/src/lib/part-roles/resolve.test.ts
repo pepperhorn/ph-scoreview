@@ -224,6 +224,83 @@ describe('Part Roles v1 wire format', () => {
 
 describe('Independent owners, mix and practice', () => {
   const badReference = '{"version":1,"role":"reference","gain":200}';
+  const chords = { function: 'chords', visible: false, print: false };
+  const staffReference = { staves: { 2: { role: 'reference' } } };
+  it.each([
+    { name: 'host part', part: { ...chords, ...staffReference } },
+    { name: 'host accompaniment', part: { ...chords, role: 'accompaniment', ...staffReference } },
+    { name: 'embedded part below host staff', embedded: chords, part: staffReference },
+    { name: 'embedded part and staff', embedded: { ...chords, ...staffReference } },
+  ])('inherits screen and print flags under a staff reference from $name', ({ part, embedded }) => {
+    const header = embedded ? metadata(field(JSON.stringify({ version: 1, ...embedded }))) : '';
+    const text = xml(['Piano'], header).replace(note, twoStaves);
+    const result = resolve(text, { host: part && host({ P1: part }), generate: both });
+    expect(result.screen).toEqual([]);
+    expect(result.print).toEqual([]);
+    expect(result.diagnostics).toEqual([{ origin: 'source', target: 'print', reason: 'No printable staff' }]);
+    expect(result.tracks[1]).toMatchObject({ role: 'reference', mute: true, audible: false, mixer: false });
+    expect(result.tracks[1].function).toBeUndefined();
+    expect(result.tracks[0].function).toBe('chords');
+    expect(result.sounding).toEqual(['P1-1', 'backing:bass']);
+    expect(result.mixer).toEqual(result.sounding);
+    expect(result.cursor).toBeUndefined();
+  });
+
+  it.each([{ mute: false }, { audible: true }, { mixer: true }])('keeps inherited print flags beneath a silent reference with %j', flag => {
+    const text = xml(['Piano']).replace(note, twoStaves);
+    const result = resolve(text, { host: host({ P1: { ...flag, print: false, ...staffReference } }) });
+    expect(result.screen).toEqual(['P1-1', 'P1-2']);
+    expect(result.print).toEqual([]);
+    expect(result.diagnostics).toEqual([{ origin: 'source', target: 'print', reason: 'No printable staff' }]);
+    expect(result.audio).toEqual(['P1-1']);
+    expect(result.mixer).toEqual(['P1-1']);
+    expect(result.sounding).toEqual(['P1-1']);
+  });
+
+  it('rejects conflicting overrides above a reference and invalid fields on the reference itself', () => {
+    const text = xml(['Piano'], metadata(field('{"version":1,"role":"reference"}')));
+    for (const rule of [chords, { ...chords, role: 'reference' }]) {
+      const result = resolve(text, { host: host({ P1: { staves: { 1: rule } } }) });
+      expect(result.diagnostics.map(d => d.reason)).toEqual([rule === chords ? 'Conflicting reference override' : 'Invalid role rule']);
+      expect(result.screen).toEqual(['P1-1']);
+      expect(result.print).toEqual(['P1-1']);
+      expect(result.audio).toEqual([]);
+      expect(result.mixer).toEqual([]);
+    }
+  });
+
+  it('isolates a repeated empty staff key from the part reference', () => {
+    const payload = '{"version":1,"role":"reference","staves":{"":{},"":{}}}';
+    const result = resolve(xml(['Chart'], metadata(field(payload))));
+    expect(result.sounding).toEqual([]);
+    expect(result.mixer).toEqual([]);
+    expect(result.cursor).toBeUndefined();
+    expect(result.tracks[0]).toMatchObject({ bound: true, role: 'reference' });
+    expect(result.diagnostics).toEqual([{ origin: 'embedded', target: 'P1/', reason: 'Invalid staff key' }]);
+  });
+
+  it('preserves a rejected reference hidden by saved settings throughout practice', () => {
+    const text = xml(['Chart', 'Student'], metadata(field(badReference)));
+    const legacy = { hiddenIds: ['P1-1'] };
+    const practice = { targets: [{ partId: 'P2' }] };
+    for (const patch of [{}, { practice }, { practice: { ...practice, printReferences: true } }]) {
+      const result = resolve(text, { legacy, ...patch });
+      expect(result.screen).toEqual(['P2-1']);
+      expect(result.cursor).toBe('P2-1');
+      expect(result.audio).toEqual(['P2-1']);
+      expect(result.mixer).toEqual(['P2-1']);
+    }
+    expect(legacy.hiddenIds).toEqual(['P1-1']);
+  });
+
+  it('retains the existing non-reference fallback when a valid field survives', () => {
+    const text = xml(['Piano'], metadata(field('{"version":1,"audible":false,"gain":200}')));
+    expect(resolve(text).sounding).toEqual([]);
+    const result = resolve(text, { host: host({ P1: { visible: true } }) });
+    expect(result.tracks[0].role).toBeUndefined();
+    expect(result.sounding).toEqual(['P1-1']);
+  });
+
   it.each([
     { name: 'host gain', payload: badReference, rule: { gain: 50 }, gain: 50, staff: 1 },
     { name: 'host visibility', payload: badReference, rule: { visible: true }, gain: 100, staff: 1 },

@@ -35,12 +35,12 @@ export function editSession(session: Session, key: string, edit: Edit): Session 
 }
 
 function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartRules | undefined,
-  role: Role | undefined, diagnostics: Diagnostic[]) {
+  aboveReference: (RuleLayer | undefined)[], diagnostics: Diagnostic[]) {
   const result: RoleRule = {};
   function apply(layer?: RuleLayer) {
     const rule = layer?.fields;
     if (!rule) return;
-    if ((rule.role ?? role) === 'reference' && conflictsWithReference(rule)) {
+    if (aboveReference.includes(layer) && conflictsWithReference(rule)) {
       diagnostics.push({ origin, target: target.id, reason: 'Conflicting reference override' });
       return;
     }
@@ -53,10 +53,13 @@ function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartR
 
 function bind(target: RoleStaff, source: RolePart, hostRules: PartRules | undefined, diagnostics: Diagnostic[]) {
   const layers = [hostRules?.staves.get(target.staff), hostRules, source.rules?.staves.get(target.staff), source.rules];
-  const role = layers.find(layer => layer?.fields?.role)?.fields?.role ?? source.marker;
+  const winner = layers.find(layer => layer?.fields?.role);
+  const role = winner?.fields?.role ?? source.marker;
+  // Only rules above a reference can conflict with it. Inherit lower fields and enforce silence in authored().
+  const aboveReference = role === 'reference' ? layers.slice(0, winner ? layers.indexOf(winner) : layers.length) : [];
   const marker = source.marker ? { role: source.marker } : {};
-  const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, role, diagnostics) };
-  const host = mergeRules('host', target, hostRules, role, diagnostics);
+  const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, aboveReference, diagnostics) };
+  const host = mergeRules('host', target, hostRules, aboveReference, diagnostics);
   const bound = Object.keys(host).length > 0 || Object.keys(embedded).length > 0;
   if (!bound) for (const layer of layers) Object.assign(embedded, layer?.silence);
   // Gain and visibility can survive a rejected reference. Only an explicit role can replace it.
@@ -98,7 +101,8 @@ function authored(part: Part, binding: Binding | undefined, options: Options, se
   const { target, host, embedded, bound, role } = binding ?? {};
   const key = JSON.stringify([options.arrangement, options.revision, 'authored', target?.partId, target?.staff]);
   const edit = target && session?.edits.get(key);
-  const hidden = !bound && !(selected && target) && options.legacy?.hiddenIds?.includes(part.id);
+  const practiceVoice = selected && target && role !== 'reference';
+  const hidden = !bound && !practiceVoice && options.legacy?.hiddenIds?.includes(part.id);
   const legacy = { ...melody, visible: !hidden, print: !hidden, mute: !!hidden, gain: options.legacy?.trackVolumes?.[part.id] ?? 100 };
   const preset = selected && (role === 'reference'
     ? { print: options.practice?.printReferences === true }

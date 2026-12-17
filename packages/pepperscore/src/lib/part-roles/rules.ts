@@ -50,11 +50,14 @@ export function record(input: unknown): Record<string, unknown> | undefined {
   return result;
 }
 
+const partScope = Symbol('part');
+type DuplicateScope = string | typeof partScope;
+
 // A string followed by a colon is a key. Consume all strings, including escaped quotes and
 // braces in values. Decode each key before comparison, while both copies are still present.
 function duplicateKeys(text: string) {
   const stack: { keys: Set<string>; parent: string }[] = [];
-  const duplicates = new Map<string, Set<string> | null>();
+  const duplicates = new Map<DuplicateScope, Set<string> | null>();
   let key = '';
   for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:)?|[{}]/g)) {
     if (token === '{') stack.push({ keys: new Set(), parent: key });
@@ -68,7 +71,7 @@ function duplicateKeys(text: string) {
         const staffRule = stack.length === 3 && stack[1].parent === 'staves';
         if (repeatedStaff) duplicates.set(key, null);
         else {
-          const target = staffRule ? current.parent : '';
+          const target = staffRule ? current.parent : partScope;
           if (!duplicates.has(target)) duplicates.set(target, new Set());
           duplicates.get(target)?.add(key);
         }
@@ -96,14 +99,14 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
     return { parts: new Map(), generated: new Map() };
   };
   try {
-    let duplicates: Map<string, Set<string> | null> | undefined;
+    let duplicates: ReturnType<typeof duplicateKeys> | undefined;
     if (partId !== undefined) {
       if (typeof input !== 'string') return invalid('Expected JSON text');
       const text = input;
       input = JSON.parse(text);
       // Scan complete strings only, using the original spelling before reading any parsed fields.
       duplicates = duplicateKeys(text);
-      if (duplicates.get('')?.has('version')) return invalid('Duplicate JSON key');
+      if (duplicates.get(partScope)?.has('version')) return invalid('Duplicate JSON key');
     }
     const envelope = record(input);
     if (!envelope || envelope.version !== 1) return invalid('Expected version 1');
@@ -115,8 +118,8 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
     const generated = record(partId === undefined && 'generated' in envelope ? envelope.generated : {});
     if (!parts || !generated) return invalid('Expected object maps');
 
-    function layer(target: string, rule: Record<string, unknown> | undefined, staff = '', validStaves = true): RuleLayer {
-      const repeated = duplicates?.get(staff);
+    function layer(target: string, rule: Record<string, unknown> | undefined, scope: DuplicateScope, validStaves = true): RuleLayer {
+      const repeated = duplicates?.get(scope);
       if (repeated !== undefined) {
         report(target, 'Duplicate JSON key');
         // Never use the parser's last value for a repeated key. An unrelated duplicate
@@ -136,9 +139,9 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
       const part = record(value);
       const staves = part && 'staves' in part ? record(part.staves) : {};
       if (part) delete part.staves;
-      const binding: PartRules = { ...layer(id, part, '', !!staves), staves: new Map() };
+      const binding: PartRules = { ...layer(id, part, partScope, !!staves), staves: new Map() };
       result.parts.set(id, binding);
-      if (duplicates?.get('')?.has('staves')) continue;
+      if (duplicates?.get(partScope)?.has('staves')) continue;
       for (const [number, staff] of Object.entries(staves ?? {})) {
         const target = id + '/' + number;
         if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(Number(number))) report(target, 'Invalid staff key');

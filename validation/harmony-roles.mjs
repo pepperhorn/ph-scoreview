@@ -17,11 +17,12 @@ async function checkImports(page, xml) {
     const { readerPartsInfo } = await import('/packages/pepperscore/src/lib/instrument-switch-state.ts');
     const { baseTimelineFor } = await import('/packages/pepperscore/src/lib/playback/timeline.ts');
     const worker = text => importMusicXmlText(text, 'MusicXML', 0, true).score;
-    const snapshot = (score, parts = {}) => {
+    const snapshot = (score, parts = {}, options = {}) => {
       const source = rolesFor(score);
       const { session, ...projection } = resolvePartRoles(score, {
         enabled: true, arrangement: 'ensemble', revision: '1', generate: ['chords', 'bass'], reference: true,
         host: { version: 1, parts, generated: { bass: { role: 'accompaniment', function: 'bass', gain: 75 } } },
+        ...options,
       });
       return {
         projection, raw: score.parts.map(({ id, name, instrument, gmSoundfont }) => [id, name, instrument, gmSoundfont]),
@@ -47,13 +48,31 @@ async function checkImports(page, xml) {
     const pianoField = doc.querySelector('score-part[id="P1"] [name="pepperscore.partRoles"]');
     const rejected = xml.replace(pianoField.textContent,
       '{"version":1,"role":"reference","gain":10,"g\\u0061in":20,"staves":{"2":{"gain":50}}}');
-    const split = xml.replace(pianoField.outerHTML, '').replace('>Piano<', '>Piano [REF]<');
+    const piano = xml.replace(pianoField.outerHTML, '');
+    const split = piano.replace('>Piano<', '>Piano [REF]<');
     const override = { P1: { function: 'chords', gain: 40, staves: { 2: { role: 'accompaniment' } } } };
+    const compare = async (text, parts, options) => [
+      snapshot(parseMusicXml(text, true), parts, options), snapshot(await worker(text), parts, options),
+    ];
+    const embedded = fields => xml.replace(pianoField.textContent, JSON.stringify({ version: 1, ...fields }));
+    const chords = { function: 'chords', visible: false, print: false };
+    const reference = { staves: { 2: { role: 'reference' } } };
+    const references = {
+      host: await compare(piano, { P1: { ...chords, ...reference } }),
+      accompaniment: await compare(piano, { P1: { ...chords, role: 'accompaniment', ...reference } }),
+      mixed: await compare(embedded(chords), { P1: reference }),
+      embedded: await compare(embedded({ ...chords, ...reference })),
+      mute: await compare(piano, { P1: { mute: false, print: false, ...reference } }, { generate: [] }),
+      emptyKey: await compare(xml.replace('"role":"reference"', '"role":"reference","staves":{"":{},"":{}}')),
+      practice: await compare(xml.replace('"role":"reference"', '"role":"reference","gain":200'), {}, {
+        legacy: { hiddenIds: ['P3-1'] }, practice: { targets: [{ partId: 'P1', staff: 2 }] },
+      }),
+    };
     const legacy = parseMusicXml(xml);
     const disabled = await importMusicXmlText(invalid).score;
     const original = score => new TextDecoder().decode(score.document.readOriginalBytes());
     return {
-      direct: snapshot(direct), beforeTimeline, retained: snapshot({ ...imported }), mxl: snapshot(mxl),
+      direct: snapshot(direct), beforeTimeline, retained: snapshot({ ...imported }), mxl: snapshot(mxl), references,
       roundTrip: snapshot(parseMusicXml(roundTrip, true)), timewise: snapshot(await worker(timewise)),
       timewiseDirect: snapshot(parseMusicXml(timewise, true)),
       invalid: snapshot(parseMusicXml(invalid, true)), invalidWorker: snapshot(await worker(invalid)),
@@ -100,6 +119,22 @@ async function checkImports(page, xml) {
   const split = result.split.projection;
   assert.deepEqual(split.diagnostics, [{ origin: 'host', target: 'P1-1', reason: 'Conflicting reference override' }]);
   assert.deepEqual([split.tracks[1].function, split.tracks[1].gain, split.sounding], ['chords', 40, ['P1-2', 'backing:bass']]);
+  for (const [name, [direct, worker]] of Object.entries(result.references)) {
+    assert.deepEqual(worker, direct, name);
+    const view = direct.projection;
+    if (name === 'emptyKey' || name === 'practice') {
+      assert.equal(view.tracks[3].role, 'reference');
+      assert.ok(!view.audio.includes('P3-1') && !view.mixer.includes('P3-1'));
+      if (name === 'practice') assert.deepEqual(view.screen, ['P1-2']);
+    } else {
+      assert.deepEqual(view.diagnostics, [], name);
+      assert.deepEqual(view.screen, name === 'mute' ? ['P1-1', 'P1-2', 'P3-1'] : ['P3-1']);
+      assert.deepEqual(view.print, ['P3-1']);
+      assert.equal(view.tracks[1].function, undefined);
+      assert.ok(!view.audio.includes('P1-2') && !view.mixer.includes('P1-2'));
+      if (name !== 'mute') assert.deepEqual(view.sounding, ['P1-1', 'backing:bass']);
+    }
+  }
   for (const [value, reason] of [[result.invalid, 'Duplicate JSON key'], [result.badJSON, 'Invalid JSON']]) {
     assert.deepEqual(value.diagnostics, [{ origin: 'embedded', target: 'A-B', reason }]);
     assert.equal(value.projection.tracks[2].role, 'guide');
@@ -200,8 +235,8 @@ export async function checkPartRoles(browser, port) {
   try {
     await page.goto('http://127.0.0.1:' + port + '/validation/performance.html');
     const xml = await fixture('harmony/part-roles');
-    await checkImports(page, xml);
     await checkResolution(page, xml);
+    await checkImports(page, xml);
     await checkUnsupported(page);
   } finally {
     await page.close();
