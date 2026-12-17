@@ -65,7 +65,6 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
     if (busy) return;
     const controller = new AbortController(); measure.current = controller;
     setFit('Checking fit…');
-    setError('');
     void (async () => {
       try {
         const request = await prepareSnapshot(snapshotRef.current());
