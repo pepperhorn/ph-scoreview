@@ -26,6 +26,7 @@
       assetBaseUrl: '/packages/pepperscore-sounds-complete/', height: '95vh',
       settings: { barsPerLine: 5, bpm: role === 'disabled' ? 30 : 75 },
       onReady(info) { status.ready.push(info); }, onRender() { status.renders++; },
+      onTimeUpdate(seconds) { if (seconds > 0) status.start ??= context.currentTime - seconds; },
       onPlay() { status.play++; }, onStop() { status.stop++; }, onError(e) { status.errors.push(String(e)); },
     });
     root.render(role === 'disabled' ? reader : createElement(HarmonyContext.Provider, { value: { ...options } }, reader));
@@ -101,7 +102,7 @@
     if (count < .98 * (b - a)) throw Error('Missing audio capture ' + JSON.stringify({ role, count, a, b }));
     return 10 * Math.log10(Math.max(1e-14, sum / count));
   }
-  Object.assign(window, { proof: { status, compareImports, render, play, ref, attacks, starts, rms, context,
+  Object.assign(window, { proof: { status, compareImports, render, play, attacks, starts, rms, context,
     seconds: () => ref.current.currentTime(), captured: () => captured / rate } });
   render();
 </script>

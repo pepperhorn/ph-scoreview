@@ -57,7 +57,7 @@ async function checkView(page, visible) {
   });
   assert.equal(view.counts, visible ? 10 : 5);
   assert.equal(view.id, 'P1-1-1-0');
-  assert.ok(view.cursor < 3, 'cursor on melody: ' + JSON.stringify(view));
+  assert.ok(Number.isFinite(view.cursor) && view.cursor < 3, 'cursor on melody: ' + JSON.stringify(view));
   assert.equal(view.played, 1);
   assert.equal(view.stopped, 0);
   assert.equal(view.attacks, 5, 'one melody and four backing attacks during C');
@@ -79,15 +79,15 @@ async function toggleDuringHold(page) {
       proof.render({ reference });
       return before;
     }, reference);
-    await page.waitForFunction(before => proof.status.renders > before && !document.querySelector('.is-painting'), before);
-    await page.waitForTimeout(100);
+    await page.waitForFunction(before => proof.status.renders > before && !document.querySelector('.is-painting')
+      && document.querySelector('.playback-line') && document.querySelector('.reader-note.is-playing'), before);
     const current = await checkView(page, reference);
     assert.ok(current > previous && current < 4, 'uninterrupted playback on D5');
     previous = current;
   }
   await page.waitForFunction(() => proof.seconds() > 4.5);
   await page.evaluate(() => proof.render({ muteChords: true, muteBass: true }));
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => proof.seconds() > 5.1);
   const muted = await page.evaluate(() => {
     const now = proof.context.currentTime;
     return { db: proof.rms(now - .3, now - .1), stacks: document.querySelectorAll('g.chord').length };
@@ -119,7 +119,9 @@ async function exercise(role) {
   await page.waitForFunction(() => window.proof?.status.ready.length > 0);
   if (role === 'together') await checkImports(page);
   await page.evaluate(() => proof.play());
-  await page.waitForFunction(() => proof.seconds() > 1.1);
+  await page.waitForFunction(() => proof.seconds() > 1.1 && proof.attacks.length > 0);
+  const pickup = await page.evaluate(() => proof.attacks[0].time - proof.status.start);
+  assert.ok(Math.abs(pickup - (role === 'disabled' ? 2 : .8)) < .02, 'first attack after one beat: ' + pickup);
   if (role === 'together') await toggleDuringHold(page);
   await page.waitForFunction(() => proof.captured() > proof.attacks[0]?.time + 10.2);
   const { attacks, starts, status, levels, rate } = await page.evaluate(() => {

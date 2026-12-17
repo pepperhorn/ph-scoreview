@@ -10,9 +10,10 @@ export const HarmonyContext = createContext<{
 } | null>(null);
 
 export const CHORDS = 'backing:chords', BASS = 'backing:bass';
-export const backingParts: Pick<Part, 'id' | 'instrument' | 'gmSoundfont'>[] = [
-  { id: CHORDS, instrument: 'piano', gmSoundfont: 'acoustic_grand_piano' },
-  { id: BASS, instrument: 'double-bass', gmSoundfont: 'acoustic_bass' },
+export type SoundPart = Pick<Part, 'id' | 'instrument' | 'gmSoundfont'> & { held?: boolean };
+export const backingParts: SoundPart[] = [
+  { id: CHORDS, instrument: 'piano', gmSoundfont: 'acoustic_grand_piano', held: true },
+  { id: BASS, instrument: 'double-bass', gmSoundfont: 'acoustic_bass', held: true },
 ];
 
 // Initial concert-treble register. Unsupported changes end the previous hold.
@@ -26,16 +27,17 @@ function voicing({ root, kind, bass, degrees }: HarmonyEvent) {
 }
 
 export function harmonyChanges(score: Score, staffId: string) {
-  const changes = harmonyFor(score).filter(event => event.staffId === staffId).map(event => ({
-    event, bar: event.position.bar, beat: fractionValue(parseFraction(event.position.beat)!), notes: voicing(event),
-  }));
+  const changes = harmonyFor(score).filter(event => event.staffId === staffId).flatMap(event => {
+    const beat = parseFraction(event.position.beat);
+    return beat ? [{ bar: event.position.bar, beat: fractionValue(beat), notes: voicing(event) }] : [];
+  });
   return changes.sort((a, b) => a.bar - b.bar || a.beat - b.beat);
 }
 type Changes = ReturnType<typeof harmonyChanges>;
 
 /** One visual stack per change. No synthetic part or note enters the source score. */
 export function referenceLayers(part: Part, changes: Changes) {
-  const measures = part.measures.map(measure => ({ beats: measure.beats, notes: [] as ScoreNote[] }));
+  const measures = part.measures.map(({ beats }) => ({ beats, notes: new Array<ScoreNote>() }));
   let previous: string | undefined;
   for (const { bar, beat, notes } of changes) {
     const key = notes?.chords.join();

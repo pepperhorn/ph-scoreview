@@ -7,7 +7,7 @@ import SkinBar from './SkinBar';
 import DrawerControls from './DrawerControls';
 import { skinKey, skinStyle, warnInvalidTheme, type PepperScoreSkin } from '../lib/skin';
 import { useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { backingEvents, backingParts, BASS, CHORDS, harmonyChanges, HarmonyContext, referenceLayers } from '../lib/harmony/backing';
+import { backingEvents, backingParts, BASS, CHORDS, harmonyChanges, HarmonyContext, referenceLayers, type SoundPart } from '../lib/harmony/backing';
 import { flushSync } from 'react-dom';
 import { Music2, Hash, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, FileMusic, Focus, FolderOpen, History, Hourglass, Minus, Pause, Play, Plus, RotateCcw, SlidersHorizontal, Square, Settings2, Trash2, Type, VolumeX, X } from 'lucide-react';
 import { exampleScore, gmProgramForSoundfont, gmSoundfontLabel, GM_FAMILIES, GM_SOUNDS, instrumentDetails, type GmFamily, type GmSound, type Part, type Score } from '../lib/score';
@@ -63,7 +63,6 @@ const FONT_WAIT_MS = 1500;
 const sampleScore = () => withEngravingDocument(exampleScore());
 const textFonts = { Sans: 'Poppins, Arial, sans-serif', Serif: 'Georgia, serif', Mono: 'ui-monospace, monospace' } as const;
 const sampleAbc = `X:1\nT:A little room to play\nM:4/4\nL:1/4\nQ:1/4=96\nK:C\nC E G c | B A G E | C E G c | d2 c2 | G E D C | E G A G | F E D B, | C4 |`;
-type SoundPart = Pick<Part, 'id' | 'instrument' | 'gmSoundfont'>;
 const playbackSound = (part: SoundPart) => part.gmSoundfont || (part.instrument === 'drum-kit' ? 'drum-kit' : instrumentDetails(part.instrument).soundfont!);
 const soundLabel = (part: Part) => part.gmSoundfont ? gmSoundfontLabel(part.gmSoundfont) : instrumentDetails(part.instrument).label;
 const soundRequest = (part: SoundPart): SoundRequest => {
@@ -1456,7 +1455,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     }
     const audio = audioRef.current;
     if (!await resumeAudio(audio.context)) return null;
-    const tracks = backing.length ? [...playParts, ...backingParts] : playParts;
+    const tracks: SoundPart[] = backing.length ? [...playParts, ...backingParts] : playParts;
     audio.mixScale = .8 / Math.sqrt(Math.max(1, tracks.length));
     for (const part of tracks) {
       let gain = audio.trackGains.get(part.id);
@@ -1465,15 +1464,16 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     }
     const pack = await loadPackInfo(assetBase);
     const page = document.baseURI;
-    const plans = new Map(tracks.map(part => [part.id, planSound(soundRequest(part), { sources: backingParts.includes(part) ? undefined : soundSources, fluidr3: pack.fluidr3, base: assetBase, page })]));
-    audio.partKeys = new Map(tracks.map(part => [part.id, (backingParts.includes(part) ? 'held:' : '') + audioKey(plans.get(part.id)!, part)]));
+    const plans = new Map(tracks.map(part => [part.id, planSound(soundRequest(part), { sources: part.held ? undefined : soundSources, fluidr3: pack.fluidr3, base: assetBase, page })]));
+    // A melody and its backing can use the same piano pack but need different envelopes.
+    audio.partKeys = new Map(tracks.map(part => [part.id, (part.held ? 'held:' : '') + audioKey(plans.get(part.id)!, part)]));
     // A built-in sound that fails to load (an assetBaseUrl with no sounds package behind it) plays silently, with one
     // console warning, instead of failing playback. A host soundSources entry that fails still reports an error.
     const builtinFailed = (e: unknown) => { warnAssetBase(assetBase, `built-in sounds (${e instanceof Error ? e.message : String(e)})`); return null; };
     for (const key of new Set(audio.partKeys.values())) {
       const matching = tracks.filter(part => audio.partKeys.get(part.id) === key);
       const plan = plans.get(matching[0].id)!;
-      const held = backingParts.includes(matching[0]);
+      const { held } = matching[0];
       const ids = new Set(matching.map(part => part.id));
       const notes = held ? backing.filter(event => ids.has(event.partId)).map(event => event.midi) : playbackMidis(timeline, ids, prefs.semitones);
       const destination = audio.trackGains.get(matching[0].id)!;
