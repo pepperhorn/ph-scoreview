@@ -31,3 +31,9 @@ Required negative control before merge: locally invert precedence and demonstrat
 ## Open questions and receiver ack
 
 No unresolved T8 product decision. Escalate any dependency on reserved files or new public API. Commit your acknowledgement first on your own branch. Return a separate handoff with exact tested commit, verification evidence and limitations. Push only your task branch and open a draft PR.
+
+### Receiver ack
+
+Codex (OpenAI gpt-6.3-astra) created `orch/0034-t8-part-roles` at `2e650814bc9472588fa0ae95ab0678bd525fd47e` and verified #103 is an ancestor and the plan blob matches. I will carry MusicXML identity, labels and instrument inference beside the legacy score, validate v1 roles, and test the pure screen, print, mix, ownership and practice projections. I will keep 0031, the 0036 reservation, public surfaces and integration work outside this change.
+
+I will prepare code and fixtures only until the lead releases the timing window. After release I will compare direct and worker imports, validate both XML orders, demonstrate the precedence failure and recovery, compare declarations, run both verification groups and repeat after cleanup. No open questions. GBrain consulted at `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/timed-harmony-0034`.
