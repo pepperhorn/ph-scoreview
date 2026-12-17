@@ -4,13 +4,53 @@
 - [Dispatch](2026-12-18-0034-t8-part-roles--lead-to-codex.md) · [AC9](../specs/0034-timed-harmony.md) · [R1–R4](../specs/0034-part-roles.md) · [Plan T8](../plans/0034-timed-harmony.md) · [Intake checks](2026-12-17-0034-first-songs--firstsongs-to-lead.md#required-checks-for-the-t8-and-t3-dispatch-handoffs)
 - Branch `orch/0034-t8-part-roles` · Worktree `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-a05be6be-5cbdee938580712a` · Port 5548 reserved. Tests use the repository loopback harness.
 - Base `2e650814bc9472588fa0ae95ab0678bd525fd47e` contains #103 at `daa6a0ad824ba3b1d41f82cfa9e185e09dcf8171`. Acknowledgement `1e78ade` was the first commit.
-- Tested code `0019cbeabf52aa60fde10b67d11b11cc70bb229c` · Tree `6979d43b8baf5efbeb7b6ee148d9be117acdc475` · PR [#106](https://github.com/pepperhorn/ph-scoreview/pull/106)
+- Tested code `5af1ab0d764f89e065089a2866a8b716d6078f6f` · Tree `7e6c35d58c80bfd79b40a5cee0e1dbdcc6db89d3` · PR [#106](https://github.com/pepperhorn/ph-scoreview/pull/106)
 
 ## Goal and scope
 
 Resolve authored staff roles and requested backing privately. The change covers the two task handoffs, `packages/pepperscore/src/lib/{import,import-protocol,import.worker,notation/musicxml-source}.ts`, `lib/part-roles/{rules,resolve,resolve.test,source}.ts`, `validation/harmony{,-roles}.mjs` and `validation/fixtures/harmony/part-roles.musicxml`. I left the 0036 reservation, 0031 worktree, public entries, parser oracle, persistence, consumers and dependencies untouched. No release, deployment or merge.
 
+## Second review corrections
+
+[Review 6400261516](https://github.com/pepperhorn/ph-scoreview/pull/106#pullrequestreview-6400261516) covered `b0193dd4e61f5372358b2c74e2d57b4537882ee9`. [Ledger cc98e36](https://github.com/pepperhorn/ph-scoreview/blob/cc98e36/docs/wip/LEDGER.md) records the three accepted corrections.
+
+### Broken and fixed evidence
+
+I added the tests first and ran the focused Vitest and isolated Chromium commands below against the reviewed implementation. Eight of 39 unit tests failed. Both direct and worker imports reported a false host conflict for P1-2. The corrected tree passed all 39 tests and both import paths.
+
+| Part fields and source | Before on screen / print | After on screen / print |
+|---|---|---|
+| Host chords, visible false, print false | P1-2 / P1-2 | empty / empty |
+| Same with explicit accompaniment | empty / empty | empty / empty |
+| Embedded chords and flags, host staff reference | P1-2 / P1-2 | empty / empty |
+| Embedded chords, flags and staff reference | P1-2 / P1-2 | empty / empty |
+| Host mute false, print false | both / P1-2 | both / empty |
+
+Each row uses a two-staff piano with staff 2 assigned reference. The reviewed implementation also lost print false when the part set audible true or mixer true. The corrected tree keeps it in both cases. Direct and worker checks use the harmony fixture with the teacher and separate reference still present. The table shows only piano staves.
+
+- Rules above the winning reference can conflict with it. Lower fields remain inherited. The reference has no function, sound or mixer row. P1-1 keeps chords and only bass is generated in the classified cases. Empty print still reports its own diagnostic. Higher conflicting overrides and invalid fields on the reference itself still fail. The first review's inverse case still gives P1-2 chords at 40 under `[REF]` and only P1-1 reports a conflict.
+- The repeated empty key in `"staves":{"":{},"":{}}` shared the part-level duplicate key. The reference sounded on the reviewed implementation. The part now has a separate internal key, the invalid staff key gets a diagnostic, and the valid part stays silent and mixer-free.
+- A rejected reference without surviving fields was hidden by saved settings until practice began. Practice now preserves that visibility while another student is selected. Even an explicit request to print references leaves the screen unchanged. The original settings stay intact.
+
+### T3 decision and verification
+
+As directed, the non-reference fallback remains unchanged. A rejected `{"audible":false,"gain":200}` alone keeps its silence restriction. With a valid host `visible:true` and no role, the remaining binding uses its normal sound default. No role is inferred. T3 should confirm this distinction before exposing the options. Guide exclusion, public approval and interaction checks remain as recorded below.
+
+The initial correction `6d958c9eeb78852f6f0501a85b266edb5439c6dd` and the tested code at the top passed the [dispatch commands](#verification) on the same WSL2 environment. I ran npm ci and Chromium setup, the 39 role tests, all four focused suites, check, build, manifest and all 31 validation suites before and after orch-deslop. Cleanup put all five priority layers in one list, removed a test branch based on object identity and checked the independent print request. Only the handoff changed after the tested commit.
+
+Both rounds matched all 90 public exports and passed both offline XSD checks. The reversed order exited 3 at identification. Each temporary inversion of host precedence failed at the named split-staff assertion with guide at 80 instead of accompaniment at 0. I restored the file byte for byte and the same Chromium check passed. The output below comes from the required suite. No separate timing benchmark or budget changes.
+
+```text
+Split-staff precedence, classified guide, silent owner, mirrored TAB, practice cursor and baseline passed
+Streaming MusicXML reader matches the DOM importer
+Tests  755 passed (755)
+Tests  295 passed (295)
+PDF large score (chromium, 30 parts x 12 bars): export 11476 ms, 3 pages, longest timer gap 201 ms {"engraving":10,"annotating":127,"composing":201}, longest long task 93 ms; cancel latency startup 0 / mid-page 17 / between pages 15 ms
+```
+
 ## First review corrections
+
+These results cover `0019cbeabf52aa60fde10b67d11b11cc70bb229c` on tree `6979d43b8baf5efbeb7b6ee148d9be117acdc475` before the second review.
 
 [Review 6399355690](https://github.com/pepperhorn/ph-scoreview/pull/106#pullrequestreview-6399355690) covered `96ae37f7c9fafced4a6c63eb1fd360812791e88c`. The lead accepted all three findings in [ledger 5651a04](https://github.com/pepperhorn/ph-scoreview/blob/5651a04/docs/wip/LEDGER.md).
 
