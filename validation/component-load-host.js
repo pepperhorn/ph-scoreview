@@ -40,6 +40,21 @@ function render(next, keyed, control) {
 function visible(element) {
   return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 }
+function fullyShown(heads) {
+  const checked = new Set();
+  for (const head of heads) {
+    for (let node = head; node && !checked.has(node); node = node.parentElement) {
+      checked.add(node);
+      const style = getComputedStyle(node);
+      if (style.opacity !== '1' || style.filter.includes('opacity(') || style.visibility !== 'visible') return false;
+      for (const animation of node.getAnimations()) {
+        if (animation.playState === 'finished') continue;
+        if (animation.effect.getKeyframes().some(key => 'opacity' in key || 'transform' in key)) return false;
+      }
+    }
+  }
+  return true;
+}
 function geometry() {
   const svg = document.querySelector('.score-system[data-system="0"] svg');
   if (!svg || document.querySelectorAll('.score-system[data-system="0"] svg[data-music-font]').length !== 1) return;
@@ -51,7 +66,7 @@ function geometry() {
   const style = getComputedStyle(content);
   if (!visible(heads[0]) || content.classList.contains('is-painting')) return;
   marks.visible ??= elapsed();
-  if (style.opacity !== '1' || style.transform !== 'none' || content.getAnimations().length) return;
+  if (style.transform !== 'none' || content.getAnimations().length || !fullyShown(heads)) return;
   const fonts = [...document.fonts];
   if (document.fonts.status !== 'loaded' || fonts.some(face => face.status === 'error') ||
       !fonts.some(face => face.family === 'Bravura' && face.status === 'loaded') || svg.dataset.musicFont !== 'Bravura') return;
@@ -103,6 +118,9 @@ window.begin = async ({ next, keyed, control, timeout }) => {
     }
     previous = current;
   }
+  if (marks.visible && !fullyShown([...document.querySelectorAll('.score-system[data-system="0"] .notehead')])) {
+    throw new Error('notation opacity or animation prevented stability');
+  }
   throw new Error('no stable requested notation, expected ' + song.first + ', saw ' + document.querySelector('.notehead')?.dataset.pitch);
 };
 
@@ -149,3 +167,34 @@ window.lifecycle = async (songs, timeout) => {
   ]);
   return exercise({ createRoot, createElement, PepperScore, songs, clock, tick, listeners, assert, frame, timeout });
 };
+
+// Sample the composited viewport after end. A non-interactive pseudo-element can
+// cover every glyph while leaving DOM visibility and the click target intact.
+window.checkPixels = async png => {
+  const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const [, ...boxes] = JSON.parse(layout);
+  const fractions = boxes.map(box => {
+    const x = Math.ceil(box.left), y = Math.ceil(box.top);
+    const w = Math.floor(box.right) - x, h = Math.floor(box.bottom) - y;
+    const { data } = ctx.getImageData(x - 2, y - 2, w + 4, h + 4);
+    let dark = 0, light = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const col = (i / 4) % (w + 4), row = Math.floor(i / 4 / (w + 4));
+      if (Math.min(data[i], data[i + 1], data[i + 2]) > 210) light++;
+      if (col >= 2 && col < w + 2 && row >= 2 && row < h + 2 &&
+          Math.max(data[i], data[i + 1], data[i + 2]) < 150) dark++;
+    }
+    assert(light * 4 / data.length >= 0.1, 'missing contrast around notehead');
+    return dark / (w * h);
+  });
+  const minimum = Math.min(...fractions);
+  assert(minimum >= 0.35, 'insufficient notehead ink: ' + minimum);
+  assert(layout === geometry(), 'notation changed before pixel check');
+  checkCallbacks();
+  return Math.round(1000 * minimum) / 1000;
+};
+window.preloadReader = () => import('pepperscore').then(() => {});
