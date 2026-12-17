@@ -5,6 +5,8 @@ import { resolveChoirNames } from '../tab/string-instruments';
 import { linkTabParts } from '../tab/tab-parts';
 import { localNameOf, scanXml, XmlElement, XmlError, XmlTreeBuilder, type XmlAttribute } from './xml-stream';
 import type { NoteMark, PedalChange, PlaybackMarks } from '../playback/source-marks';
+import { formatFraction, fromNumber } from '../playback/fraction';
+import type { HarmonyEvent } from '../harmony/source';
 
 /**
  * Single-pass MusicXML reader (docs/specs/large-score-performance.md, Phase 2). One streaming pass over the source
@@ -31,6 +33,7 @@ export type MusicXmlRead = {
   /** Navigation that could not be honoured. */
   diagnostics: SourceDiagnostic[];
   playback: PlaybackMarks;
+  harmony: HarmonyEvent[];
 };
 
 const FAMILIES: Record<string, string[]> = {
@@ -306,6 +309,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
   const edits: Edit[] = [];
   const builder = new XmlTreeBuilder();
   const playback = playbackCollector();
+  const harmony: HarmonyEvent[] = [];
   const navigationMeasures: MeasureNavigation[] = [];
   const navigationNotes: string[][] = [];
   const readNavigation = musicXmlNavigationReader();
@@ -375,6 +379,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     let cursor = 0;
     let last: ScoreNote | undefined;
     const harmonyByTime = new Map<number, string>();
+    let harmonyIndex = 0;
     const attrs = child(m, 'attributes');
     const applyAttributes = (attributes: XmlElement) => {
       state.divisions = number(attributes, 'divisions', state.divisions);
@@ -424,7 +429,22 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       if (item.localName === 'attributes') { if (item !== attrs) applyAttributes(item); continue; }
       if (item.localName === 'harmony') {
         const symbol = musicXmlHarmony(item);
-        if (symbol) harmonyByTime.set(cursor + number(item, 'offset') / state.divisions, symbol);
+        const beat = cursor + number(item, 'offset') / state.divisions;
+        if (symbol) harmonyByTime.set(beat, symbol);
+        const staffId = `${id}-${number(item, 'staff', 1)}`;
+        const root = child(item, 'root'), bass = child(item, 'bass');
+        const kind = value(item, 'kind');
+        const ordinal = harmonyIndex++;
+        if (Number.isFinite(beat)) harmony.push({
+          id: item.getAttribute('id') || `${staffId}-h${index}-${ordinal}`, staffId,
+          position: { bar: index, beat: formatFraction(fromNumber(beat)) }, kind,
+          symbol: kind === 'none' ? child(item, 'kind')?.getAttribute('text') ?? 'N.C.' : symbol,
+          root: root && { step: value(root, 'root-step'), alter: number(root, 'root-alter') },
+          bass: bass && { step: value(bass, 'bass-step'), alter: number(bass, 'bass-alter') },
+          degrees: children(item, 'degree').map(degree => ({
+            value: number(degree, 'degree-value'), alter: number(degree, 'degree-alter'), type: value(degree, 'degree-type'),
+          })),
+        });
       }
       if (item.localName === 'direction') {
         const sound = child(item, 'sound');
@@ -625,6 +645,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     inventory: timewiseInventory || inventoryFromCounts(names, localNameOf(scoreRoot.name)),
     diagnostics: [...new Set(notes)].map(message => ({ feature: 'navigation', status: 'unsupported', location: '/', message })),
     playback: playback.result(),
+    harmony,
   };
 }
 
