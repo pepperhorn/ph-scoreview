@@ -1577,7 +1577,6 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     if (from === undefined && (playRef.current || loadingRunRef.current)) { stop(); return; }
     if (from !== undefined) halt();
     const run = ++playRunRef.current;
-    seekRunRef.current++;
     loadingRunRef.current = true;
     const currentRun = () => run === playRunRef.current && !clockRef.current;
     // A silent reader (audio={false}) has nothing to stop on another reader, so it never claims the page's playback slot.
@@ -1838,7 +1837,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     if (playRef.current || loadingRunRef.current) { void play(target); return; }
     const seek = ++seekRunRef.current;
     void loadTimeline().then(timeline => {
-      if (seek !== seekRunRef.current || clockRef.current) return;
+      if (seek !== seekRunRef.current || playRef.current || loadingRunRef.current || clockRef.current) return;
       const bpm = prefs.bpm;
       const clamped = Math.min(target, playbackDuration(timeline, bpm));
       const current = playbackPositionAt(timeline, clamped, bpm);

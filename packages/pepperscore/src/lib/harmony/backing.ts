@@ -61,7 +61,7 @@ export function referenceLayers(part: Part, changes: Change[]) {
 }
 
 type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'>;
-type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; jump: boolean };
+type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; restart: boolean };
 
 function timeAt(points: PlaybackPosition[], beat: number) {
   // At fermatas the duplicate position after the hold is the next onset.
@@ -95,21 +95,21 @@ export function harmonyVisits(changes: Change[], score: Score, timeline: BaseTim
     const points = byVisit.get(`${measureIndex}:${occurrence}`)!;
     const bar = byBar.get(measureIndex) ?? [];
     const atEntry = bar.some(change => compareFraction(change.beat, from) === 0);
+    const backward = previous !== undefined && (measureIndex < previous.measureIndex
+      || (measureIndex === previous.measureIndex && compareFraction(from, previous.to) < 0));
     if (!slice.linearIn) {
-      if (!previous || measureIndex < previous.measureIndex
-        || (measureIndex === previous.measureIndex && compareFraction(from, previous.to) < 0)) {
-        // Restore the written state at a backward entry. A forward ending skip keeps
-        // the last performed state, so it cannot inherit a skipped ending's chord.
+      if (!previous || backward) {
+        // Restore written harmony on a repeat. Forward skips carry the performed harmony.
         current = changes.findLast(change => change.bar < measureIndex
           || (change.bar === measureIndex && compareFraction(change.beat, from) < 0));
       }
-      if (!atEntry) visits.push({ change: current, occurrence, startSeconds: points[0].seconds * scale, jump: true });
+      if (!atEntry) visits.push({ change: current, occurrence, startSeconds: points[0].seconds * scale, restart: backward });
     }
     for (const change of bar) {
       if (compareFraction(change.beat, from) < 0 || compareFraction(change.beat, to) >= 0) continue;
       current = change;
       const startSeconds = timeAt(points, fractionValue(change.beat)) * scale;
-      visits.push({ change, occurrence, startSeconds, jump: !slice.linearIn && atEntry && compareFraction(change.beat, from) === 0 });
+      visits.push({ change, occurrence, startSeconds, restart: backward && compareFraction(change.beat, from) === 0 });
     }
     previous = slice;
   }
@@ -121,12 +121,12 @@ export function backingEvents(changes: Change[], score: Score, timeline: BaseTim
   const events: Attack[] = [];
   const held = new Map<string, Attack[]>();
   const visits = harmonyVisits(changes, score, timeline, bpm);
-  for (const [i, { change, startSeconds, jump }] of visits.entries()) {
+  for (const [i, { change, startSeconds, restart }] of visits.entries()) {
     if (visits[i + 1]?.startSeconds === startSeconds) continue;
     const notes = change?.notes;
     for (const [partId, midis] of [[CHORDS, notes?.chords ?? []], [BASS, notes ? [notes.bass] : []]] as const) {
       const previous = held.get(partId) ?? [];
-      if (!jump && previous.length === midis.length && previous.every((attack, i) => attack.midi === midis[i])) continue;
+      if (!restart && previous.length === midis.length && previous.every((attack, i) => attack.midi === midis[i])) continue;
       for (const attack of previous) attack.soundEndSeconds = startSeconds;
       const attacks = midis.map(midi => ({
         partId, midi, velocity: 82, startSeconds: Math.max(startSeconds, from), soundEndSeconds: end,

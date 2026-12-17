@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { checkForwardHolds, checkMeasureSeek } from './harmony-review.mjs';
 
 const near = (actual, expected, label) =>
   assert.ok(Math.abs(actual - expected) < 1e-6, `${label ?? 'Time'}: expected ${expected}, got ${actual}`);
@@ -37,7 +38,7 @@ async function projection(page) {
   const at = [.25, 2 / 3, 4, 4.5, 5.5, 6, 6.5, 11.5, 15.5, 47 / 3, 19, 19.5, 20.5, 21, 21.5, 26.5, 27.5, 29.5];
   assert.equal(marked.length, at.length);
   marked.forEach((visit, i) => near(visit.startSeconds, at[i], visit.id));
-  assert.deepEqual(marked.filter(v => v.jump).map(v => [v.id, v.occurrence]), [['pickup-slash', 1], ['unsupported', 0]]);
+  assert.deepEqual(marked.filter(v => v.restart).map(v => [v.id, v.occurrence]), [['pickup-slash', 1]]);
   assert.deepEqual(marked.filter(v => v.id.endsWith('ending')).map(v => v.id), ['first-ending', 'second-ending']);
   assert.deepEqual(result.authored.filter(e => e.midi === 72).map(e => [
     e.startSeconds / 2, e.endSeconds / 2, e.visualSegments.map(s => s.noteId),
@@ -296,12 +297,12 @@ async function externalClock(page) {
 }
 
 export async function checkHarmonyTiming(browser, port) {
-  async function exercise(check) {
+  async function exercise(check, role = 'timing') {
     const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     try {
-      await page.goto(`http://127.0.0.1:${port}/validation/harmony.html?timing`);
+      await page.goto(`http://127.0.0.1:${port}/validation/harmony.html?${role}`);
       await page.waitForFunction(() => window.proof?.status.ready.length);
       await check(page);
       assert.deepEqual(errors, []);
@@ -309,6 +310,8 @@ export async function checkHarmonyTiming(browser, port) {
       await page.close();
     }
   }
+  await exercise(checkMeasureSeek, 'transport');
+  await exercise(checkForwardHolds);
   await exercise(projection);
   await exercise(page => interruptedLoad(page, 'stop'));
   await exercise(nativeSeek);

@@ -15,8 +15,10 @@
   import { FluidPlayer } from '../packages/pepperscore/src/lib/fluid-player';
 
   const role = location.search.slice(1);
-  const original = await fetch(role === 'timing' ? './harmony-timing.musicxml' : './harmony.musicxml').then(r => r.text());
-  const fixture = { musicXml: original, bpm: role === 'disabled' ? 30 : role === 'timing' ? 120 : 75, clock: undefined };
+  const transport = role === 'transport';
+  const original = await fetch(transport ? './harmony-transport.musicxml'
+    : role === 'timing' ? './harmony-timing.musicxml' : './harmony.musicxml').then(r => r.text());
+  const fixture = { musicXml: original, bpm: transport ? 60 : role === 'disabled' ? 30 : role === 'timing' ? 120 : 75, clock: undefined };
   const root = createRoot(document.querySelector('#host')), ref = createRef();
   const status = { ready: [], play: 0, stop: 0, renders: 0, errors: [], seeks: [] };
   const options = { staffId: 'P1-1', reference: false, muteMelody: true, muteChords: role === 'bass', muteBass: role === 'piano' };
@@ -32,7 +34,7 @@
       onSeek(seconds) { status.seeks.push(seconds); },
       onPlay() { status.play++; }, onStop() { status.stop++; }, onError(e) { status.errors.push(String(e)); },
     });
-    root.render(role === 'disabled' ? reader : createElement(HarmonyContext.Provider, { value: { ...options } }, reader));
+    root.render(transport || role === 'disabled' ? reader : createElement(HarmonyContext.Provider, { value: { ...options } }, reader));
   }
 
   async function compareImports() {
@@ -149,6 +151,7 @@
   Object.assign(window, { proof: { status, compareImports, project, render, arm, play, attacks, starts, rms,
     get context() { return context; },
     playReader: () => ref.current.play(),
+    seekToMeasure: index => ref.current.seekToMeasure(index),
     seek: target => ref.current.seek(target), stop: () => ref.current.stop(), transpose: value => ref.current.transpose(value),
     reload: () => { fixture.musicXml = original.replace('<part-name>Melody', '<part-name>Reloaded melody'); render(); },
     useClock: () => { fixture.clock = clock; render(); }, clockEvent,
