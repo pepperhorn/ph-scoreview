@@ -75,9 +75,10 @@ const report = {
 };
 
 async function run(device, path, order, control, persistent = false) {
-  const browser = persistent ? await chromium.launchPersistentContext('', { viewport: viewports[device] }) : await chromium.launch();
-  report.chromium = browser.version();
-  const page = await browser.newPage({ viewport: viewports[device] });
+  const viewport = viewports[device];
+  const session = persistent ? await chromium.launchPersistentContext('', { viewport }) : await chromium.launch();
+  const page = persistent ? session.pages()[0] : await session.newPage({ viewport });
+  if (!persistent) report.chromium = session.version();
   const errors = [];
   const trace = { path, profile: persistent ? 'temporary on-disk' : 'ephemeral', phases: [] };
   page.on('pageerror', error => errors.push(error.message));
@@ -125,7 +126,7 @@ async function run(device, path, order, control, persistent = false) {
     console.error(report.failures.at(-1));
     process.exitCode = 1;
   } finally {
-    await browser.close();
+    await session.close();
   }
 }
 
