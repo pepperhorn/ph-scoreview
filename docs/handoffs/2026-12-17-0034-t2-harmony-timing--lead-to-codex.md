@@ -41,6 +41,10 @@ None for T2. Report gaps with concrete evidence if work exceeds task ownership.
 
 ## Receiver ack
 
+Accepted 0034-t2 on `orch/0034-t2-harmony-timing` from dispatch commit `5909e12`. I will carry exact written harmony positions into performance visits, complete piano voicings and independent bass, and verify cancellation, remaining holds, failed pack isolation and cursor alignment in the tracked reader host. I will compare the built reader and audio contracts, run the delayed-load broken control, and repeat verification after orch-deslop. S48 and 0035 retain their existing thresholds and scope. No open questions.
+
+GBrain context — `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/timed-harmony-0034`.
+
 ## Return
 
 Commit 2026-12-17-0034-t2-harmony-timing--codex-to-lead.md with proof per criterion, environment, SHA, negative and passing controls, scope audit, decisions, limitations and ABC impact. Push only the task branch. Open a draft PR to main with links to the spec, plan and both handoffs plus evidence. Never watch or merge.
