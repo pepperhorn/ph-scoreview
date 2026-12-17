@@ -4,7 +4,7 @@
 - **Type:** return · **Ledger:** 0033 · **Spec / plan:** quick item, none
 - **Branch:** orch/0033-release-0-6-0
 - **Worktree:** /home/shaun/.t3/worktrees/ph-vexflow-view/t3-6b110684-a6d17c9a4e62ce41
-- **PR:** pending creation after this return proof is committed
+- **PR:** https://github.com/pepperhorn/ph-scoreview/pull/101 (draft, against main)
 - **Base commit:** 851ea3705e87a9deba8690048dfadaa157012914 (fetched origin/main)
 - **Required ancestor:** 0731b89b480c43ac0d4495693874646705ccb2c5, verified with git merge-base --is-ancestor
 - **Release commit:** 9ff6f2b4c7f9be4c65cfa6e0dcf6c41e90279087
