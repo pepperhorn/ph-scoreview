@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { digest, legacySchedule, paths, sha, songOrder } from './component-load-calibration.mjs';
 import { songs } from './component-load-fixtures.mjs';
-import { analyse, bootstrap, devices, finalDecision, order, screen } from './component-pair-stats.mjs';
-import { checkAssets, collectPair, verifiedPairs } from './component-pair-window.mjs';
+import { analyse, bootstrap, devices, finalDecision, order, screen, screenPaths } from './component-pair-stats.mjs';
+import { changedInputs, checkAssets, collectPair, verifiedPairs } from './component-pair-window.mjs';
 
 function arm(label, { round, path, device }) {
   const trials = songOrder(round).map(i => ({
@@ -125,6 +125,92 @@ test('actual served bytes and rejected attempts are checked on replay', () => {
   first.arms[0].failures.pop();
   report.builds.B.delivered['/reader.js'] = sha('other');
   assert.throws(() => verifiedPairs(report), /build mismatch/);
+});
+
+test('T2 runtime and warmup test are allowed together, unrelated inputs are rejected', () => {
+  const lib = 'packages/pepperscore/src/lib/';
+  const runtime = lib + 'verovio-runtime.ts', warmup = lib + 'verovio-warmup.test.ts';
+  const base = { [runtime]: sha('runtime'), [warmup]: sha('warmup') };
+  const candidate = { [runtime]: sha('changed runtime'), [warmup]: sha('changed test') };
+  assert.deepEqual(changedInputs(base, candidate), [runtime, warmup]);
+  for (const name of ['verovio.worker.ts', 'verovio-protocol.ts', 'render.ts', 'render.test.ts']) {
+    assert.deepEqual(changedInputs(base, { ...base, [lib + name]: 'new' }), [lib + name]);
+  }
+  for (const name of [lib + 'verovio-warmup.ts', lib + 'other.test.ts', 'verovio-warmup.test.ts', 'package-lock.json']) {
+    assert.throws(() => changedInputs(base, { ...candidate, [name]: 'new' }));
+    assert.throws(() => changedInputs({ ...base, [name]: 'old' }, candidate));
+  }
+});
+
+test('targets must be declared before collecting visible screens', () => {
+  assert.deepEqual(screenPaths('keyed'), ['keyed']);
+  assert.deepEqual(screenPaths('visible', ['same', 'cold']), ['same', 'cold']);
+  for (const names of [[], ['other'], ['same', 'same'], ['same', '']]) {
+    assert.throws(() => screenPaths('visible', names), /distinct target paths/);
+  }
+  assert.throws(() => screenPaths('keyed', ['cold']));
+});
+
+function setTimes(pairs, name, values, tail = 200) {
+  for (const { device, path, arms, round } of pairs) {
+    if (device + '-' + path !== name) continue;
+    for (const { label, trials } of arms) for (const [i, t] of trials.entries()) {
+      const end = label === 'A' ? (i === 3 ? 200 : 100) : (i === 3 ? tail : values[round]);
+      Object.assign(t, { end, component: end - t.mount });
+    }
+  }
+}
+
+test('single visible target can advance, every declared path must independently gain', () => {
+  const pairs = matched();
+  for (const { path, device, arms } of pairs) {
+    if (device !== 'desktop' || path !== 'same') continue;
+    for (const t of arms.find(a => a.label === 'A').trials) t.visible = t.stable = 12;
+  }
+  const single = analyse(pairs, 'screen', 10, 'visible', ['same']);
+  assert.equal(single.status, 'advance');
+  assert.deepEqual(single.targets, { same: { gain: true, status: 'advance' } });
+  const multi = analyse(pairs, 'screen', 10, 'visible', ['same', 'cold']);
+  assert.equal(multi.status, 'defer');
+  assert.equal(multi.targets.same.status, 'advance');
+  assert.equal(multi.targets.cold.status, 'defer');
+  assert.equal(analyse(pairs, 'screen', 10, 'visible', ['cold']).status, 'defer');
+  setTimes(pairs, 'desktop-keyed', Array(10).fill(100), 240);
+  assert.equal(analyse(pairs, 'screen', 10, 'visible', ['same']).status, 'reject');
+});
+
+test('only desktop routinely needs the 1.10 median bound', () => {
+  const pairs = matched().slice(0, 30);
+  setTimes(pairs, 'desktop-keyed', Array(5).fill(70));
+  const noisy = [80, 80, 80, 80, 120];
+  setTimes(pairs, 'phone-same', noisy);
+  const result = analyse(pairs, 'screen', 5, 'keyed');
+  assert.equal(result.results['phone-same'].end.median.high, 1.2);
+  assert.equal(result.results['phone-same'].investigate, false);
+  assert.equal(result.status, 'advance');
+  setTimes(pairs, 'desktop-same', noisy);
+  assert.equal(analyse(pairs, 'screen', 5, 'keyed').status, 'extend');
+});
+
+test('phone median and p95 signals extend once and keep the first five rounds', () => {
+  const pairs = matched();
+  setTimes(pairs, 'desktop-keyed', Array(10).fill(70));
+  setTimes(pairs, 'phone-cold', [120, 120, 120, 80, 80, 80, 80, 80, 80, 80]);
+  const first = analyse(pairs.slice(0, 30), 'screen', 5, 'keyed');
+  assert.equal(first.status, 'extend');
+  assert.equal(first.results['phone-cold'].investigate, true);
+  const all = analyse(pairs, 'screen', 10, 'keyed');
+  assert.equal(all.results['phone-cold'].end.median.ratio, 0.8);
+  assert.equal(all.results['phone-cold'].investigate, true);
+  assert.equal(all.status, 'defer');
+  setTimes(pairs, 'phone-cold', Array(10).fill(100), 220);
+  assert.equal(analyse(pairs.slice(0, 30), 'screen', 5, 'keyed').status, 'extend');
+  assert.equal(analyse(pairs, 'screen', 10, 'keyed').status, 'reject');
+  setTimes(pairs.slice(18), 'phone-cold', Array(10).fill(100));
+  const uncertain = analyse(pairs, 'screen', 10, 'keyed');
+  assert.equal(uncertain.results['phone-cold'].end.p95.ratio, 1.1);
+  assert.equal(uncertain.results['phone-cold'].tail, 'inconclusive');
+  assert.equal(uncertain.status, 'advance');
 });
 
 function simulation(load) {

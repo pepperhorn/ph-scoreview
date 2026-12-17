@@ -1,5 +1,6 @@
 // node validation/component-pair.mjs aa BASE_SHA > aa.json
-// node validation/component-pair.mjs screen BASE_SHA CANDIDATE_SHA aa.json keyed|visible
+// node validation/component-pair.mjs screen BASE_SHA CANDIDATE_SHA aa.json keyed
+// node validation/component-pair.mjs screen BASE_SHA CANDIDATE_SHA aa.json visible PATH [PATH ...]
 // node validation/component-pair.mjs final BASE_SHA CANDIDATE_SHA aa.json
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -8,11 +9,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { digest, sha } from './component-load-calibration.mjs';
 import { songs } from './component-load-fixtures.mjs';
-import { analyse } from './component-pair-stats.mjs';
-import { checkAssets, collectRounds, verifiedPairs } from './component-pair-window.mjs';
+import { analyse, screenPaths } from './component-pair-stats.mjs';
+import { changedInputs, checkAssets, collectRounds, verifiedPairs } from './component-pair-window.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
-const [mode, base, other, calibration, target] = process.argv.slice(2);
+const [mode, base, other, calibration, target, ...selected] = process.argv.slice(2);
 const revisions = { A: base, B: mode === 'aa' ? base : other };
 const harness = git('rev-parse', 'HEAD');
 const work = mkdtempSync(join(tmpdir(), 'component-pair-'));
@@ -43,7 +44,7 @@ function environment(data) {
 
 function prepare() {
   assert.ok(['aa', 'screen', 'final'].includes(mode), 'expected aa, screen or final');
-  if (mode === 'screen') assert.ok(['keyed', 'visible'].includes(target), 'missing target stage');
+  if (mode === 'screen') report.targetPaths = screenPaths(target, selected);
   assert.equal(git('status', '--porcelain'), '', 'commit the harness before pairing');
   const overlay = archive(harness, sources);
   for (const [label, revision] of Object.entries(revisions)) {
@@ -72,9 +73,7 @@ function prepare() {
     checkAssets(build.outputs, bundle);
   }
   const { A, B } = report.builds;
-  const files = new Set([...Object.keys(A.source.files), ...Object.keys(B.source.files)]);
-  report.changed = [...files].filter(name => A.source.files[name] !== B.source.files[name]);
-  for (const name of report.changed) assert.match(name, /^packages\/pepperscore\/src\/lib\/(verovio-runtime|verovio\.worker|verovio-protocol|render)(\.test)?\.ts$/);
+  report.changed = changedInputs(A.source.files, B.source.files);
   if (!report.changed.length) assert.deepEqual(A.hashes, B.hashes, 'same inputs produced different bundles');
   if (mode === 'aa') assert.deepEqual(A, B);
   else {
@@ -129,7 +128,7 @@ try {
       report.analysis = { status: 'inconclusive', reasons: [reason] };
       break;
     }
-    report.analysis = analyse(verifiedPairs(report), mode, count, target);
+    report.analysis = analyse(verifiedPairs(report), mode, count, target, selected);
     if (report.analysis.status !== 'extend') break;
     report.provisional = report.analysis;
     from = count;

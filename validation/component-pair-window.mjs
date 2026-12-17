@@ -7,6 +7,16 @@ import { ceiling, devices, order, validateTrials } from './component-pair-stats.
 const limit = 15 * 60 * 1000;
 const system = { now: () => performance.now(), sleep, load: () => loadavg()[0] / availableParallelism() };
 
+export function changedInputs(a, b) {
+  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const changed = [...names].filter(name => a[name] !== b[name]);
+  for (const name of changed) {
+    if (name === 'packages/pepperscore/src/lib/verovio-warmup.test.ts') continue;
+    assert.match(name, /^packages\/pepperscore\/src\/lib\/(verovio-runtime|verovio\.worker|verovio-protocol|render)(\.test)?\.ts$/);
+  }
+  return changed;
+}
+
 export function checkAssets(assets, expected) {
   assert.ok(Object.keys(assets).length && Object.values(assets).every(hash => /^[a-f0-9]{64}$/.test(hash)) &&
     digest(Object.entries(assets)) === expected, 'served asset mismatch');

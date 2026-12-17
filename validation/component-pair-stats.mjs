@@ -59,17 +59,35 @@ export function finalDecision({ a, median, p95 }) {
 const regression = stats => stats.median.low > 1 || stats.p95.low > 1;
 const gain = stats => stats.median.ratio <= 0.95 && stats.median.high < 1;
 
-export function screen(ends, targets) {
+export function screenPaths(stage, selected = []) {
+  if (stage === 'keyed' && !selected.length) return ['keyed'];
+  assert.ok(stage === 'visible' && selected.length && selected.every(path => paths.includes(path)) &&
+    new Set(selected).size === selected.length, 'expected keyed or visible followed by distinct target paths');
+  return selected;
+}
+
+// Once the first five rounds trigger an investigation, keep that path in
+// the ten-round decision even if its point estimates have since improved.
+function phoneSignal(rows) {
+  const a = summary(rows.flatMap(pair => pair.A));
+  const b = summary(rows.flatMap(pair => pair.B));
+  return b.median > a.median || b.p95 > a.p95;
+}
+
+export function screen(ends, targets, investigations = []) {
   const five = ends[0].a.n === 20;
-  assert.ok(targets.length && [...ends, ...targets].every(s => s.a.n === (five ? 20 : 40)), 'unmatched screen');
-  if (ends.some(regression)) return five ? 'extend' : 'reject';
-  if (ends.some(s => s.median.high > 1.10) || !targets.every(gain)) return five ? 'extend' : 'defer';
+  const guarded = [...ends, ...investigations];
+  assert.ok(targets.length && [...guarded, ...targets].every(s => s.a.n === (five ? 20 : 40)), 'unmatched screen');
+  if (five && investigations.length) return 'extend';
+  if (guarded.some(regression)) return five ? 'extend' : 'reject';
+  if (guarded.some(s => s.median.high > 1.10) || !targets.every(gain)) return five ? 'extend' : 'defer';
   return 'advance';
 }
 
-export function analyse(pairs, mode, count, target) {
+export function analyse(pairs, mode, count, target, selected) {
   assert.ok(['aa', 'screen', 'final'].includes(mode));
   assert.ok(count === 10 || (mode === 'screen' && count === 5));
+  const requested = mode === 'screen' ? screenPaths(target, selected) : [];
   const groups = {};
   const reasons = [];
   let index = 0;
@@ -92,7 +110,7 @@ export function analyse(pairs, mode, count, target) {
   }
   assert.equal(index, pairs.length, 'unexpected pairs');
   const results = {};
-  const ends = [], targets = [];
+  const ends = [], investigations = [];
   for (const [name, rows] of Object.entries(groups)) {
     const end = bootstrap(rows);
     const result = results[name] = { end, component: bootstrap(rows, 'component') };
@@ -107,16 +125,27 @@ export function analyse(pairs, mode, count, target) {
     } else if (mode === 'final') {
       result.decision = finalDecision(end);
     } else {
-      ends.push(end);
+      if (name.startsWith('desktop-')) ends.push(end);
+      else {
+        result.investigate = phoneSignal(rows.slice(0, 5)) || phoneSignal(rows) || regression(end);
+        if (result.investigate) investigations.push(end);
+      }
       result.tail = end.p95.high <= 1 ? 'no worse' : end.p95.low > 1 && count === 10 ? 'regression' : 'inconclusive';
       if (target === 'visible') result.visible = bootstrap(rows, 'visible');
-      if (name === 'desktop-keyed' && target === 'keyed') targets.push(end);
-      if (name.startsWith('desktop-') && target === 'visible') targets.push(result.visible);
     }
   }
   let status;
   if (mode === 'aa') status = reasons.length ? 'invalid' : 'calibrated';
-  if (mode === 'screen') status = screen(ends, targets);
+  if (mode === 'screen') {
+    const targets = {};
+    const metrics = requested.map(path => {
+      const metric = results['desktop-' + path][target === 'keyed' ? 'end' : 'visible'];
+      targets[path] = { gain: gain(metric), status: screen(ends, [metric], investigations) };
+      return metric;
+    });
+    status = screen(ends, metrics, investigations);
+    return { status, reasons, count, seed, draws, results, targets };
+  }
   if (mode === 'final') {
     const decisions = Object.values(results).map(r => r.decision);
     status = decisions.includes('missed') ? 'missed' : decisions.every(d => d === 'met') ? 'met' : 'inconclusive';
