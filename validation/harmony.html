@@ -1,0 +1,107 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Held harmony</title>
+<div id="host"></div>
+<script type="module">
+  import { createElement, createRef } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import PepperScore from '../packages/pepperscore/src/components/PepperScore';
+  import '../packages/pepperscore/src/styles.css';
+  import { HarmonyContext } from '../packages/pepperscore/src/lib/harmony/backing';
+  import { harmonyFor } from '../packages/pepperscore/src/lib/harmony/source';
+  import { parseMusicXml, importMusicXmlText } from '../packages/pepperscore/src/lib/import';
+  import { baseTimelineFor, registeredBaseTimeline } from '../packages/pepperscore/src/lib/playback/timeline';
+  import { getSharedAudio } from '../packages/pepperscore/src/lib/audio-engine';
+  import { FluidPlayer } from '../packages/pepperscore/src/lib/fluid-player';
+
+  const musicXml = await fetch('./harmony.musicxml').then(r => r.text());
+  const role = location.search.slice(1);
+  const root = createRoot(document.querySelector('#host')), ref = createRef();
+  const status = { ready: [], play: 0, stop: 0, renders: 0, errors: [] };
+  const options = { staffId: 'P1-1', reference: false, muteMelody: true, muteChords: role === 'bass', muteBass: role === 'piano' };
+  function render(patch) {
+    Object.assign(options, patch);
+    const reader = createElement(PepperScore, {
+      ref, musicXml, chrome: 'minimal', persist: false, soundPack: 'complete',
+      assetBaseUrl: '/packages/pepperscore-sounds-complete/', height: '95vh',
+      settings: { barsPerLine: 5, bpm: role === 'disabled' ? 30 : 75 },
+      onReady(info) { status.ready.push(info); }, onRender() { status.renders++; },
+      onPlay() { status.play++; }, onStop() { status.stop++; }, onError(e) { status.errors.push(String(e)); },
+    });
+    root.render(role === 'disabled' ? reader : createElement(HarmonyContext.Provider, { value: { ...options } }, reader));
+  }
+
+  async function compareImports() {
+    const direct = parseMusicXml(musicXml);
+    const worker = await importMusicXmlText(musicXml).score;
+    const events = harmonyFor(worker);
+    const deferred = registeredBaseTimeline(worker.document);
+    const timeline = await baseTimelineFor(worker);
+    const repeated = '<harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>';
+    const dense = await importMusicXmlText(musicXml.replace(repeated, repeated.repeat(8001))).score;
+    await baseTimelineFor(dense);
+    return { direct: harmonyFor(direct), events, retained: deferred && events === harmonyFor({ ...worker }),
+      eventParts: timeline.events.map(event => event.partId), dense: harmonyFor(dense).length,
+      bars: worker.parts[0].measures.map(m => m.beats) };
+  }
+
+  // Observe the actual player calls and native buffer sources. Keep the compressor connected to its normal output.
+  const attacks = [], starts = [], tracks = new Map();
+  const startNote = FluidPlayer.prototype.start;
+  FluidPlayer.prototype.start = function(options) {
+    const { note, time, duration, destination } = options;
+    if (!tracks.has(destination)) tracks.set(destination, tracks.size);
+    attacks.push({ note, time, duration, track: tracks.get(destination), pack: this.pack.name, gain: destination.gain.value });
+    return startNote.call(this, options);
+  };
+  const startBuffer = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function(time, ...args) {
+    const { buffer, loop, loopStart, loopEnd } = this;
+    const seams = [];
+    if (loop) for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const samples = buffer.getChannelData(channel);
+      const a = Math.round(loopStart * buffer.sampleRate), b = Math.round(loopEnd * buffer.sampleRate);
+      const step = Math.abs(samples[a] - samples[b - 1]);
+      let local = 0;
+      for (let i = 1; i <= 256; i++) local = Math.max(local, Math.abs(samples[a + i] - samples[a + i - 1]),
+        Math.abs(samples[b - i] - samples[b - i - 1]));
+      seams.push({ step, local });
+    }
+    starts.push({ time, loop, loopStart, loopEnd, seams });
+    return startBuffer.call(this, time, ...args);
+  };
+
+  const { context, master } = getSharedAudio();
+  const rate = context.sampleRate;
+  const samples = new Float32Array(20 * rate);
+  let firstFrame, captured = 0, missingFrames = 0;
+  async function play() {
+    await context.resume();
+    await context.audioWorklet.addModule('./harmony-meter.js');
+    const meter = new AudioWorkletNode(context, 'meter', { numberOfOutputs: 0 });
+    meter.port.onmessage = ({ data: { frame, block } }) => {
+      if (captured) missingFrames += frame - captured;
+      firstFrame ??= frame;
+      const offset = frame - firstFrame;
+      if (offset + block.length <= samples.length) samples.set(block, offset);
+      captured = frame + block.length;
+    };
+    master.connect(meter);
+    // Keep measuring after the final source disconnects, when Chromium drops empty input channels.
+    const floor = context.createConstantSource();
+    floor.offset.value = 0;
+    floor.connect(meter);
+    floor.start();
+    await ref.current.play();
+  }
+  function rms(start, end) {
+    const a = Math.round(start * rate) - firstFrame, b = Math.round(end * rate) - firstFrame;
+    if (missingFrames || a < 0 || b > samples.length || end * rate > captured) throw Error('Missing audio capture');
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += samples[i] ** 2;
+    return 10 * Math.log10(Math.max(1e-14, sum / (b - a)));
+  }
+  Object.assign(window, { proof: { status, compareImports, render, play, ref, attacks, starts, rms, context,
+    seconds: () => ref.current.currentTime(), captured: () => captured / rate } });
+  render();
+</script>

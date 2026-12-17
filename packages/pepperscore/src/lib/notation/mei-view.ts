@@ -131,6 +131,8 @@ export type ViewSpec = {
    * notation staves (TAB view) and unused imported TAB staves are in `hiddenStaves`.
    */
   tab?: TabSpec;
+  /** Pre-engraved concert treble layers, indexed by written measure. */
+  reference?: { staff: number; layers: string[] };
 };
 
 /** Elements the reader view never engraves: the header (React shows metadata), labels (staff controls show names) and encoded breaks. */
@@ -193,6 +195,7 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   // figured bass (`<fb>`, not allowed in `<rend>`) keep their size.
   const harmSize = spec.chordSymbols && spec.harmSize && spec.harmSize !== 100 ? Math.round(spec.harmSize) : 0;
   let harmWraps = 0;
+  let referenceDefined = false;
   scan(mei, ({ closing, name, attributes, selfClosing, index, length }) => {
     if (!skip) out.push(mei.slice(last, index));
     last = index + length;
@@ -200,6 +203,16 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     if (closing) {
       if (skip) { skip--; return; }
       if (name === 'harm' && harmWraps && open.at(-1) === 'rend') { open.pop(); harmWraps--; out.push('</rend>'); }
+      if (spec.reference) {
+        const { staff, layers } = spec.reference;
+        if (name === 'staffGrp' && !referenceDefined) {
+          out.push(`<staffDef n="${staff}" lines="5" clef.shape="G" clef.line="2"><label>Chord reference</label></staffDef>`);
+          referenceDefined = true;
+        }
+        if (name === 'measure') {
+          out.push(`<staff n="${staff}"><layer n="1">${layers[breakOffset + measureIndex - 1] ?? '<mRest/>'}</layer></staff>`);
+        }
+      }
       open.pop();
       wrapperStart = -1;
       out.push(tag);

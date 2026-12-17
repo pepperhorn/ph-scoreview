@@ -316,7 +316,7 @@ const SIMULATED_OOM_MS = 300;
 /** Staves a view engraves (a chunk's size is set in staff-measures), generated TAB staves included. */
 const stavesOf = (info: BaselineInfo, view: ViewSpec) => {
   const hidden = new Set(view.hiddenStaves);
-  return Math.max(1, info.staffDefs.filter(def => !hidden.has(def.n)).length + (view.tab?.generate.length ?? 0));
+  return Math.max(1, info.staffDefs.filter(def => !hidden.has(def.n)).length + (view.tab?.generate.length ?? 0) + (view.reference ? 1 : 0));
 };
 
 async function handle(request: VerovioRequest): Promise<unknown> {

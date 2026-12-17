@@ -210,6 +210,11 @@ function layerXml(segments: Segment[], beats: number, percussion = false, keyCha
   return tokens.join('');
 }
 
+/** A display-only layer can use the same chord IDs, durations and rest padding as a generated score. */
+export function referenceLayer(notes: ScoreNote[], beats: number): string {
+  return layerXml(notes.map(note => ({ note, start: note.start, duration: note.duration, continuation: 0 })), beats);
+}
+
 const meiClef = (clef: string) => {
   if (clef === 'treble8vb') clef = 'treble-8';
   const base = clef.replace(/[+-]8$/, '');

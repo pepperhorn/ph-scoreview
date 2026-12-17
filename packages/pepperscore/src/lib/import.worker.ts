@@ -60,6 +60,9 @@ async function run(request: ImportRequest): Promise<void> {
     });
     if (from < part.measures.length) post({ kind: 'measures', part: index, measures: part.measures.slice(from) });
   });
+  for (let from = 0; from < read.harmony.length; from += EVENTS_PER_CHUNK) {
+    post({ kind: 'harmony', events: read.harmony.slice(from, from + EVENTS_PER_CHUNK) });
+  }
   // The engraving text is sent as bytes; when it is the source unchanged, the main thread reuses the source bytes.
   const unchanged = read.engravingText === text && format === 'musicxml';
   const engraving = unchanged ? null : new TextEncoder().encode(read.engravingText);

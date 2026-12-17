@@ -46,6 +46,7 @@ export type RenderResult = { systemSize: number; staffCenters: number[]; scale: 
 export type RenderOptions = { font?: 'Bravura' | 'Petaluma'; textFont?: 'Sans' | 'Serif' | 'Mono'; transpose?: number; semitones?: number; scorePitch?: 'written' | 'concert';
   /** Spell in the enharmonic key (with `transpose`, applied when `score` is not already a `scoreForView` result). */
   flip?: boolean; generation?: number; hiddenPartIds?: string[];
+  referenceLayers?: string[];
   /** The reader's Verovio channel (verovio-runtime openVerovioChannel); every engraving request of this render uses it. */
   channel?: number;
   /**
@@ -437,7 +438,9 @@ export async function renderScore(
   const explicitBars = mode === 'portrait' && barsPerLine !== 'auto' ? clampBarsPerLine(barsPerLine) : 0;
   const barsFit = explicitBars > 0 && zoom === 'fit';
 
-  const { staffOf, hiddenStaves, spelling, tabView, tabPlan, tabStaves, staffCount, tabAlias, ...planned } = planStaves(info, score, hiddenIds, options.tab);
+  const { staffOf, hiddenStaves, spelling, tabView, tabPlan, tabStaves, staffCount: sourceCount, tabAlias, ...planned } = planStaves(info, score, hiddenIds, options.tab);
+  const chordReference = options.referenceLayers && { staff: Math.max(...info.staffDefs.map(def => Number(def.n))) + 1, layers: options.referenceLayers };
+  const staffCount = sourceCount + (chordReference ? 1 : 0);
   let { visibleParts } = planned;
   if (!visibleParts.length) visibleParts = score.parts;
   const visibleIndex = new Map(visibleParts.map((part, index) => [part.id, index]));
@@ -468,6 +471,7 @@ export async function renderScore(
     const fullLine = Math.max(1, Math.min(AUTO_BAR_CAP, Math.floor((Math.max(240, usableUnits) - 56) / minimumBar)));
     const short = mode === 'portrait' && !explicit && count < fullLine;
     const view: ViewSpec = { breakEvery: endlessSingle ? 0 : bars, hiddenStaves, chordSymbols: showChordSymbols, spelling, ...(harmSize ? { harmSize } : {}), ...(tabPlan.spec ? { tab: tabPlan.spec } : {}) };
+    if (chordReference) view.reference = chordReference;
     // A bar never gets narrower than its minimum (the system is width-fitted instead). An explicit count at a user zoom is
     // not stretched past a comfortable width, so its systems stay narrower than the viewport and are centred. An explicit
     // count that sets the stave scale fills the width; a score shorter than one such line takes its share of it, centred.

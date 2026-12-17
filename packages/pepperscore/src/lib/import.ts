@@ -7,6 +7,7 @@ import { fileSourceFor, type FileSource } from './file-state';
 import { extractMxlScore, formatMb, MAX_SCORE_FILE_BYTES } from './mxl';
 import type { ImportReply, ImportRequest } from './import-protocol';
 import { registerBaseTimeline, type BaseTimeline } from './playback/timeline';
+import { registerHarmony, type HarmonyEvent } from './harmony/source';
 
 import { resolveChoirNames } from './tab/string-instruments';
 
@@ -29,6 +30,7 @@ export function parseMusicXml(text: string): Score {
   const read = readMusicXml(text);
   const score = read.score;
   score.document = makeSourceDocument({ format: 'musicxml', engravingFormat: 'musicxml', originalText: text, engravingText: read.engravingText, identity: identityForScore(score), inventory: read.inventory, diagnostics: read.diagnostics });
+  registerHarmony(score.document, read.harmony);
   return score;
 }
 
@@ -586,6 +588,7 @@ function runImport(request: ImportRequest, file: File | undefined, channel: numb
   const result = new Promise<WorkerResult>((resolve, reject) => { resolveResult = resolve; rejectResult = reject; });
   let timeline: { resolve: (timeline: BaseTimeline) => void; reject: (error: Error) => void; value?: BaseTimeline } | undefined;
   let score: Score | undefined;
+  const harmony: HarmonyEvent[] = [];
   let hash: string | undefined, size: number | undefined;
   const identity = new IdentityBuilder();
   const stop = () => { worker.terminate(); if (parsing.get(channel)?.worker === worker) parsing.delete(channel); };
@@ -603,6 +606,7 @@ function runImport(request: ImportRequest, file: File | undefined, channel: numb
         identity.notes(data.measures);
         break;
       }
+      case 'harmony': harmony.push(...data.events); break;
       case 'done': {
         if (parsing.get(channel)?.worker === worker) parsing.delete(channel);
         const original = data.original ? new Uint8Array(data.original) : undefined;
@@ -616,6 +620,7 @@ function runImport(request: ImportRequest, file: File | undefined, channel: numb
           filename: file?.name, sha256: hash, identity: identity.identity, inventory: data.inventory, diagnostics: data.diagnostics,
         });
         score!.document = document;
+        registerHarmony(document, harmony);
         const built = new Promise<BaseTimeline>((resolve, reject) => { timeline = { resolve, reject }; });
         // A timeline that never arrives is built on demand instead (baseTimelineFor).
         built.catch(() => {});

@@ -1,6 +1,7 @@
 import type { Measure, Score } from './score';
 import type { FeatureInventory, SourceDiagnostic } from './notation/musicxml-source';
 import type { BaseTimeline } from './playback/timeline';
+import type { HarmonyEvent } from './harmony/source';
 
 /** Messages between import.ts (main thread) and import.worker.ts. One worker serves one import. */
 export type ImportRequest =
@@ -20,6 +21,7 @@ export type ImportReply =
   /** The Score without measures; `measures` messages fill its parts in order, in bounded chunks. */
   | { kind: 'head'; score: Score }
   | { kind: 'measures'; part: number; measures: Measure[] }
+  | { kind: 'harmony'; events: HarmonyEvent[] }
   /**
    * The score is complete. `original` is the file bytes (transferred back), `engraving` the engraving text's UTF-8
    * bytes, or null when the engraving text is the source unchanged.
