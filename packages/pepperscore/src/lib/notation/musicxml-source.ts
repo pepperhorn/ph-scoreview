@@ -5,8 +5,8 @@ import { resolveChoirNames } from '../tab/string-instruments';
 import { linkTabParts } from '../tab/tab-parts';
 import { localNameOf, scanXml, XmlElement, XmlError, XmlTreeBuilder, type XmlAttribute } from './xml-stream';
 import type { NoteMark, PedalChange, PlaybackMarks } from '../playback/source-marks';
-import { formatFraction, fromNumber } from '../playback/fraction';
-import type { HarmonyEvent } from '../harmony/source';
+import { addFraction, compareFraction, divisionsFraction, formatFraction, fromNumber, ZERO } from '../playback/fraction';
+import { normalizeHarmony, type HarmonyEvent } from '../harmony/source';
 
 /**
  * Single-pass MusicXML reader (docs/specs/large-score-performance.md, Phase 2). One streaming pass over the source
@@ -377,10 +377,18 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     const state = part!;
     const { id, name, definition, staffMap, staffTranspositions } = state;
     let cursor = 0;
+    let furthestForward = 0;
+    const implicit = m.getAttribute('implicit') === 'yes';
+    let harmonyCursor = ZERO;
+    const hasHarmony = m.children.some(item => item.localName === 'harmony');
     let last: ScoreNote | undefined;
     const harmonyByTime = new Map<number, string>();
     let harmonyIndex = 0;
-    const attrs = child(m, 'attributes');
+    // An attributes block after music has begun applies at its own score position.
+    const firstAttributes = child(m, 'attributes');
+    const firstTimed = firstAttributes && m.children.find(item =>
+      item.localName === 'note' || item.localName === 'backup' || item.localName === 'forward');
+    const attrs = firstAttributes && (!firstTimed || m.children.indexOf(firstAttributes) < m.children.indexOf(firstTimed)) ? firstAttributes : undefined;
     const applyAttributes = (attributes: XmlElement) => {
       state.divisions = number(attributes, 'divisions', state.divisions);
       const time = child(attributes, 'time');
@@ -420,7 +428,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         staffMap.set(staff, { id: `${id}-${staff}`, sourcePartId: id, name: staff === 1 ? name : `${name} · ${staff}`, clef, key: state.partKey, ...(state.partKeyMode ? { keyMode: state.partKeyMode } : {}), instrument: provisional.instrument, gmProgram: provisional.gmProgram, gmSoundfont: provisional.gmSoundfont, pitchBasis: concertScore ? 'concert' : 'written', transposition, measures: Array.from({ length: index }, (_, i) => empty(i, measureBeats)) });
       }
       const p = staffMap.get(staff)!;
-      if (!p.measures[index]) p.measures[index] = { ...empty(index, measureBeats), nominalBeats: measureBeats, number: m.getAttribute('number') || String(index + 1), implicit: m.getAttribute('implicit') === 'yes', key: state.partKey, ...(state.partKeyMode ? { keyMode: state.partKeyMode } : {}), clef: p.clef, beatsPerBar: state.partBeats, beatType: state.partBeatType };
+      if (!p.measures[index]) p.measures[index] = { ...empty(index, measureBeats), nominalBeats: measureBeats, number: m.getAttribute('number') || String(index + 1), implicit, key: state.partKey, ...(state.partKeyMode ? { keyMode: state.partKeyMode } : {}), clef: p.clef, beatsPerBar: state.partBeats, beatType: state.partBeatType };
       p.measures[index].transposition = transposition;
       return p.measures[index];
     };
@@ -429,18 +437,22 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       if (item.localName === 'attributes') { if (item !== attrs) applyAttributes(item); continue; }
       if (item.localName === 'harmony') {
         const symbol = musicXmlHarmony(item);
-        const beat = cursor + number(item, 'offset') / state.divisions;
+        const offset = number(item, 'offset');
+        const beat = cursor + offset / state.divisions;
         if (symbol) harmonyByTime.set(beat, symbol);
-        const staffId = `${id}-${number(item, 'staff', 1)}`;
+        const staff = number(item, 'staff', 1);
+        const staffId = `${id}-${staff}`;
+        const transposition = staffTranspositions.get(staff) || state.partTransposition;
         const root = child(item, 'root'), bass = child(item, 'bass');
         const kind = value(item, 'kind');
         const ordinal = harmonyIndex++;
         if (Number.isFinite(beat)) harmony.push({
           id: item.getAttribute('id') || `${staffId}-h${index}-${ordinal}`, staffId,
-          position: { bar: index, beat: formatFraction(fromNumber(beat)) }, kind,
+          position: { bar: index, beat: formatFraction(addFraction(harmonyCursor, divisionsFraction(offset, state.divisions))) }, kind,
           symbol: kind === 'none' ? child(item, 'kind')?.getAttribute('text') ?? 'N.C.' : symbol,
           root: root && { step: value(root, 'root-step'), alter: number(root, 'root-alter') },
           bass: bass && { step: value(bass, 'bass-step'), alter: number(bass, 'bass-alter') },
+          ...(!concertScore && transposition.semitones ? { writtenToConcert: transposition } : {}),
           degrees: children(item, 'degree').map(degree => ({
             value: number(degree, 'degree-value'), alter: number(degree, 'degree-alter'), type: value(degree, 'degree-type'),
           })),
@@ -463,8 +475,17 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         if (symbols.length || text || wedge || t > 0 || soundDynamics !== undefined) (measure.directions ||= []).push({ start, symbols, text, placement: item.getAttribute('placement') === 'above' ? 'above' : 'below', voice: value(item, 'voice') || undefined, wedge: wedge ? { type: wedge.getAttribute('type') || '', number: wedge.getAttribute('number') || '1' } : undefined, soundDynamics, tempo: t > 0 ? t : undefined });
         for (const symbol of symbols) (measure.dynamics ||= []).push({ start, symbol });
       }
-      if (item.localName === 'backup') { cursor = Math.max(0, cursor - number(item, 'duration') / state.divisions); last = undefined; }
-      if (item.localName === 'forward') { cursor += number(item, 'duration') / state.divisions; last = undefined; }
+      if (item.localName === 'backup' || item.localName === 'forward') {
+        const amount = number(item, 'duration') * (item.localName === 'backup' ? -1 : 1);
+        cursor += amount / state.divisions;
+        if (item.localName === 'backup') cursor = Math.max(0, cursor);
+        else if (implicit) furthestForward = Math.max(furthestForward, cursor);
+        if (hasHarmony) {
+          harmonyCursor = addFraction(harmonyCursor, divisionsFraction(amount, state.divisions));
+          if (item.localName === 'backup' && compareFraction(harmonyCursor, ZERO) < 0) harmonyCursor = ZERO;
+        }
+        last = undefined;
+      }
       if (item.localName !== 'note') continue;
       const staff = number(item, 'staff', 1);
       const measure = ensure(staff);
@@ -505,11 +526,19 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         last = { id: `${id}-${staff}-${index}-${measure.notes.length}`, sourceId, start: onset, duration, pitches: notePitch ? [notePitch] : [], transposition: staffTranspositions.get(staff) || state.partTransposition, chordSymbol: harmonyByTime.get(onset), rest, dotted: Boolean(child(item, 'dot')), dots, writtenType: value(item, 'type') || undefined, voice: value(item, 'voice') || '1', stem: value(item, 'stem') || undefined, grace, tuplet, slurStart: slurs.filter(s => s.getAttribute('type') === 'start').map(s => s.getAttribute('number') || '1'), slurStop: slurs.filter(s => s.getAttribute('type') === 'stop').map(s => s.getAttribute('number') || '1'), tieStart: notePitch?.tieStart, tieStop: notePitch?.tieStop };
         measure.notes.push(last);
       }
-      if (!chord && !grace) cursor += duration;
+      if (!chord && !grace) {
+        cursor += duration;
+        if (hasHarmony && Number.isFinite(duration)) {
+          const ticks = child(item, 'duration');
+          harmonyCursor = addFraction(harmonyCursor, ticks ? divisionsFraction(number(item, 'duration'), state.divisions) : fromNumber(duration));
+        }
+      }
     }
-    for (const staffPart of staffMap.values()) {
-      const measure = staffPart.measures[index];
-      if (measure?.implicit) measure.beats = Math.max(cursor, ...measure.notes.map(note => note.start + note.duration), 0);
+    if (implicit) {
+      const measures = Array.from(staffMap.values(), staff => staff.measures[index]);
+      let length = Math.max(cursor, furthestForward);
+      for (const measure of measures) for (const note of measure.notes) length = Math.max(length, note.start + note.duration);
+      for (const measure of measures) measure.beats = length;
     }
   };
 
@@ -645,7 +674,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     inventory: timewiseInventory || inventoryFromCounts(names, localNameOf(scoreRoot.name)),
     diagnostics: [...new Set(notes)].map(message => ({ feature: 'navigation', status: 'unsupported', location: '/', message })),
     playback: playback.result(),
-    harmony,
+    harmony: normalizeHarmony(score, harmony),
   };
 }
 

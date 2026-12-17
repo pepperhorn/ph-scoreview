@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { startVite } from './lib/ports.mjs';
+import { checkHarmonyTiming, checkHarmonyTransport } from './harmony-timing.mjs';
 
 const { port, server } = await startVite();
 const browser = await chromium.launch({ args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
@@ -171,7 +172,10 @@ async function exercise(role) {
 
 try {
   console.log('Chromium', browser.version());
+  await checkHarmonyTiming(browser, port);
   await Promise.all(['together', 'piano', 'bass', 'disabled'].map(exercise));
+  await Promise.all(browser.contexts().map(context => context.close()));
+  await checkHarmonyTransport(browser, port);
 } finally {
   await browser.close();
   server.kill();

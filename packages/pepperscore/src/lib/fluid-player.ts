@@ -70,7 +70,7 @@ export class FluidPlayer {
     source.onended = () => { this.active.delete(source); source.disconnect(); gain.disconnect(); };
     this.active.add(source);
     source.start(time);
-    source.stop(time + Math.max(.06, duration));
+    source.stop(time + (this.backing ? duration : Math.max(.06, duration)));
     return () => { if (this.active.has(source)) { try { source.stop(); } catch { /* already ended */ } } };
   }
 

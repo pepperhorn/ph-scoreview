@@ -450,6 +450,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const playRef = useRef<{ start: number; beat: number; frame: number; interval?: ReturnType<typeof setInterval> } | null>(null);
   const scheduledStopsRef = useRef<Array<{ stop: () => void; end: number }>>([]);
   const playRunRef = useRef(0);
+  const loadingRunRef = useRef(false);
+  const seekRunRef = useRef(0);
   const importRunRef = useRef(0);
   const renderRunRef = useRef(0);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
@@ -517,14 +519,13 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   }, [score, readerParts, hiddenSet]);
   const harmony = useContext(HarmonyContext);
   const melody = visibleScore.parts.length === 1 && visibleScore.parts[0].id === harmony?.staffId ? visibleScore.parts[0] : undefined;
-  const changes = useMemo(() => melody && !prefs.semitones ? harmonyChanges(score, melody.id) : [], [score, melody, prefs.semitones]);
-  const reference = useMemo(() => harmony?.reference && melody && changes.length ? referenceLayers(melody, changes) : undefined,
-    [harmony?.reference, melody, changes]);
   const volumes = useMemo(() => {
     if (!harmony || !melody) return trackVolumes;
     return { ...trackVolumes, [melody.id]: harmony.muteMelody ? 0 : trackVolumes[melody.id] ?? 100,
       [CHORDS]: harmony.muteChords ? 0 : 100, [BASS]: harmony.muteBass ? 0 : 100 };
   }, [trackVolumes, melody, harmony?.muteMelody, harmony?.muteChords, harmony?.muteBass]);
+  const volumesRef = useRef(volumes);
+  volumesRef.current = volumes;
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -534,6 +535,13 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   // part is switched to a transposing instrument (instrument-switch-state.ts readerPitch).
   const pitchView = useMemo(() => readerPitch(score, partSwitches, prefs.scorePitch), [score, partSwitches, prefs.scorePitch]);
   const { scorePitch, forcedConcert } = pitchView;
+  const changes = useMemo(() => melody ? harmonyChanges(score, melody.id, scorePitch, prefs.semitones, prefs.keyFlip) : [],
+    [score, melody, scorePitch, prefs.semitones, prefs.keyFlip]);
+  const reference = useMemo(() => harmony?.reference && melody && changes.length ? referenceLayers(melody, changes) : undefined,
+    [harmony?.reference, melody, changes]);
+  useEffect(() => {
+    for (const { diagnostic } of changes) if (diagnostic) console.warn(diagnostic);
+  }, [changes]);
   const viewedScore = useMemo(() => scoreForView(score, scorePitch, prefs.semitones, prefs.keyFlip), [score, scorePitch, prefs.semitones, prefs.keyFlip]);
   // The instrument switch runs last (a later scoreForView would drop it); the result carries its own pitches, so the
   // renderer never re-views it.
@@ -642,6 +650,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     follower.reset();
     releasePlayback(playbackOwner);
     playRunRef.current += 1;
+    seekRunRef.current += 1;
+    loadingRunRef.current = false;
     if (playRef.current) { cancelAnimationFrame(playRef.current.frame); clearInterval(playRef.current.interval); }
     playRef.current = null;
     scheduledStopsRef.current.splice(0).forEach(item => item.stop());
@@ -654,6 +664,9 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     if (reset) { moveTo(0); setActive(null); setActiveNotes([]); }
   }, []);
   stopRef.current = stop;
+  useLayoutEffect(() => {
+    if (clock && (playRef.current || loadingRunRef.current)) stop(true);
+  }, [clock, stop]);
   // A host clock owns the playhead: a transpose keeps it at the clock's time (it does not rebuild the timeline, so nothing would repaint it).
   const changePitch = (patch: Partial<Prefs>) => {
     if (!clockRef.current) stop(true);
@@ -1444,58 +1457,116 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   }, [active, activeNotes, prefs.mode, painting, measureCursorKey, layoutTick, drawTick, playing, clockPlaying,
     followRevision, followEnabled, followContainer, before, after, scoreRevision]);
 
-  // Returns null when the device can't produce sound (no output device, autoplay blocked, resume() never settling),
-  // so playback falls back to a silent wall-clock run instead of hanging on a suspended AudioContext. Also null when the
-  // built-in sounds at assetBaseUrl fail to load.
-  const ensureAudio = async (timeline: BaseTimeline, backing: ReturnType<typeof backingEvents>) => {
+  // Native playback can use a silent wall clock when audio is unavailable or an authored built-in sound fails.
+  const ensureAudio = async (timeline: BaseTimeline, backing: ReturnType<typeof backingEvents>, current: () => boolean) => {
     if (!audioRef.current) {
       const sharedAudio = getSharedAudio();
       if (!sharedAudio) return null;
       audioRef.current = { ...sharedAudio, players: new Map(), partKeys: new Map(), trackGains: new Map(), mixScale: 1 };
     }
     const audio = audioRef.current;
-    if (!await resumeAudio(audio.context)) return null;
-    const tracks: SoundPart[] = backing.length ? [...playParts, ...backingParts] : playParts;
-    audio.mixScale = .8 / Math.sqrt(Math.max(1, tracks.length));
-    for (const part of tracks) {
-      let gain = audio.trackGains.get(part.id);
-      if (!gain) { gain = audio.context.createGain(); gain.connect(audio.master); audio.trackGains.set(part.id, gain); }
-      gain.gain.value = (volumes[part.id] ?? 100) / 100 * audio.mixScale;
-    }
+    if (!await resumeAudio(audio.context) || !current()) return null;
+    const backingIds = new Set(backing.map(event => event.partId));
+    const tracks: SoundPart[] = [...playParts, ...backingParts.filter(part => backingIds.has(part.id))];
     const pack = await loadPackInfo(assetBase);
+    if (!current()) return null;
     const page = document.baseURI;
     const plans = new Map(tracks.map(part => [part.id, planSound(soundRequest(part), { sources: part.held ? undefined : soundSources, fluidr3: pack.fluidr3, base: assetBase, page })]));
+    const backingUrls = new Set(backingParts.flatMap(part => {
+      const plan = plans.get(part.id);
+      return plan?.kind === 'sample-pack' ? [plan.url] : [];
+    }));
     // A melody and its backing can use the same piano pack but need different envelopes.
-    audio.partKeys = new Map(tracks.map(part => [part.id, (part.held ? 'held:' : '') + audioKey(plans.get(part.id)!, part)]));
-    // A built-in sound that fails to load (an assetBaseUrl with no sounds package behind it) plays silently, with one
-    // console warning, instead of failing playback. A host soundSources entry that fails still reports an error.
-    const builtinFailed = (e: unknown) => { warnAssetBase(assetBase, `built-in sounds (${e instanceof Error ? e.message : String(e)})`); return null; };
-    for (const key of new Set(audio.partKeys.values())) {
-      const matching = tracks.filter(part => audio.partKeys.get(part.id) === key);
-      const plan = plans.get(matching[0].id)!;
-      const { held } = matching[0];
+    const partKeys = new Map(tracks.map(part => [part.id, (part.held ? 'held:' : '') + audioKey(plans.get(part.id)!, part)]));
+    const builtinFailed = (e: unknown) => warnAssetBase(assetBase, `built-in sounds (${e instanceof Error ? e.message : String(e)})`);
+    const created = new Map<string, AudioPlayer[]>();
+    const trackGain = (id: string) => {
+      const existing = audio.trackGains.get(id);
+      if (existing) return existing;
+      const gain = audio.context.createGain();
+      gain.connect(audio.master);
+      audio.trackGains.set(id, gain);
+      return gain;
+    };
+    const loadTrack = async (key: string) => {
+      const matching = tracks.filter(part => partKeys.get(part.id) === key);
+      const first = matching[0];
+      const plan = plans.get(first.id)!;
       const ids = new Set(matching.map(part => part.id));
-      const notes = held ? backing.filter(event => ids.has(event.partId)).map(event => event.midi) : playbackMidis(timeline, ids, prefs.semitones);
-      const destination = audio.trackGains.get(matching[0].id)!;
-      const builtin = plan.sourceId.startsWith('builtin:');
+      const notes = first.held ? backing.filter(event => ids.has(event.partId)).map(event => event.midi) : playbackMidis(timeline, ids, prefs.semitones);
+      const destination = trackGain(first.id);
       let players = audio.players.get(key);
       try {
         if (!players) {
-          if (held) {
-            if (plan.kind !== 'sample-pack') continue;
+          if (first.held) {
+            if (plan.kind !== 'sample-pack') throw new Error('No sustained sample pack is available.');
             const { loadFluidPlayer } = await import('../lib/fluid-player');
             players = [await loadFluidPlayer(audio.context, plan.url, plan.name, true)];
           } else players = await loadPlayers(audio.context, plan, destination);
-          audio.players.set(key, players);
+          created.set(key, players);
         }
+        if (!current()) return false;
         await Promise.all(players.map(player => player.loadNotes?.(notes)));
-      } catch (e) { if (builtin) return builtinFailed(e); throw e; }
-      // The drum fallback is always the built-in TimGM6mb kit.
-      if (plan.kind === 'note-files' && plan.drums) try { await addDrumFallback(audio.context, players, notes, fallbackSf2Url(assetBase), destination); } catch (e) { return builtinFailed(e); }
+        if (!current()) return false;
+        if (plan.kind === 'note-files' && plan.drums) {
+          const loadedPlayers = players.length;
+          const withFallback = [...players];
+          try { await addDrumFallback(audio.context, withFallback, notes, fallbackSf2Url(assetBase), destination); }
+          catch (e) { if (current()) builtinFailed(e); return false; }
+          const added = withFallback.slice(loadedPlayers);
+          if (!current()) { added.forEach(player => player.dispose()); return false; }
+          players.push(...added);
+        }
+        return true;
+      } catch (e) {
+        if (!current()) return false;
+        if (first.held) {
+          partKeys.delete(first.id);
+          console.warn(`Could not load ${first.id}: ${e instanceof Error ? e.message : String(e)}`);
+          return true;
+        }
+        if (!plan.sourceId.startsWith('builtin:')) throw e;
+        if (plan.kind === 'sample-pack' && backingUrls.has(plan.url)) {
+          // The authored part can use its GM fallback when it shares a failed backing pack.
+          const fallback = planSound(soundRequest(first), { fluidr3: new Set(), base: assetBase, page });
+          const fallbackKey = audioKey(fallback, first);
+          try {
+            if (!audio.players.has(fallbackKey)) {
+              created.set(fallbackKey, await loadPlayers(audio.context, fallback, destination));
+            }
+            if (!current()) return false;
+            partKeys.set(first.id, fallbackKey);
+            return true;
+          } catch (error) {
+            if (current()) builtinFailed(error);
+            return false;
+          }
+        }
+        builtinFailed(e);
+        return false;
+      }
+    };
+    const results = await Promise.allSettled([...new Set(partKeys.values())].map(loadTrack));
+    const used = new Set(partKeys.values());
+    const success = current() && results.every(result => result.status === 'fulfilled' && result.value);
+    for (const [key, players] of created) {
+      if (success && used.has(key)) audio.players.set(key, players);
+      else players.forEach(player => player.dispose());
     }
-    // Players no visible part uses any more (another score, a changed instrument, a hidden part) are released.
-    const used = new Set(audio.partKeys.values());
-    for (const [key, players] of audio.players) if (!used.has(key)) { players.forEach(player => player.dispose()); audio.players.delete(key); }
+    if (!success) {
+      const failure = results.find(result => result.status === 'rejected');
+      if (current() && failure) throw failure.reason;
+      return null;
+    }
+    for (const [key, players] of audio.players) if (!used.has(key)) {
+      players.forEach(player => player.dispose());
+      audio.players.delete(key);
+    }
+    audio.partKeys = partKeys;
+    audio.mixScale = .8 / Math.sqrt(Math.max(1, partKeys.size));
+    for (const id of partKeys.keys()) {
+      trackGain(id).gain.value = (volumesRef.current[id] ?? 100) / 100 * audio.mixScale;
+    }
     return audio;
   };
   /** Start playback, or toggle it off. `from` (seconds) restarts from there without a stop/play edge: a seek. */
@@ -1503,21 +1574,24 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     // Nothing to play until a supplied score has loaded: an unloaded, loading or failed snippet never plays the hidden sample.
     // A host clock owns time: the reader never runs its own transport then.
     if (clockRef.current || !chrome.audio || !loaded) return;
-    if (from === undefined && (playing || loadingAudio)) { stop(); return; }
+    if (from === undefined && (playRef.current || loadingRunRef.current)) { stop(); return; }
     if (from !== undefined) halt();
     const run = ++playRunRef.current;
+    loadingRunRef.current = true;
+    const currentRun = () => run === playRunRef.current && !clockRef.current;
     // A silent reader (audio={false}) has nothing to stop on another reader, so it never claims the page's playback slot.
     if (withAudio) claimPlayback(playbackOwner);
     try {
       setLoadingAudio(true);
       const timeline = await loadTimeline();
-      if (run !== playRunRef.current) return;
+      if (!currentRun()) return;
       const bpm = prefs.bpm;
       const duration = playbackDuration(timeline, bpm);
       const secondsStart = Math.max(0, Math.min(from ?? positionRef.current, duration));
-      const backing = changes.length ? backingEvents(changes, timeline, bpm, secondsStart) : [];
-      const audio = withAudio ? await ensureAudio(timeline, backing) : null;
-      if (run !== playRunRef.current) return;
+      const backing = changes.length ? backingEvents(changes, score, timeline, bpm, secondsStart) : [];
+      const audio = withAudio ? await ensureAudio(timeline, backing, currentRun) : null;
+      if (!currentRun()) return;
+      loadingRunRef.current = false;
       setLoadingAudio(false);
       setNotice(audio || !withAudio ? '' : SILENT_PLAYBACK_NOTICE);
       // One clock drives scheduling and the cursor: audio time when sound works, wall time when playing silently.
@@ -1532,10 +1606,18 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
           const event = events[nextEvent];
           const time = started + event.startSeconds - secondsStart;
           if (time > horizon) break;
-          const duration = Math.max(.01, event.soundEndSeconds - event.startSeconds);
-          const destination = audio.trackGains.get(event.partId);
-          for (const player of audio.players.get(audio.partKeys.get(event.partId) ?? '') || []) scheduledStopsRef.current.push({ stop: player.start({ note: event.midi, time: Math.max(time, audio.context.currentTime), duration, velocity: event.velocity, destination }), end: time + duration });
           nextEvent++;
+          const at = Math.max(time, audio.context.currentTime);
+          const span = event.soundEndSeconds - event.startSeconds;
+          const held = event.partId === CHORDS || event.partId === BASS;
+          const duration = held ? time + span - at : Math.max(.01, span);
+          if (duration <= 0) continue;
+          const destination = audio.trackGains.get(event.partId);
+          const end = held ? time + span : time + duration;
+          for (const player of audio.players.get(audio.partKeys.get(event.partId) ?? '') || []) {
+            const stop = player.start({ note: event.midi, time: at, duration, velocity: event.velocity, destination });
+            scheduledStopsRef.current.push({ stop, end });
+          }
         }
         scheduledStopsRef.current = scheduledStopsRef.current.filter(item => item.end > audio.context.currentTime);
       });
@@ -1556,7 +1638,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       playRef.current = { start: started, beat: secondsStart, frame: requestAnimationFrame(tick), interval };
       setFollowRevision(n => n + 1);
       setPlaying(true);
-    } catch (e) { if (run === playRunRef.current) { setLoadingAudio(false); if (from !== undefined) setPlaying(false); releasePlayback(playbackOwner); setError(e instanceof Error ? e.message : 'Audio could not start.'); } }
+    } catch (e) { if (currentRun()) { loadingRunRef.current = false; setLoadingAudio(false); if (from !== undefined) setPlaying(false); releasePlayback(playbackOwner); setError(e instanceof Error ? e.message : 'Audio could not start.'); } }
   };
   // Host callbacks: onError for each shown error, onPlay/onStop on the playing edges (stop-others included).
   useEffect(() => { if (error) callbacks.current.onError?.(new Error(error)); }, [error]);
@@ -1742,8 +1824,6 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     if (!playing && wasPlayingRef.current) callbacks.current.onStop?.();
     wasPlayingRef.current = playing;
   }, [playing]);
-  const busyRef = useRef(false);
-  busyRef.current = playing || loadingAudio;
   const latestPlayRef = useRef(play);
   latestPlayRef.current = play;
   const changePitchRef = useRef(changePitch);
@@ -1754,25 +1834,28 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     if (clockRef.current) { callbacks.current.onSeek?.(target); return; }
     if (!loaded) return;
     positionRef.current = target;
-    if (busyRef.current) { void play(target); return; }
+    if (playRef.current || loadingRunRef.current) { void play(target); return; }
+    const seek = ++seekRunRef.current;
     void loadTimeline().then(timeline => {
-      if (busyRef.current || clockRef.current) return;
+      if (seek !== seekRunRef.current || playRef.current || loadingRunRef.current || clockRef.current) return;
       const bpm = prefs.bpm;
       const clamped = Math.min(target, playbackDuration(timeline, bpm));
       const current = playbackPositionAt(timeline, clamped, bpm);
       moveTo(clamped);
       setActive(current.noteId);
       setActiveNotes(current.activeNoteIds);
-    }).catch(e => showError(e, 'Could not build the playback timeline.'));
+    }).catch(e => { if (seek === seekRunRef.current) showError(e, 'Could not build the playback timeline.'); });
   };
   const seekRef = useRef(seekTo);
   seekRef.current = seekTo;
   /** handle.seekToMeasure: seek to the measure's first performed occurrence (at the clock's score tempo, else the BPM setting). */
   const seekToMeasure = (index: number) => {
+    const seek = ++seekRunRef.current;
     void loadTimeline().then(timeline => {
+      if (seek !== seekRunRef.current) return;
       const seconds = measureSeekSeconds(timeline, index, 0, clockRef.current ? timeline.initialBpm : prefs.bpm);
       if (seconds !== null) seekRef.current(seconds);
-    }).catch(e => showError(e, 'Could not build the playback timeline.'));
+    }).catch(e => { if (seek === seekRunRef.current) showError(e, 'Could not build the playback timeline.'); });
   };
   const seekToMeasureRef = useRef(seekToMeasure);
   seekToMeasureRef.current = seekToMeasure;
@@ -1780,7 +1863,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   updatePitchColoursRef.current = on => update({ pitchColours: on });
   useImperativeHandle(ref, () => ({
     setPitchColours: on => updatePitchColoursRef.current(!!on),
-    play: async () => { if (chrome.audio && !clockRef.current && !busyRef.current) await latestPlayRef.current(); },
+    play: async () => { if (chrome.audio && !clockRef.current && !playRef.current && !loadingRunRef.current) await latestPlayRef.current(); },
     stop: () => { if (!clockRef.current) stopRef.current(true); },
     transpose: semitones => changePitchRef.current({ semitones: clampSemitones(Math.round(Number(semitones) || 0)) }),
     seek: seconds => seekRef.current(Number(seconds)),
@@ -1795,7 +1878,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     scrollIntoView: (target, options) => revealTargetRef.current(target ?? {}, options),
   }), [chrome.audio]);
   // Unmount: release only this reader's players and track gains; the shared AudioContext and Verovio worker stay for other readers.
-  useEffect(() => () => { importRunRef.current++; playRunRef.current++; renderRef.current?.dispose(); if (playRef.current) { cancelAnimationFrame(playRef.current.frame); clearInterval(playRef.current.interval); } scheduledStopsRef.current.splice(0).forEach(item => item.stop()); audioRef.current?.players.forEach(players => players.forEach(p => p.dispose())); audioRef.current?.trackGains.forEach(gain => gain.disconnect()); audioRef.current = null; releasePlayback(playbackOwner); }, []);
+  useEffect(() => () => { importRunRef.current++; playRunRef.current++; seekRunRef.current++; renderRef.current?.dispose(); if (playRef.current) { cancelAnimationFrame(playRef.current.frame); clearInterval(playRef.current.interval); } scheduledStopsRef.current.splice(0).forEach(item => item.stop()); audioRef.current?.players.forEach(players => players.forEach(p => p.dispose())); audioRef.current?.trackGains.forEach(gain => gain.disconnect()); audioRef.current = null; releasePlayback(playbackOwner); }, []);
   /** The instrument choice is offered for pitched notation parts (never the drum kit or TAB) unless the host hides it. */
   const switchOffered = (part: Part) => chrome.instrumentSwitch && switchablePart(part);
   /** The instrument a part is shown as (its switch, else its own) and the part as it plays (a switch's sound). */
