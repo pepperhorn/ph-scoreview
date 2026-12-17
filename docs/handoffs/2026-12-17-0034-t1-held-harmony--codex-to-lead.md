@@ -1,10 +1,10 @@
 # Handoff 0034-t1 — Held backing and silent reference (Codex → lead)
 
-- **Date** 2026-12-17 · **Type** return · **Ledger** 0034 · **Status** open for review
+- **Date** 2026-12-17 · **Type** return · **Ledger** 0034 · **Status** closed
 - [Dispatch](2026-12-17-0034-t1-held-harmony--lead-to-codex.md) · [Spec AC1](../specs/0034-timed-harmony.md) · [Plan T1](../plans/0034-timed-harmony.md) · [Intake](2026-12-17-0034-first-songs--firstsongs-to-lead.md)
 - **Branch** `orch/0034-t1-held-harmony` · **Base** `027e4843229cb764e07bcd855d92ddcc92416c4e` · **Ack** `c9874bc`
 - **Worktree** `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-5f89475c-8645cae437fbfe80` · **Port** 5541 reserved. Automated checks used the repository's ephemeral loopback Vite harness.
-- **Draft PR** [#102](https://github.com/pepperhorn/ph-scoreview/pull/102) · **Tested code** `a28c83a830e6b0fb0c792f00204df5348b7d1e6b` · **Tree** `36955fa67aa26462d3307dd9d7f96d2b0d7ef296`
+- **PR** [#102](https://github.com/pepperhorn/ph-scoreview/pull/102) · **Tested code** `a28c83a830e6b0fb0c792f00204df5348b7d1e6b` · **Tree** `36955fa67aa26462d3307dd9d7f96d2b0d7ef296`
 
 ## Goal and outcome
 
@@ -76,4 +76,4 @@ PDF page model spike passed (chromium): A4 4 lines; A3 4; 2 pages for 80 bars.
 
 ## Open questions
 
-None for T1. Independent review, CI and lead merge authority remain pending.
+None for T1. Approved, green and merged as bf0ff06. See ledger for local timing follow-up.

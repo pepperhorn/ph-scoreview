@@ -1,8 +1,8 @@
 # Handoff 0034-t1 — Held backing and silent reference (lead → Codex)
 
-- **Date** 2026-12-17 · **Type** dispatch · **Status** open · **Ledger** 0034
+- **Date** 2026-12-17 · **Type** dispatch · **Status** closed · **Ledger** 0034
 - [Spec AC1](../specs/0034-timed-harmony.md) · [Plan T1](../plans/0034-timed-harmony.md) · [Intake](2026-12-17-0034-first-songs--firstsongs-to-lead.md)
-- **Base commit** cefb15c74d8ea746a5e70dacc30cf96e9f63a798 · **Branch** orch/0034-t1-held-harmony · **Worktree** T3 · **Port** 5541 · **PR** draft when ready
+- **Base commit** cefb15c74d8ea746a5e70dacc30cf96e9f63a798 · **Branch** orch/0034-t1-held-harmony · **Worktree** T3 · **Port** 5541 · **PR** #102 merged
 
 ## Goal
 
