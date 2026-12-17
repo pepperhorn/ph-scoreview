@@ -2,13 +2,14 @@ import type { Measure, Score } from './score';
 import type { FeatureInventory, SourceDiagnostic } from './notation/musicxml-source';
 import type { BaseTimeline } from './playback/timeline';
 import type { HarmonyEvent } from './harmony/source';
+import type { RoleSource } from './part-roles/source';
 
 /** Messages between import.ts (main thread) and import.worker.ts. One worker serves one import. */
 export type ImportRequest =
   /** A score file: the worker reads it, hashes it, and reads MusicXML/MXL itself. */
-  | { kind: 'file'; file: File }
+  | { kind: 'file'; file: File; collectRoles?: boolean }
   /** MusicXML text the page already holds (the Reader's musicXml prop). */
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string; collectRoles?: boolean };
 
 export type ImportReply =
   /**
@@ -19,7 +20,7 @@ export type ImportReply =
   /** A format the main thread reads itself (MEI, ABC, MIDI, or an unknown extension): the file bytes, transferred. */
   | { kind: 'bytes'; bytes: ArrayBuffer }
   /** The Score without measures; `measures` messages fill its parts in order, in bounded chunks. */
-  | { kind: 'head'; score: Score }
+  | { kind: 'head'; score: Score; roles?: RoleSource }
   | { kind: 'measures'; part: number; measures: Measure[] }
   | { kind: 'harmony'; events: HarmonyEvent[] }
   /**

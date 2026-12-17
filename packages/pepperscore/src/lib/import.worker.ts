@@ -49,9 +49,9 @@ async function run(request: ImportRequest): Promise<void> {
     post({ kind: 'source', sha256: await sha256Digest(prefixed), size: prefixed.length - 'musicxml:'.length });
   }
 
-  const read = readMusicXml(text);
+  const read = readMusicXml(text, request.collectRoles);
   const { score } = read;
-  post({ kind: 'head', score: { ...score, parts: score.parts.map(part => ({ ...part, measures: [] })) } });
+  post({ kind: 'head', score: { ...score, parts: score.parts.map(part => ({ ...part, measures: [] })) }, roles: read.roles });
   score.parts.forEach((part, index) => {
     let from = 0, notes = 0;
     part.measures.forEach((measure, at) => {

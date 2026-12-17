@@ -1,0 +1,197 @@
+import { backingParts, BASS, CHORDS } from '../harmony/backing';
+import type { Part, Score } from '../score';
+import { conflictsWithReference, decodeRoles, type Backing, type Diagnostic, type PartRules, type Role, type RoleRule, type RuleLayer } from './rules';
+import { rolesFor, type RolePart, type RoleStaff } from './source';
+
+type Controls = Required<Omit<RoleRule, 'role' | 'function'>>;
+type Edit = Partial<Omit<Controls, 'audible'>>;
+type Session = { document: object; scope: string; edits: ReadonlyMap<string, Edit> };
+type Practice = { targets: { partId: string; staff?: number }[]; printReferences?: boolean };
+type Options = {
+  enabled: boolean;
+  arrangement: string;
+  revision: string;
+  host?: unknown;
+  generate?: readonly Backing[];
+  reference?: boolean;
+  practice?: Practice;
+  session?: Session;
+  legacy?: { hiddenIds?: readonly string[]; trackVolumes?: Record<string, number> };
+};
+
+const melody = { visible: true, audible: true, mixer: true, print: true, mute: false, gain: 100 };
+const accompaniment = { ...melody, visible: false, print: false };
+const defaults: Record<Role, Controls> = {
+  melody, accompaniment,
+  guide: { ...accompaniment, mute: true },
+  reference: { ...melody, audible: false, mixer: false, mute: true },
+};
+
+export function editSession(session: Session, key: string, edit: Edit): Session {
+  const edits = new Map(session.edits);
+  edits.set(key, { ...edits.get(key), ...edit });
+  return { ...session, edits };
+}
+
+function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartRules | undefined,
+  lower: RoleRule, diagnostics: Diagnostic[]) {
+  let role = lower.role;
+  const result: RoleRule = {};
+  function apply(layer?: RuleLayer) {
+    const rule = layer?.fields;
+    if (!rule) return;
+    if ((rule.role ?? role) === 'reference' && conflictsWithReference(rule)) {
+      diagnostics.push({ origin, target: target.id, reason: 'Conflicting reference override' });
+      return;
+    }
+    role = rule.role ?? role;
+    Object.assign(result, rule);
+  }
+  apply(rules);
+  apply(rules?.staves.get(target.staff));
+  return result;
+}
+
+function bind(target: RoleStaff, source: RolePart, hostRules: PartRules | undefined, diagnostics: Diagnostic[]) {
+  const marker = source.marker ? { role: source.marker } : {};
+  const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, marker, diagnostics) };
+  const host = mergeRules('host', target, hostRules, embedded, diagnostics);
+  const bound = Object.keys(host).length > 0 || Object.keys(embedded).length > 0;
+  if (!bound) {
+    // An invalid rule cannot make a clearly silent staff sound if no valid layer remains.
+    const restrictions = [hostRules?.staves.get(target.staff), hostRules, source.rules?.staves.get(target.staff), source.rules];
+    for (const layer of restrictions) Object.assign(embedded, layer?.silence);
+  }
+  return { target, host, embedded, bound, role: host.role ?? embedded.role };
+}
+
+type Binding = ReturnType<typeof bind>;
+
+function selectPractice(practice: Practice | undefined, bindings: Binding[], diagnostics: Diagnostic[]) {
+  if (!practice) return;
+  const reject = (target: string, reason: string) => {
+    diagnostics.push({ origin: 'practice', target, reason });
+    return undefined;
+  };
+  if (!Array.isArray(practice.targets) || !practice.targets.length) return reject('practice', 'Empty selection');
+  const ids = new Set<string>();
+  for (const item of practice.targets) {
+    if (!item || typeof item.partId !== 'string') return reject('practice', 'Invalid selection');
+    const { partId, staff } = item;
+    const matches = bindings.filter(({ target, role }) => target.partId === partId && role !== 'reference' && role !== 'guide'
+      && (staff === undefined || staff === target.staff));
+    if (!matches.length) return reject(partId, 'Missing or ineligible student staff');
+    for (const { target } of matches) {
+      if (ids.has(target.id)) return reject(target.id, 'Overlapping selection');
+      ids.add(target.id);
+    }
+  }
+  return ids;
+}
+
+function authored(part: Part, binding: Binding | undefined, options: Options, session: Session | undefined,
+  selected: Set<string> | undefined) {
+  const { target, host, embedded, bound, role } = binding ?? {};
+  const key = JSON.stringify([options.arrangement, options.revision, 'authored', target?.partId, target?.staff]);
+  const edit = target && session?.edits.get(key);
+  const hidden = !bound && !(selected && target) && options.legacy?.hiddenIds?.includes(part.id);
+  const legacy = { ...melody, visible: !hidden, print: !hidden, mute: !!hidden, gain: options.legacy?.trackVolumes?.[part.id] ?? 100 };
+  const preset = selected && (role === 'reference'
+    ? { print: options.practice?.printReferences === true }
+    : { visible: selected.has(part.id), print: selected.has(part.id) });
+  const controls = {
+    ...(bound ? defaults[role ?? 'melody'] : legacy),
+    ...embedded, ...edit, ...preset, ...host,
+  };
+  if (role === 'reference') {
+    controls.audible = controls.mixer = false;
+    controls.mute = true;
+    delete controls.function;
+  } else if (hidden) controls.mute = true;
+  return {
+    id: part.id, key: target ? key : undefined, bound: !!bound, ...controls,
+    name: target?.name ?? part.name, instrument: target?.instrument ?? part.instrument,
+    gmProgram: target ? target.gmProgram : part.gmProgram, gmSoundfont: target ? target.gmSoundfont : part.gmSoundfont,
+    partId: target?.partId, staff: target?.staff,
+  };
+}
+
+function backing(tracks: ReturnType<typeof authored>[], options: Options, session: Session,
+  generated: Map<Backing, RoleRule>, diagnostics: Diagnostic[]) {
+  const requested = new Set(options.generate);
+  if (!requested.size) return [];
+  const uncertain = diagnostics.some(item => item.origin !== 'practice' && !item.target.startsWith('generated/'));
+  let ambiguous = false;
+  for (const track of tracks) {
+    if (track.role === 'reference') continue;
+    if (track.function === 'chords' || track.function === 'bass') requested.delete(track.function);
+    else if (!track.function && track.role !== 'melody' && (track.audible || track.role === 'guide' || track.role === 'accompaniment')) {
+      diagnostics.push({ origin: 'generation', target: track.id, reason: 'Unclassified backing owner' });
+      ambiguous = true;
+    }
+  }
+  if (uncertain || ambiguous) return [];
+  for (const fn of requested) {
+    if (diagnostics.some(item => item.target === 'generated/' + fn)) requested.delete(fn);
+  }
+  return (['chords', 'bass'] as const).filter(fn => requested.has(fn)).map(fn => {
+    const key = JSON.stringify([options.arrangement, options.revision, 'generated', fn]);
+    const voice = backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
+    return {
+      ...voice, key, bound: true, name: fn === 'chords' ? 'Chords' : 'Bass',
+      ...accompaniment, ...session.edits.get(key), ...generated.get(fn),
+      role: 'accompaniment' as const, function: fn, visible: false, print: false,
+    };
+  });
+}
+
+/** No reader state is mutated. Both clocks use the same owners, independent of the view. */
+export function resolvePartRoles(score: Score, options: Options) {
+  const format = score.document?.format;
+  const supported = format === 'musicxml' || format === 'mxl';
+  const source = options.enabled && supported ? rolesFor(score) : undefined;
+  const diagnostics = source?.diagnostics.slice() ?? [];
+  const bindings = new Map<string, Binding>();
+  let session: Session | undefined;
+  let selected: Set<string> | undefined;
+  let generated = new Map<Backing, RoleRule>();
+  if (options.enabled && !source) {
+    diagnostics.push({ origin: 'source', target: format ?? score.source, reason: supported ? 'Missing import mapping' : 'Unsupported format' });
+  }
+  if (source) {
+    const scope = JSON.stringify([options.arrangement, options.revision]);
+    session = options.session?.document === score.document && options.session?.scope === scope
+      ? options.session : { document: score.document!, scope, edits: new Map() };
+    const host = decodeRoles(options.host === undefined ? { version: 1 } : options.host, diagnostics);
+    generated = host.generated;
+    for (const [id, rules] of host.parts) {
+      const part = source.parts.get(id);
+      if (!part) diagnostics.push({ origin: 'host', target: id, reason: 'Missing or ambiguous part' });
+      else for (const number of rules.staves.keys()) {
+        if (!part.staves.some(staff => staff.staff === number)) {
+          diagnostics.push({ origin: 'host', target: id + '/' + number, reason: 'Missing or mirrored staff' });
+        }
+      }
+    }
+    for (const [id, part] of source.parts) {
+      for (const staff of part.staves) bindings.set(staff.id, bind(staff, part, host.parts.get(id), diagnostics));
+    }
+    selected = selectPractice(options.practice, [...bindings.values()], diagnostics);
+  }
+  const staves = score.parts.filter(part => !part.tabOf).map(part => authored(part, bindings.get(part.id), options, session, selected));
+  const extra = session ? backing(staves, options, session, generated, diagnostics) : [];
+  const tracks = [...staves, ...extra];
+  const screen = staves.filter(track => track.visible);
+  const print = staves.filter(track => track.print);
+  const music = screen.filter(track => track.role !== 'reference');
+  const cursor = music.find(track => selected?.has(track.id)) ?? music.find(track => track.role === 'melody') ?? music[0];
+  if (source && !print.length) diagnostics.push({ origin: 'source', target: 'print', reason: 'No printable staff' });
+  return {
+    tracks, session, diagnostics, cursor: cursor?.id,
+    screen: screen.map(track => track.id), print: print.map(track => track.id),
+    mixer: tracks.filter(track => track.mixer).map(track => track.id),
+    audio: tracks.filter(track => track.audible).map(track => track.id),
+    sounding: tracks.filter(track => track.audible && !track.mute && track.gain > 0).map(track => track.id),
+    reference: !!source && !!options.reference && !staves.some(track => track.role === 'reference'),
+  };
+}
