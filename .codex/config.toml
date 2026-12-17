@@ -1,0 +1,28 @@
+# ph-orch:begin context
+[mcp_servers."crf-admin"]
+enabled = false
+url = "http://127.0.0.1:1/disabled"
+
+[mcp_servers."meta_devtools"]
+enabled = false
+url = "http://127.0.0.1:1/disabled"
+
+[mcp_servers."pepperhorn-metadata"]
+enabled = false
+command = "false"
+
+[mcp_servers."ph-connect"]
+enabled = false
+url = "http://127.0.0.1:1/disabled"
+
+[mcp_servers."ph-coolify"]
+enabled = false
+command = "false"
+
+[mcp_servers."ph-madmin"]
+enabled = false
+url = "http://127.0.0.1:1/disabled"
+
+[plugins."visualize@openai-bundled"]
+enabled = false
+# ph-orch:end context

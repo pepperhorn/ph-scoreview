@@ -58,5 +58,251 @@
   },
   "EXTRA_REVIEW_PROVIDER": "",
   "EXTRA_REVIEW_MODEL": "",
-  "EXTRA_REVIEW_OPTIONS": {}
+  "EXTRA_REVIEW_OPTIONS": {},
+  "context": {
+    "profile": {
+      "claude": {
+        "mcp": [
+          "coolify-hz",
+          "ph-coolify",
+          "ph-madmin"
+        ],
+        "plugins": [
+          "superpowers@claude-plugins-official"
+        ],
+        "skills": {
+          "algorithmic-art": "name-only",
+          "alpha": "name-only",
+          "android-widget-builder": "name-only",
+          "artifact-emulator": "name-only",
+          "autoplan": "name-only",
+          "benchmark": "name-only",
+          "benchmark-models": "name-only",
+          "beta": "name-only",
+          "brand-guidelines": "name-only",
+          "canary": "name-only",
+          "canvas-design": "name-only",
+          "careful": "name-only",
+          "checkpoint": "name-only",
+          "claude": "name-only",
+          "claude-api": "name-only",
+          "codex": "name-only",
+          "computer-use": "name-only",
+          "connect-chrome": "name-only",
+          "context-restore": "name-only",
+          "context-save": "name-only",
+          "crf-note-style": "name-only",
+          "cso": "name-only",
+          "deep-research": "name-only",
+          "design-consultation": "name-only",
+          "design-html": "name-only",
+          "design-review": "name-only",
+          "design-shotgun": "name-only",
+          "devex-review": "name-only",
+          "diagram": "name-only",
+          "directus-flow-tidy": "name-only",
+          "doc-coauthoring": "name-only",
+          "document-generate": "name-only",
+          "document-release": "name-only",
+          "docx": "name-only",
+          "freeze": "name-only",
+          "gmail-marketing-sweep": "name-only",
+          "google-workspace": "name-only",
+          "gstack": "name-only",
+          "gstack-openclaw-ceo-review": "name-only",
+          "gstack-openclaw-investigate": "name-only",
+          "gstack-openclaw-office-hours": "name-only",
+          "gstack-openclaw-retro": "name-only",
+          "gstack-upgrade": "name-only",
+          "guard": "name-only",
+          "hackernews-frontpage": "name-only",
+          "health": "name-only",
+          "import-memory": "name-only",
+          "internal-comms": "name-only",
+          "ios-clean": "name-only",
+          "ios-design-review": "name-only",
+          "ios-fix": "name-only",
+          "ios-qa": "name-only",
+          "ios-sync": "name-only",
+          "iphone-widget-builder": "name-only",
+          "job-application-builder": "name-only",
+          "land-and-deploy": "name-only",
+          "landing-report": "name-only",
+          "learn": "name-only",
+          "make-pdf": "name-only",
+          "mcp-builder": "name-only",
+          "morning": "name-only",
+          "office-hours": "name-only",
+          "open-gstack-browser": "name-only",
+          "pair-agent": "name-only",
+          "plan-ceo-review": "name-only",
+          "plan-design-review": "name-only",
+          "plan-devex-review": "name-only",
+          "plan-eng-review": "name-only",
+          "plan-tune": "name-only",
+          "pptx": "name-only",
+          "qa-only": "name-only",
+          "retro": "name-only",
+          "scrape": "name-only",
+          "setup-browser-cookies": "name-only",
+          "setup-deploy": "name-only",
+          "setup-gbrain": "name-only",
+          "ship": "name-only",
+          "shortform-clips": "name-only",
+          "skill-creator": "name-only",
+          "skillify": "name-only",
+          "slack-gif-creator": "name-only",
+          "spec": "name-only",
+          "sync-gbrain": "name-only",
+          "theme-factory": "name-only",
+          "unfreeze": "name-only",
+          "web-artifacts-builder": "name-only",
+          "xlsx": "name-only"
+        }
+      },
+      "codex": {
+        "mcp": [
+          "crf-admin",
+          "meta_devtools",
+          "pepperhorn-metadata",
+          "ph-connect",
+          "ph-coolify",
+          "ph-madmin"
+        ],
+        "plugins": [
+          "visualize@openai-bundled"
+        ]
+      }
+    },
+    "managedClaude": {
+      "deniedMcpServers": [
+        {
+          "serverName": "coolify-hz"
+        },
+        {
+          "serverName": "ph-coolify"
+        },
+        {
+          "serverName": "ph-madmin"
+        }
+      ],
+      "deny": [],
+      "plugins": {
+        "superpowers@claude-plugins-official": false
+      },
+      "skills": {
+        "algorithmic-art": "name-only",
+        "alpha": "name-only",
+        "android-widget-builder": "name-only",
+        "artifact-emulator": "name-only",
+        "autoplan": "name-only",
+        "benchmark": "name-only",
+        "benchmark-models": "name-only",
+        "beta": "name-only",
+        "brand-guidelines": "name-only",
+        "canary": "name-only",
+        "canvas-design": "name-only",
+        "careful": "name-only",
+        "checkpoint": "name-only",
+        "claude": "name-only",
+        "claude-api": "name-only",
+        "codex": "name-only",
+        "computer-use": "name-only",
+        "connect-chrome": "name-only",
+        "context-restore": "name-only",
+        "context-save": "name-only",
+        "crf-note-style": "name-only",
+        "cso": "name-only",
+        "deep-research": "name-only",
+        "design-consultation": "name-only",
+        "design-html": "name-only",
+        "design-review": "name-only",
+        "design-shotgun": "name-only",
+        "devex-review": "name-only",
+        "diagram": "name-only",
+        "directus-flow-tidy": "name-only",
+        "doc-coauthoring": "name-only",
+        "document-generate": "name-only",
+        "document-release": "name-only",
+        "docx": "name-only",
+        "freeze": "name-only",
+        "gmail-marketing-sweep": "name-only",
+        "google-workspace": "name-only",
+        "gstack": "name-only",
+        "gstack-openclaw-ceo-review": "name-only",
+        "gstack-openclaw-investigate": "name-only",
+        "gstack-openclaw-office-hours": "name-only",
+        "gstack-openclaw-retro": "name-only",
+        "gstack-upgrade": "name-only",
+        "guard": "name-only",
+        "hackernews-frontpage": "name-only",
+        "health": "name-only",
+        "import-memory": "name-only",
+        "internal-comms": "name-only",
+        "ios-clean": "name-only",
+        "ios-design-review": "name-only",
+        "ios-fix": "name-only",
+        "ios-qa": "name-only",
+        "ios-sync": "name-only",
+        "iphone-widget-builder": "name-only",
+        "job-application-builder": "name-only",
+        "land-and-deploy": "name-only",
+        "landing-report": "name-only",
+        "learn": "name-only",
+        "make-pdf": "name-only",
+        "mcp-builder": "name-only",
+        "morning": "name-only",
+        "office-hours": "name-only",
+        "open-gstack-browser": "name-only",
+        "pair-agent": "name-only",
+        "plan-ceo-review": "name-only",
+        "plan-design-review": "name-only",
+        "plan-devex-review": "name-only",
+        "plan-eng-review": "name-only",
+        "plan-tune": "name-only",
+        "pptx": "name-only",
+        "qa-only": "name-only",
+        "retro": "name-only",
+        "scrape": "name-only",
+        "setup-browser-cookies": "name-only",
+        "setup-deploy": "name-only",
+        "setup-gbrain": "name-only",
+        "ship": "name-only",
+        "shortform-clips": "name-only",
+        "skill-creator": "name-only",
+        "skillify": "name-only",
+        "slack-gif-creator": "name-only",
+        "spec": "name-only",
+        "sync-gbrain": "name-only",
+        "theme-factory": "name-only",
+        "unfreeze": "name-only",
+        "web-artifacts-builder": "name-only",
+        "xlsx": "name-only"
+      },
+      "created": [
+        [
+          "skillOverrides"
+        ],
+        [
+          "enabledPlugins"
+        ],
+        [
+          "deniedMcpServers"
+        ]
+      ]
+    },
+    "managedCodex": {
+      "mcp": {
+        "crf-admin": "http",
+        "meta_devtools": "http",
+        "pepperhorn-metadata": "stdio",
+        "ph-connect": "http",
+        "ph-coolify": "stdio",
+        "ph-madmin": "http"
+      },
+      "plugins": [
+        "visualize@openai-bundled"
+      ]
+    }
+  }
 }
