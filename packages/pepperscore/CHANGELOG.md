@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 - 2026-12-17
+
+### Added
+
+- `playbackFollow` prop follows playback with the reader's own clock or an external `clock` (#100). It defaults to `true`; pass `false` for host-controlled scrolling. For a natural-height Vertical score, pass `{ container, insetTop, insetBottom }` to follow inside a host scroll container while keeping the active system clear of fixed controls. Vertical follow looks ahead to the next system, suspends after manual scrolling and respects reduced motion. Endless mode follows horizontally inside the reader.
+
+### Fixed
+
+- Overlapping playback, selection, transposed and range marks keep the winning mark's notehead outline colour in Safari/WebKit, removing the hairline left in another mark's colour.
+
 ## 0.5.1 - 2026-11-12
 
 ### Changed

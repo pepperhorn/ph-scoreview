@@ -18,3 +18,6 @@ Follow the 0.5.1 release precedent (8d18381). Only change the version in package
 Run npm ci, npm run check, npm run test:playback-follow and npm run test:pack. Inspect npm pack -w pepperscore output in a temporary directory for version, declarations and JS. Require full CI before merge. GBrain context projects/scoreflow-music-reader/playback-follow-0032.
 
 ## Receiver ack
+Codex, 2026-12-17: I will prepare pepperscore 0.6.0 by changing only the package version, exact reader pin, their lockfile entries, the changelog and the two 0033 handoffs. I will verify the packed version, playbackFollow declarations and implementation, run the requested checks and orch-deslop, then push this branch and open a draft PR. Publishing, credentials, deployment, merge, 0031 and delegation are outside scope.
+
+The dispatch message supersedes the older base above: fetched origin/main and created orch/0033-release-0-6-0 at 851ea3705e87a9deba8690048dfadaa157012914. Required ancestor 0731b89b480c43ac0d4495693874646705ccb2c5 is present. GBrain context read: projects/scoreflow-music-reader/playback-follow-0032. No open questions.
