@@ -6,7 +6,7 @@
 
 ## Approach
 
-In packages/pepperscore/src (S), lib/notation/musicxml-source.ts:425–427,485 currently indexes symbols by note onset. Capture authored positions separately including explicit silence. Preserve existing symbol behaviour. Use lib/playback/fraction.ts and roadmap.ts for exact written and unfolded positions. Each source event carries stable identity, revision, staff, rational position, rooted quality, alterations, spelling and bass. Map each performance visit to its source. Keep separate authored changes for labels and overrides even when identical adjacent sound spans coalesce. Split on resolved pitch change or silence. Compute seconds via existing tempo mapping.
+In packages/pepperscore/src (S), lib/notation/musicxml-source.ts:425–427,485 currently indexes symbols by note onset. Return a separate harmony result alongside playback, including explicit silence. Forward it in bounded messages through import.worker.ts and import-protocol.ts into import.ts before completion. Retain it by score identity across deferred timeline loading and exercise both worker and direct reads. Keep Score and the frozen parser oracle unchanged. Preserve existing symbol behaviour. Use lib/playback/fraction.ts and roadmap.ts for exact written and unfolded positions. Each source event carries stable identity, revision, staff, rational position, rooted quality, alterations, spelling and bass. Map each performance visit to its source. Keep separate authored changes for labels and overrides even when identical adjacent sound spans coalesce. Split on resolved pitch change or silence. Compute seconds via existing tempo mapping.
 
 PepperScore.tsx:513–576,1503,1989 derives play parts and timeline from visible score and draws mixer rows from reader parts. Keep those defaults. Project backing into a separate transport input with stable role IDs. Project a display-only staff before engraving, outside the source and cursor timeline. Do not feed synthetic staves back through import, inference or staff discovery. Bind matching authored parts once and deduplicate TAB. External clock gets data and mix callbacks only. Gate async work by score/key generation. Separate visible layout invalidation from audio invalidation.
 
@@ -14,7 +14,7 @@ Reuse 0013 TAB, instrument switching, spelling and phrase range fitting. Check 0
 
 ## Verification risks
 
-T1 decides whether a silent staff can survive the real rendering path without doubling sound or moving the cursor. Stop expansion if the test fails. Keep feature access internal to a tracked validation harness until T3. All validation files below live under repository-root validation/, never ignored tests/ or examples/. Prove each consequential check on a deliberately broken fixture and on the candidate, with command, SHA, observed failure and success in the return handoff. No committed fault injection. Each owner must pass their integrated check before their own merge.
+T1 decides whether a silent staff can survive the real rendering path without doubling sound or moving the cursor. Stop expansion if the test fails. Until T3, provide options via an internal React context in S/lib/harmony with disabled default. Only the tracked harness wraps the real source reader in its provider. No new public props, exports, globals or test flag. For T1 and T2 compare the built public entry declarations and reachable reader prop types against a clean base build. Run test:api as well. T1 wires test:harmony into test:validation so the real worker, browser and audio proof runs on each subsequent Chromium CI job. All validation files below live under repository-root validation/, never ignored tests/ or examples/. Prove each consequential check on a deliberately broken fixture and on the candidate, with command, SHA, observed failure and success in the return handoff. No committed fault injection. Each owner must pass their integrated check before their own merge.
 
 ## Tasks
 
@@ -23,30 +23,30 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 ### T1 — Held backing and a silent reference in a real reader
 
 - **Depends on** none after plan approval · **Kind** arch · **Risk** high
-- **Owns** S/lib/harmony/**, S/lib/notation/**, S/lib/playback/**, S/lib/{score,import,render,sounds,sound-players,verovio-runtime,verovio.worker,verovio-protocol}.ts, S/components/PepperScore.tsx, validation/harmony*
-- **Acceptance** AC1 end to end for concert treble, synthetic pickup, offset, C and G7, explicit silence. Prove opt-in via internal test entry using the production parser, renderer, transport and real audio graph. No public export or production test switch. Stable chord/bass roles, one silent stacked staff, unchanged melody cursor. No library-wide feature rollout yet.
-- **Verify** `node validation/harmony.mjs && npm run test:audio && npm run test:clock-embed && npm run test:playback-follow`. Show hidden backing energy with melody isolated, inspect attack count per role, simultaneous onset and rendered stack bounds, toggle stack mid-hold, mute both and observe silence after release. Deliberately route reference into playback or drop hidden backing to demonstrate failure. Require both results.
+- **Owns** S/lib/harmony/**, S/lib/notation/**, S/lib/playback/**, S/lib/{score,import,import.worker,import-protocol,render,sounds,sound-players,fluid-player,audio-engine,verovio-runtime,verovio.worker,verovio-protocol}.ts, S/components/PepperScore.tsx, validation/harmony*, root package.json (add test:harmony to test:validation only)
+- **Acceptance** AC1 end to end for concert treble, synthetic pickup, offset, C and G7, explicit silence. Prove opt-in via internal test entry using the production parser, renderer, transport and real audio graph. No public export or production test switch. Stable chord/bass roles, one silent stacked staff, unchanged melody cursor. For generated long holds only, sustain an attack-free portion of the sample with a smooth loop seam and short gain release. No repeated attack, changes to authored notes or changes to normal one-shot playback. Use the tracked complete FluidR3 piano and acoustic bass packs locally in CI.
+- **Verify** `npm run test:harmony && npm run test:parser-diff && npm run test:api && npm run test:audio && npm run test:clock-embed && npm run test:playback-follow`. Require a real MusicXML worker import matching direct harmony positions, public declaration comparison and measured output. With melody muted and each role isolated at fixed gain, compare late RMS at 7–7.8 seconds of an eight-second C hold against the silent floor and early RMS (above −60 dBFS and within 40 dB of early RMS). Check silence below −80 dBFS 150 ms after release and inspect waveform for seam clicks. Also inspect attack count per role, simultaneous onset and rendered stack bounds, toggle stack mid-hold, mute both and observe silence after release. Deliberately route reference into playback or drop hidden backing to demonstrate failure. Require both results.
 
 ### T2 — Complete timing, voicing and transport lifecycle
 
 - **Depends on** T1 · **Kind** impl · **Risk** high
-- **Owns** T1 source and validation paths plus S/lib/{audio,sf2-player,spelling,transpose}.ts
-- **Acceptance** AC2, piano portion of AC5, timing fixtures of AC8. Expand pickup, offset, divisions, repeats/endings, ties across bars, exact mid-bar rests and tempo map. Seek restores each role once, loop releases previous visit, old asynchronous loads cannot revive stopped voices. Unsupported qualities diagnose rather than simplify.
-- **Verify** `node validation/harmony.mjs && npm run test:clock && npm run test:audio && npm run test:transpose`. Compare equivalent pulse times, seek across tempo and repeat changes, stop while loading and assert no stale output. Negative control disables cancellation.
+- **Owns** T1 source and validation paths plus S/lib/{sf2-player,spelling,transpose}.ts
+- **Acceptance** AC2, piano portion of AC5, timing fixtures of AC8. Expand pickup, offset, divisions, repeats/endings, ties across bars, exact mid-bar rests and tempo map. Seek restores each role once, written repeats and backward host seeks release the previous visit, old asynchronous loads cannot revive stopped voices. Load optional backing voices independently. Report a failed backing load and preserve melody plus surviving roles. Unsupported qualities diagnose rather than simplify.
+- **Verify** `npm run test:harmony && npm run test:api && npm run test:clock && npm run test:audio && npm run test:transpose`. Repeat the declaration comparison. Fail one backing load, assert audible melody and no stale recovery. Compare equivalent pulse times, seek across tempo and repeat changes, stop while loading and assert no stale output. Negative control disables cancellation.
 
 ### T3 — Reader options, mixer, authored roles and host clock
 
 - **Depends on** T2 · **Kind** arch · **Risk** high
-- **Owns** T2 source and validation paths plus S/{index,audio}.ts, S/styles.css, S/lib/{prefs,file-state,part-controls,skin}.ts, S/components/DrawerControls.tsx, packages/pepperscore/README.md
-- **Acceptance** AC3. Present proposed public types and normal/disabled compatibility evidence for human API approval. Use explicit bindings and suppress duplicate authored or ambiguous tracks. Exercise real minimal and full reader, host changes of key and edition, hidden-to-arranged transitions, clamped gains, independent mute and external callback delivery. Preserve authored LH when automatic backing is skipped.
+- **Owns** T2 source and validation paths plus S/{index,audio}.ts, S/styles.css, S/lib/{prefs,part-controls,skin}.ts, validation/api.mjs, S/components/DrawerControls.tsx, packages/pepperscore/README.md
+- **Acceptance** AC3. Keep mix in memory with host-controlled restoration, without touching file-state or its schema. Include the twelve accompaniment profile IDs, including ukulele, in the T3 contract. Present proposed public types and normal/disabled compatibility evidence for human API approval. Use explicit bindings and suppress duplicate authored or ambiguous tracks. Exercise real minimal and full reader, host changes of key and edition, hidden-to-arranged transitions, clamped gains, independent mute and external callback delivery. Preserve authored LH when automatic backing is skipped.
 - **Verify** `node validation/harmony.mjs && npm run test:api && npm run test:clock-contract && npm run test:clock-embed && npm run test:playback-follow`. Negative control counts an extra TAB attack. Verify no native attack under external clock and stable gains after redraw.
 
 ### T4 — Twelve profiles and written references
 
 - **Depends on** T3 · **Kind** impl · **Risk** high
 - **Owns** T3 source and validation paths plus S/instruments.ts, S/lib/{instrument*,range-fit*,tab/**,prefs.ts}, S/components/InstrumentChooser.tsx
-- **Acceptance** AC4 plus slash/LH tests of AC5. Implement dedicated ukulele profile. Test all twelve rows against independent expected written values, range and clefs, phrase fitting and transposition once. Keep reference independent of sounding piano. Validate bass conflicts and diagnostics. Host supplies the CRF mapping, no guessed IDs.
-- **Verify** `node validation/harmony.mjs && npm run test:instrument-switch && npm run test:tab && npm run test:transpose`. Negative control picks an inversion despite a feasible root octave. Assert trumpet F7, change key and return, verify bass and label.
+- **Acceptance** AC4 plus slash/LH tests of AC5. Implement ukulele as a dedicated accompaniment profile with re-entrant tuning and treble projection, without adding a GM voice or widening InstrumentId, SwitchInstrumentId, editor choices or saved-file enums. Use AC4 ranking verbatim. Do not clamp approved chord shapes to the student melody range. Test all twelve rows against independent expected written values, range and clefs, phrase fitting and transposition once. Keep reference independent of sounding piano. Validate bass conflicts and diagnostics. Host supplies the CRF mapping, no guessed IDs.
+- **Verify** `npm run test:harmony && npm run test:api && npm run test:manifest && npm run test:instrument-switch && npm run test:tab && npm run test:transpose`. Negative control picks an inversion despite a feasible root octave. Assert trumpet F7, change key and return, verify bass and label.
 
 ### T5 — Pinned shapes, overrides and accompaniment TAB
 
@@ -58,15 +58,15 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 ### T6 — Frames, pagination and print
 
 - **Depends on** T5 · **Kind** ui · **Risk** high
-- **Owns** T5 source and validation paths plus S/components/*Frame*, S/lib/{pdf/**,paging.ts,stave-scale.ts}
+- **Owns** T5 source and validation paths plus S/components/*Frame*, S/components/PdfOverlay.tsx, S/lib/{pdf/**,paging.ts,stave-scale.ts}
 - **Acceptance** AC6. Render unique strip and inline frames from T5 shapes. Measure before line layout and pagination. Verify accessible fallback, readable labels, no overlay collisions or clipping, no new attacks while switching modes.
 - **Verify** `node validation/harmony.mjs && npm run test:layout && npm run test:pdf`. Check 390×844 and 1280×820 and multi-page PDF. Negative control removes reserved height under a dense change.
 
 ### T7 — Consumer contract and regression gate
 
 - **Depends on** T6 · **Kind** impl · **Risk** high
-- **Owns** validation/harmony*, validation/fixtures/harmony/**, root package.json (validation scripts only), packages/pepperscore/README.md
-- **Acceptance** AC1–AC8 together. Add the deterministic harmony suite to test:validation. Run all six named examples, twelve profiles, disabled legacy path, packed typed host, hidden/visible transitions, external clock, TAB plus notation and print. Document actual onReady IDs, failure diagnostics and per-arrangement host responsibilities. Any production gap returns to its owner.
+- **Owns** validation/harmony*, validation/fixtures/harmony/**, packages/pepperscore/README.md
+- **Acceptance** AC1–AC8 together. Confirm the T1 test:validation integration runs all accumulated harmony fixtures. Run all six named examples, twelve profiles, disabled legacy path, packed typed host, hidden/visible transitions, external clock, TAB plus notation and print. Document actual onReady IDs, failure diagnostics and per-arrangement host responsibilities. Any production gap returns to its owner.
 - **Verify** whole item plus `npm run test:pack && npm run test:pdf:firefox && npm run test:pdf:webkit`. Deliberately drift one derived fixture and show regeneration check fails, then pass clean. Report device and consumer checks separately.
 
 ## Merge order
@@ -75,4 +75,4 @@ T1 → T2 → T3 → T4 → T5 → T6 → T7. Independent cross-vendor plan appr
 
 ## Risks
 
-Coordinate before touching overlapping 0031 paths. A missing card crosswalk limits exact beginner coverage only. A new dependency or changed public contract returns to the human. Keep consumer data, song assets and release operations outside this plan.
+0034 lands first. Preserve the separate uncommitted 0031 worktree. Its owner must later port expression changes onto updated main, excluding stale follow edits, and rerun both suites. Revisit this order if another overlapping PR appears. A missing card crosswalk limits exact beginner coverage only. A new dependency or changed public contract returns to the human. Keep consumer data, song assets and release operations outside this plan.
