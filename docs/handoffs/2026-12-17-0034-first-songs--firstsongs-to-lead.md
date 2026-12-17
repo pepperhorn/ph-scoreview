@@ -99,3 +99,18 @@ A concrete test for beginner trumpet is concert F7. In the current G3–C5 sound
 ## Engraver workflow clarification
 
 Use trailing name flags for routine Sibelius and MuseScore authoring. PepperScore resolves them at intake when enabled. No manual XML edits required. Verify the exported part-name, since the editor's part title and long instrument label can differ. A flag applies to the entire MusicXML part. Use the [Part Roles](../specs/0034-part-roles.md) structured metadata or host overrides for individual staves of one grand staff and explicit functions. Keep host > metadata > marker precedence. This clarifies the authoring path without changing the reviewed contract.
+
+## Required checks for the T8 and T3 dispatch handoffs
+
+The second independent review approved the [Part Roles contract](../specs/0034-part-roles.md). Carry these checks into the named tasks when their dependencies land. T1 stays on its original private proof.
+
+### T8 — resolver
+
+- Start an unbound practice track at saved gain 100. Set it to 30 during practice and exit. Expect 30 for the active role session and 100 in storage and after disabling roles. Session edits outrank the saved baseline until the overlay ends.
+- Classify potential duplicates by eligibility before applying visibility, gain or mute. Hide, mute and zero an unclassified backing part in turn. None may start generated backing. An explicitly assigned authored function remains reserved even when ineligible.
+
+### T3 — reader and persistence
+
+- In full chrome seed a saved choir record using Soprano [ACC] and Bass Solo [ACC]. Exercise both a clean import and a saved record. Compare the entire saved parts object across enable, practice edits, exit, unload while enabled, disable and reload. Include instrument, gmSoundfont, switch, visible and volume. With no deliberate sound pick, expect the unchanged baseline after reload. Confirm clean-label inference while enabled even with a pre-existing record.
+- Preserve raw imported instrument and soundfont as the persistence baseline. Treat a saved sound matching that baseline as unmodified when no explicit choice is recorded. Test a genuinely different saved sound and an explicit new pick separately. Preserve those choices without saving projected instruments. See PepperScore.tsx loadScore and file-state.ts buildFileState.
+- Short-circuit empty screen and PDF projections before normal staff planning and rendering. Assert zero hidden-staff disclosure on both surfaces. Removing only the first-staff fallback can still engrave everything when the hidden list is empty. See render.ts planStaves and visibleParts fallback.
