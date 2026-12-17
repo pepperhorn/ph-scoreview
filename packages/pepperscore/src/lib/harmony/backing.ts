@@ -99,17 +99,18 @@ export function harmonyVisits(changes: Change[], score: Score, timeline: BaseTim
       || (measureIndex === previous.measureIndex && compareFraction(from, previous.to) < 0));
     if (!slice.linearIn) {
       if (!previous || backward) {
-        // Restore written harmony on a repeat. Forward skips carry the performed harmony.
+        // Backward entries restore written harmony. Forward skips carry the last played harmony.
         current = changes.findLast(change => change.bar < measureIndex
           || (change.bar === measureIndex && compareFraction(change.beat, from) < 0));
       }
       if (!atEntry) visits.push({ change: current, occurrence, startSeconds: points[0].seconds * scale, restart: backward });
     }
     for (const change of bar) {
-      if (compareFraction(change.beat, from) < 0 || compareFraction(change.beat, to) >= 0) continue;
+      const entry = compareFraction(change.beat, from);
+      if (entry < 0 || compareFraction(change.beat, to) >= 0) continue;
       current = change;
       const startSeconds = timeAt(points, fractionValue(change.beat)) * scale;
-      visits.push({ change, occurrence, startSeconds, restart: backward && compareFraction(change.beat, from) === 0 });
+      visits.push({ change, occurrence, startSeconds, restart: backward && entry === 0 });
     }
     previous = slice;
   }

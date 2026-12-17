@@ -42,8 +42,11 @@ export async function checkMeasureSeek(page) {
   await page.waitForFunction(() => !document.querySelector('.ps-compact-play'));
   await page.evaluate(async () => { proof.seekToMeasure(3); await proof.playReader(); });
   await page.waitForFunction(() => proof.status.seeks.length);
-  assert.deepEqual(await page.evaluate(() => [proof.status.seeks, proof.attacks.length, proof.starts.length, proof.status.play]),
-    [[12], 0, 0, 0]);
+  const hostSeek = await page.evaluate(() => ({
+    requests: proof.status.seeks, attacks: proof.attacks.length, starts: proof.starts.length, plays: proof.status.play,
+  }));
+  assert.deepEqual(hostSeek, { requests: [12], attacks: 0, starts: 0, plays: 0 });
+  console.log('Plain reader: host clock measure seek', hostSeek);
 }
 
 const harmony = (root, kind = 'major', bass) => `<harmony><root><root-step>${root}</root-step></root><kind>${kind}</kind>${bass ? `<bass><bass-step>${bass}</bass-step></bass>` : ''}</harmony>`;
@@ -58,7 +61,7 @@ function score(measures) {
     <part id="P1">${measures.map((body, i) => `<measure number="${i + 1}">${body}</measure>`).join('')}</part></score-partwise>`;
 }
 
-export async function checkForwardHolds(page, route) {
+export async function checkForwardHolds(page) {
   const routes = [
     { name: 'second ending', form: target => score([
       head + repeat('left', 'forward') + harmony('C') + rest,
@@ -75,7 +78,7 @@ export async function checkForwardHolds(page, route) {
     ]), restart: 12, jump: 20, end: 24, landingBar: 3 },
   ];
   const c = [60, 64, 67], fOverC = [60, 65, 69];
-  for (const { name, form, restart, jump, end, landingBar } of routes.filter(({ name }) => !route || name === route)) {
+  for (const { name, form, restart, jump, end, landingBar } of routes) {
     for (const [description, target, newChords, newBass] of [
       ['implicit hold', '', c, 36],
       ['repeated symbol', harmony('C'), c, 36],
@@ -86,23 +89,23 @@ export async function checkForwardHolds(page, route) {
       const xml = form(target);
       const result = await page.evaluate(xml => proof.project(xml, 60), xml);
       assert.deepEqual(result.roadmap.segments.map(s => s.from.bar), [0, 0, landingBar], name);
-      const spans = (role, at) => result.backing.filter(a => a.partId === `backing:${role}` && a.startSeconds >= at)
+      const spans = (events, role, at) => events.filter(a => a.partId === `backing:${role}` && a.startSeconds >= at)
         .map(a => [a.midi, a.startSeconds, a.soundEndSeconds]);
-      const changedChords = newChords !== c;
-      assert.deepEqual(spans('chords', restart), [
+      const changedChords = newChords.some((pitch, i) => pitch !== c[i]);
+      const chords = spans(result.backing, 'chords', restart);
+      const bass = spans(result.backing, 'bass', restart);
+      assert.deepEqual(chords, [
         ...c.map(pitch => [pitch, restart, changedChords ? jump : end]),
         ...(changedChords ? newChords.map(pitch => [pitch, jump, end]) : []),
       ], `${label} chord spans`);
-      assert.deepEqual(spans('bass', restart), newBass === 36 ? [[36, restart, end]] : [[36, restart, jump], [newBass, jump, end]],
+      assert.deepEqual(bass, newBass === 36 ? [[36, restart, end]] : [[36, restart, jump], [newBass, jump, end]],
         `${label} bass spans`);
-      const resumed = await page.evaluate(({ xml, from }) => proof.project(xml, 60, from), { xml, from: jump + .5 });
-      const expected = [
-        ...newChords.map(pitch => ['backing:chords', pitch, jump + .5, end]),
-        ['backing:bass', newBass, jump + .5, end],
-      ];
-      assert.deepEqual(resumed.backing.map(a => [a.partId, a.midi, a.startSeconds, a.soundEndSeconds]).sort(), expected.sort(),
-        `${label} seek into hold and release at N.C.`);
-      console.log('Forward hold:', label, { restart, jump, release: end, chords: spans('chords', restart), bass: spans('bass', restart) });
+      const from = jump + .5;
+      const resumed = await page.evaluate(({ xml, from }) => proof.project(xml, 60, from), { xml, from });
+      assert.equal(resumed.backing.length, newChords.length + 1, `${label} seek restores each active pitch once`);
+      assert.deepEqual(spans(resumed.backing, 'chords', from), newChords.map(pitch => [pitch, from, end]), `${label} remaining chords`);
+      assert.deepEqual(spans(resumed.backing, 'bass', from), [[newBass, from, end]], `${label} remaining bass`);
+      console.log('Forward hold:', label, { restart, jump, release: end, chords, bass });
     }
   }
 }
