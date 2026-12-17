@@ -1,9 +1,9 @@
 # 0034-t8 — Part Roles v1 import and resolution
 
-- 2026-12-18 · Dispatch prepared, pending T2 merge and main verification · Kind arch · Risk high
+- 2026-12-18 · Dispatch open · Kind arch · Risk high
 - [Ledger 0034](../wip/LEDGER.md) · [Timed harmony AC9](../specs/0034-timed-harmony.md) · [Roles R1–R4](../specs/0034-part-roles.md) · [Plan T8](../plans/0034-timed-harmony.md) approved blob `a6956b4b88fe2d38e12ef570f0299b7386cc5798`
 - Branch `orch/0034-t8-part-roles` · isolated T3 checkout · port 5548 · draft PR against main
-- Preparation base `8ca912425da6b7db3668db9e3a00def043dbdd9a`. Requires [T2](https://github.com/pepperhorn/ph-scoreview/pull/103) reviewed at `5824baee2cc5ce8f77ea94e23ad04f1499b7ca9a` in main. Use the confirmed dispatch commit as branch base.
+- Verified main base `daa6a0ad824ba3b1d41f82cfa9e185e09dcf8171` includes [T2](https://github.com/pepperhorn/ph-scoreview/pull/103) reviewed at `5824baee2cc5ce8f77ea94e23ad04f1499b7ca9a` in main. Use the confirmed dispatch commit as branch base.
 
 ## Goal
 
@@ -24,7 +24,7 @@ Own T8 paths per plan, limited to what the resolver and tests require. Prefer pa
 
 ## Verify with
 
-Run npm ci and Chromium setup. Run npm run test:harmony && npm run test:parser-diff && npm run test:api && npm run test:clock. Compare public declarations against the dispatch base. Validate both XML orders using xmllint --nonet with a locally resolved MusicXML 4.0 XSD, recording provenance and commands. Correct order must pass and reversed order must fail. CI payload tests must remain offline. Check direct import and Chromium worker produce identical mapping and diagnostics for the same fixture.
+While 0036 calibration holds the machine, limit work to reading, editing and fixture preparation. Defer dependency installation, compilation, browser runs and test suites until the lead confirms release. If ready for verification earlier, return a checkpoint for resumption without polling. Then run npm ci and Chromium setup. Run npm run test:harmony && npm run test:parser-diff && npm run test:api && npm run test:clock. Compare public declarations against the dispatch base. Validate both XML orders using xmllint --nonet with a locally resolved MusicXML 4.0 XSD, recording provenance and commands. Correct order must pass and reversed order must fail. CI payload tests must remain offline. Check direct import and Chromium worker produce identical mapping and diagnostics for the same fixture.
 
 Required negative control before merge: locally invert precedence and demonstrate the split-staff assertion fails for that reason. Restore it and show the same assertion passes. Never commit fault injection. Run npm run check && npm run build && npm run test:manifest && npm run test:validation. Repeat verification after orch-deslop. No threshold changes. Record any missing evidence as partial.
 

@@ -1,6 +1,6 @@
 # Handoff 0034-t2 — Harmony timing, piano voicing and transport lifecycle (lead → Codex)
 
-- **Date** 2026-12-17 · **Type** dispatch · **Status** open · **Ledger** 0034
+- **Date** 2026-12-17 · **Type** dispatch · **Status** closed · **Ledger** 0034
 - [Spec AC2, AC5 and AC8](../specs/0034-timed-harmony.md) · [Plan T2](../plans/0034-timed-harmony.md) · [Intake](2026-12-17-0034-first-songs--firstsongs-to-lead.md) · [T1 proof](2026-12-17-0034-t1-held-harmony--codex-to-lead.md)
 - **Base commit** 79d9f4d888082de403873f69f25b6f415dd5bdf1 · **Branch** orch/0034-t2-harmony-timing · **Worktree** created by T3 · **Port** 5542 · **PR** draft when ready
 

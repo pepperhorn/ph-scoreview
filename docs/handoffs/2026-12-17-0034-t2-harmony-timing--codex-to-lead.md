@@ -1,6 +1,6 @@
 # Handoff 0034-t2 — Harmony timing, piano voicing and transport (Codex → lead)
 
-- **Date** 2026-12-17 · **Type** return · **Ledger** 0034 · **Status** ready for review
+- **Date** 2026-12-17 · **Type** return · **Ledger** 0034 · **Status** closed
 - [Dispatch](2026-12-17-0034-t2-harmony-timing--lead-to-codex.md) · [Spec AC2, AC5 and AC8](../specs/0034-timed-harmony.md) · [Plan T2](../plans/0034-timed-harmony.md) · [Intake](2026-12-17-0034-first-songs--firstsongs-to-lead.md)
 - **Branch** `orch/0034-t2-harmony-timing` · **Base** `5909e12d52751637c1a89d32f1277b4f59b64d0e` · **Ack** `c4e9373`
 - **Worktree** `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-47829646-33ae6ce2be0e24b8` · Port 5542 reserved. Browser verification used the repository's isolated loopback Vite harness.
