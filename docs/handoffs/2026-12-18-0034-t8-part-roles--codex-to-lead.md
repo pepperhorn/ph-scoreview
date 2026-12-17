@@ -4,13 +4,52 @@
 - [Dispatch](2026-12-18-0034-t8-part-roles--lead-to-codex.md) · [AC9](../specs/0034-timed-harmony.md) · [R1–R4](../specs/0034-part-roles.md) · [Plan T8](../plans/0034-timed-harmony.md) · [Intake checks](2026-12-17-0034-first-songs--firstsongs-to-lead.md#required-checks-for-the-t8-and-t3-dispatch-handoffs)
 - Branch `orch/0034-t8-part-roles` · Worktree `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-a05be6be-5cbdee938580712a` · Port 5548 reserved. Tests use the repository loopback harness.
 - Base `2e650814bc9472588fa0ae95ab0678bd525fd47e` contains #103 at `daa6a0ad824ba3b1d41f82cfa9e185e09dcf8171`. Acknowledgement `1e78ade` was the first commit.
-- Tested code `89ed528b19ba18f818d76a2563eb9c3dac67c48a` · Tree `946dab537dc6e9758875950ff6d922a5752dda46` · PR [#106](https://github.com/pepperhorn/ph-scoreview/pull/106)
+- Tested code `0019cbeabf52aa60fde10b67d11b11cc70bb229c` · Tree `6979d43b8baf5efbeb7b6ee148d9be117acdc475` · PR [#106](https://github.com/pepperhorn/ph-scoreview/pull/106)
 
 ## Goal and scope
 
 Resolve authored staff roles and requested backing privately. The change covers the two task handoffs, `packages/pepperscore/src/lib/{import,import-protocol,import.worker,notation/musicxml-source}.ts`, `lib/part-roles/{rules,resolve,resolve.test,source}.ts`, `validation/harmony{,-roles}.mjs` and `validation/fixtures/harmony/part-roles.musicxml`. I left the 0036 reservation, 0031 worktree, public entries, parser oracle, persistence, consumers and dependencies untouched. No release, deployment or merge.
 
-## Proof of done
+## First review corrections
+
+[Review 6399355690](https://github.com/pepperhorn/ph-scoreview/pull/106#pullrequestreview-6399355690) covered `96ae37f7c9fafced4a6c63eb1fd360812791e88c`. The lead accepted all three findings in [ledger 5651a04](https://github.com/pepperhorn/ph-scoreview/blob/5651a04/docs/wip/LEDGER.md).
+
+### Reproduction and result
+
+I applied the regression tests to the reviewed implementation before changing the resolver. The focused Vitest command below reported six failures and 21 passes before I added the repeated-reference case. The isolated Chromium command below also failed on the expected P1-2 membership assertion. The corrected tree passed both.
+
+1. The resolver used the presence of any field as proof of a valid role. An invalid embedded reference with gain 200 became audible under host gain 50 or host visibility true. An invalid host reference did the same above embedded gain 60. A rejected part reference with a duplicate gain also exposed staff 2 at gain 50. Both direct and real worker imports put P1-2 into the audio and mixer lists and selected it for the cursor. All four cases now preserve silence, exclude the reference from the mixer, cursor and practice, and keep the valid field. A valid lower `[ACC]` still sounds.
+2. The part rule lost its fields because the inherited `[REF]` marker was checked before the staff role. Staff 2 initially had no function and gain 100. The resolver now checks against the winning role. Direct and worker imports both gave P1-2 chords at 40 and added only bass. P1-1 remains a silent reference with no function. Only P1-1 reports a conflict. Rejecting those fields on a known reference leaves ownership certain. Faults that leave an authored owner uncertain still suppress automatic backing.
+3. An unterminated JSON string containing 4,096 escaped quotes triggered two key parses before the syntax error. The regression counts calls without a timing budget. It now sees only the failing parse of the whole text. After successful syntax validation the decoder scans the original text for duplicate decoded names before using any values. Direct and worker imports agree on malformed JSON and escaped duplicate `gain` keys.
+
+### Edge cases and T3
+
+- An invalid host envelope, unsupported or repeated version, conflicting suffixes, differing duplicate metadata or duplicate role keys contribute no role. Lower valid layers win. With none, the legacy part can sound. The decoder never chooses the last value of a repeated key.
+- Repeated final `[REF]` markers and identical copies of a reference field still report errors. When no valid role survives, the resolver keeps only the silence restriction. It does not apply a duplicate gain, clean an invalid suffix or create a valid binding from the rejected declaration.
+- T3 should document that guides and references are ineligible as student targets. Selecting only one produces a practice diagnostic. Guides stay independently mixable. T3 still owns public API approval and the integration checks below.
+
+### Verification after corrections
+
+Both the initial fix `ff489a42c8547b141766edd315e027f5c127caea` and the final tree passed all 28 role tests, workspace check, build, manifest, harmony, parser differential, API and clock. Each run compared 90 exports to the dispatch archive, repeated both XSD orders and demonstrated the same precedence failure and recovery as the original control. The source file matched the saved copy after each restoration.
+
+The initial fix passed full validation, including the large PDF at 216 ms. Orch-deslop removed duplicate assertions and XML pattern matching and separated reference safety from ordinary defaults. A further test caught one case on that first fix. Identical copies of the same invalid reference with gain 200 could still sound. The final tree keeps the silence restriction and passes that case. I reran setup and all checks on the final tree.
+
+The first post-cleanup validation attempt stopped in `validation/harmony-timing.mjs` at `missingPack`, before the T8 checks. Chromium captured 10,769 of 11,025 samples. The focused suite had passed. The unchanged tree passed the full 31-suite rerun. The large PDF gap was 222 ms against 500 ms. There was no exclusive timing window, and I changed no thresholds.
+
+```text
+Missing bass pack, isolated piano -43.24 dBFS
+Split-staff precedence, classified guide, silent owner, mirrored TAB, practice cursor and baseline passed
+Streaming MusicXML reader matches the DOM importer
+Tests  744 passed (744)
+Tests  295 passed (295)
+PDF large score (chromium, 30 parts x 12 bars): export 14164 ms, 3 pages, longest timer gap 222 ms {"engraving":19,"annotating":101,"composing":222}, longest long task 87 ms; cancel latency startup 0 / mid-page 23 / between pages 14 ms
+```
+
+## Original dispatch evidence
+
+The following results cover `89ed528b19ba18f818d76a2563eb9c3dac67c48a` on tree `946dab537dc6e9758875950ff6d922a5752dda46`. The corrections and current results appear above.
+
+### Proof of done
 
 - R1. Chromium compared [the same source](../../validation/fixtures/harmony/part-roles.musicxml) in direct and worker imports, before and after the deferred timeline, MXL, equivalent timewise and XML serialization. The results include P1 → P1-1 and P1-2, A-B → A-B-1, and P3 → P3-1. The teacher has source ordinal 2. The original bytes and unrelated edition field survived. Bad JSON and an escaped duplicate gain produced embedded diagnostics on A-B. The guide marker remained muted and no backing was generated.
 - R2. All 19 resolver tests passed. They cover the six requested marker labels, exact IDs, valid repeated measures versus duplicate timewise parts, metadata loss, renaming, own keys, conflicting suffixes, invalid host over embedded reference, suffix stripping before staff numbering, and all five explicit layers including false and zero. The tagged choir projected microphone for Soprano, Bass Solo and Bass while the score retained piano, bass guitar and bass guitar. MIDI and drum overrides survived. Standard hints, unbound and disabled settings retained legacy behaviour. Chromium also compared ABC, MEI and MIDI to disabled output, apart from the unsupported-format diagnostic.
@@ -32,7 +71,7 @@ finally { await browser.close(); server.kill(); }
 JS
 ```
 
-## Verification
+### Verification
 
 Setup began after the lead released the 0036 timing window. Linux 6.6.87.2 WSL2, Node 26.12.0, npm 11.20.0, Chromium 153.0.8010.12 and libxml 2.15.3. Setup succeeded. npm reported 14 audit advisories. Dependency changes are outside T8.
 
@@ -52,7 +91,7 @@ The first candidate `e0cf82612de29a92f1f7cab2c06f17e08f29ba8d` passed check, bui
 
 I ran orch-deslop over the diff, return and PR text. I removed diagnostic string matching from generation and tightened the MXL byte comparison. New regression tests failed on the first implementation when a duplicate gain discarded a clear reference and inherited practice input selected a student. The decoder now drops repeated values while preserving unambiguous silence, and practice checks own fields. Both regressions passed on the tested tree.
 
-After cleanup, the workspace check, build, manifest, harmony, parser differential, API and clock suites all passed. The full 31-suite validation passed in one run. The 5 MB score imported without main-thread long tasks and highlighted the next undrawn system after 66 ms. The large PDF export passed at 257 ms against 500 ms. I verified that the commit tree matches the staged tree from these runs. The return commit changes only this handoff.
+After cleanup, the workspace check, build, manifest, harmony, parser differential, API and clock suites all passed. The full 31-suite validation passed in one run. The 5 MB score imported without main-thread long tasks and highlighted the next undrawn system after 66 ms. The large PDF export passed at 257 ms against 500 ms. I verified that the commit tree matches the staged tree from these runs. The original return commit changed only this handoff.
 
 ```text
 Split-staff precedence, classified guide, silent owner, mirrored TAB, practice cursor and baseline passed
