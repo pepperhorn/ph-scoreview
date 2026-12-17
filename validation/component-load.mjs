@@ -18,7 +18,7 @@ const timeout = 15000;
 const paths = ['cold', 'keyed', 'same'];
 const viewports = { desktop: { width: 1280, height: 820 }, phone: { width: 390, height: 844 } };
 const sha = data => createHash('sha256').update(data).digest('hex');
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const bundle = await build({
   root: 'validation', configFile: false, publicDir: false, envFile: false, logLevel: 'error',
   build: { write: false, assetsInlineLimit: 0, rolldownOptions: { input: 'validation/component-load.html' } },
@@ -41,7 +41,7 @@ const server = createServer((request, response) => {
 });
 await new Promise(resolve => server.listen(5561, '127.0.0.1', resolve));
 const report = {
-  mode, vite, react, head: git('rev-parse', 'HEAD'), started: new Date(), node: process.version, kernel: release(),
+  mode, vite, react, head, started: new Date(), node: process.version, kernel: release(),
   cpu: cpus()[0].model, cores: cpus().length, load: loadavg(), viewports, timeout,
   fixtures: songs.map(({ title, xml }) => [title, sha(xml)]),
   loads: [], trials: [], failures: [], traces: [],
@@ -66,7 +66,8 @@ async function run(device, path, order, control) {
       const next = songs[index];
       phase = next.title;
       const point = await page.evaluate(args => window.begin(args), {
-        next, keyed: path === 'keyed', timeout: control && index !== 4 ? 2000 : timeout, control: index !== 4 && control,
+        next, keyed: path === 'keyed', control: index === 4 ? undefined : control,
+        timeout: control === 'stale' && index !== 4 ? 2000 : timeout,
       });
       await page.mouse.click(point.x, point.y);
       const marks = await page.evaluate(ms => window.finish(ms), timeout);
@@ -131,7 +132,6 @@ try {
     try {
       const page = await browser.newPage();
       await page.goto(url);
-
       report.replay = await page.evaluate(replay, { urls: modules, resourceSource: resources.toString() });
     } finally {
       await browser.close();
@@ -146,8 +146,9 @@ try {
         for (const path of paths) {
           if (path === 'cold') for (const index of order) await run(device, path, [index]);
           else await run(device, path, order);
-          report.loads.push([device, round, path, loadavg()[0]]);
-          console.error(device, round, path, report.trials.length, loadavg()[0]);
+          const load = loadavg()[0];
+          report.loads.push([device, round, path, load]);
+          console.error(device, round, path, report.trials.length, load);
         }
       }
     }
