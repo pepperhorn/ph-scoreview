@@ -89,7 +89,23 @@ async function withReader(run, strict = false) {
     const after = await page.evaluate(() => window.reuseState());
     report.teardowns.push(after);
     assert.deepEqual([after.active, after.channels, after.subscriptions, after.audio], [0, 0, 0, 0]);
-    assert.equal(page.workers().length, 0, 'live browser worker after disposal');
+    // terminate() is synchronous to the caller. Chromium can report target
+    // closure later, especially while the old worker is inside WASM layout.
+    const closing = page.workers();
+    after.closing = closing.map(worker => worker.url());
+    if (closing.length) {
+      let timer;
+      try {
+        await Promise.race([
+          Promise.all(closing.map(worker => new Promise(resolve => worker.once('close', resolve)))),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('worker did not close')), timeout); }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    after.browserWorkers = page.workers().length;
+    assert.equal(after.browserWorkers, 0, 'live browser worker after disposal');
   } finally {
     await page.close();
   }
@@ -150,7 +166,7 @@ try {
       });
     }
     for (const row of report.idle) {
-      assert.equal(row.after.generation, row.before.generation, 'idle replacement started another worker');
+      assert.ok(row.after.generation === row.before.generation, 'idle replacement started another worker');
     }
   } else if (mode === 'memory') await withReader(memory);
   else if (mode === 'round') {
