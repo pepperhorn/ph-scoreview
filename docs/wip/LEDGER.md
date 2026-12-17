@@ -12,7 +12,7 @@ Next ID: 0036
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
-| 0034 | Timed harmony, backing and chord references | dispatched | lead: delegate T2 | codex/gpt-6.2-sol | orch/0034-t2-harmony-timing | | T3 | | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-t2-harmony-timing--lead-to-codex.md | 2026-12-17 |
+| 0034 | Timed harmony, backing and chord references | dispatched | child node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 | codex/gpt-6.2-sol | orch/0034-t2-harmony-timing | | T3 | thread:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-t2-harmony-timing--lead-to-codex.md | 2026-12-17 |
 | 0035 | Investigate local browser timing failures after #102 | proposed | lead: finish strict reruns and compare base | lead | | | | | | | | 2026-12-17 |
 | 0033 | [quick] Release pepperscore 0.6.0 | merged | human: t3box owns npm publication and registry readback | codex/gpt-6.1-sol | orch/0033-release-0-6-0 | https://github.com/pepperhorn/ph-scoreview/pull/101 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-6b110684-a6d17c9a4e62ce41 | thread:delegated-task:command%3Amcp%3Afd821176-17cd-4e65-a4b2-f73f95d56378%3Adelegate-task%3A0033-release-060-impl-r1 | | | handoffs/2026-12-17-0033-release-0-6-0--codex-to-lead.md | 2026-12-17 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
@@ -125,6 +125,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-17 0034 dispatched — T2 running as node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 from 5909e12.
 2026-12-17 0034 T1 closed and T2 dispatched — direct user confirmation of #102 approval. Main passed focused harmony (-44.24 piano, -42.27 bass dBFS late), 716 reader and 295 editor unit tests. T2 private scope only. No further merge authority.
 2026-12-17 0035 proposed — main validation missed editor redraw 800 ms, reader playback frame count and import 200 ms under load. Investigate separately without relaxing thresholds. Preserve S48.
 2026-12-17 0034 merged — human explicitly approved #102 and continuation to T2 only. GitHub confirmed mergeable, independent approval, 3/3 passed, zero unresolved threads at a41464505c786403d971e15a7b91b7eef57c10ef. Merged bf0ff064ac2dca49130790832dc66789e6411327. Main verification running. S48 stays open. No API, later merge, publication or deployment approval.
