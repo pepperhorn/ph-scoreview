@@ -4,11 +4,11 @@
 - Dispatch `8e51be3baa3ac4ca9cc912b5f3e57b327b0ede4c` · plan blob `d98108e7f670d24ea73eec667cdf0bd9ec599a41` · ack `c5907db`
 - Branch `orch/0036-t5-paired-load` against `orch/0036-t1-component-load` · T3 checkout `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-e68d9234-1b5ab8ae47a4fe3b` · loopback 5565
 - [#104 approval](https://github.com/pepperhorn/ph-scoreview/pull/104#pullrequestreview-6391981090) and three green checks verified on `723814c6a9265f28017a592328492d1e2aad6500`. Production equals `be623b34c9e15a7d02fa0966e394492ef8528411`. Review only the stacked range from that T1 tip through the draft head.
-- Done · [Draft PR](https://github.com/pepperhorn/ph-scoreview/pulls?q=is%3Apr+head%3Aorch%2F0036-t5-paired-load) · tested harness `cc977a9453b92689233941ccfd3dc88aa0206892` · evidence `ba854257563aa972a6f8f7d566bde1b13987dda7`
+- Done · [Draft PR #105](https://github.com/pepperhorn/ph-scoreview/pull/105) · tested harness `cc977a9453b92689233941ccfd3dc88aa0206892` · evidence `ba854257563aa972a6f8f7d566bde1b13987dda7`
 
 ## Goal and scope
 
-Calibrate the AC1 and AC5 comparison on identical code before any optimisation. The changes stay in validation/component-load*, validation/component-pair* and the two T5 handoffs. Both historical JSON files are unchanged. No production, motion, clocks, thresholds, consumers, ABC, 0034, ledger, dependencies, CI, release, merge or deployment changes. GBrain context from `projects/scoreflow-music-reader/component-load-0036`.
+Calibrate the AC1 and AC5 comparison on identical code before any optimisation. The changes stay in `validation/component-load*`, `validation/component-pair*` and the two T5 handoffs. Both historical JSON files are unchanged. No production, motion, clocks, thresholds, consumers, ABC, 0034, ledger, dependencies, CI, release, merge or deployment changes. GBrain context from `projects/scoreflow-music-reader/component-load-0036`.
 
 ## Proof of done
 
@@ -93,7 +93,7 @@ For the broken T1 case, archive validation/component-load* from `723814c6a9265f2
 
 The initial verification on `1e8d3a35a10c5ecb22dd7776f90a45df8c8d0bd6` passed across runs. The full suite stopped at a 5 s timeout in document-keysig.test.ts:27. All 716 tests passed on the next package run. In the serial continuation the editor redraw check reached 1257 ms against 800 ms. Its isolated rerun passed at 131–247 ms. All other scripts passed. Retain S48. No timing budget changed.
 
-During orch-deslop I removed duplicate schedule logic and a second tar listing, checked the legacy order against the archive and verified served bytes against the prepared manifest. On `cc977a9453b92689233941ccfd3dc88aa0206892` I repeated setup, all checks and controls. The second full suite passed through the final PDF export, where the timer gap was 520 ms against 500 ms (201 ms on the first pass). A strict standalone npm run test:pdf rerun passed at 418 ms. All required checks passed across runs. Neither full-suite invocation passed uninterrupted.
+During orch-deslop I removed duplicate schedule logic and a second tar listing, checked the legacy order against the archive and verified served bytes against the prepared manifest. On `cc977a9453b92689233941ccfd3dc88aa0206892` I repeated setup, all checks and controls. The second full suite reached the final PDF export, where the timer gap was 520 ms against 500 ms (201 ms on the first pass). A strict standalone npm run test:pdf rerun passed at 418 ms. All required checks passed across runs. Neither full-suite invocation passed uninterrupted.
 
 ```text
 Result (23 files):
