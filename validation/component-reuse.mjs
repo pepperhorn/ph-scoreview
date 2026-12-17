@@ -199,7 +199,8 @@ function assessBusy(pairs, count) {
     if (slower) regression = true;
     if (end.median.high > 1.10) uncertain = true;
   }
-  const status = !(regression || uncertain) ? 'clear' : count === 5 ? 'extend' : regression ? 'reject' : 'defer';
+  let status = 'clear';
+  if (regression || uncertain) status = count === 5 ? 'extend' : regression ? 'reject' : 'defer';
   return { count, status, results, seed, draws };
 }
 

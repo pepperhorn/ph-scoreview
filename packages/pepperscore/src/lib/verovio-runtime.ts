@@ -350,23 +350,20 @@ export const nextRenderTicket = () => ++ticket;
 
 async function withBaseline<T>(document: SourceDocument, channel: number, run: (revision: number) => Promise<T>): Promise<T> {
   const revision = verovioRevision(document);
-  const layout = async () => {
+  const layout = (): Promise<T> => channelState(channel) ? run(revision) : Promise.reject(closed());
+  layoutsInFlight++;
+  try {
+    // Imports handle their own retry. A layout may retry once after a restart or a dropped baseline.
     await verovioBaseline(document, channel);
-    if (!channelState(channel)) throw closed();
-    const result = await run(revision);
+    const result = await layout().catch(async error => {
+      const missing = error instanceof VerovioError && error.code === 'missing' && revision === channelState(channel)?.current;
+      if (!isRestarted(error) && !missing) throw error;
+      if (missing) baselines.delete(revision);
+      await verovioBaseline(document, channel);
+      return layout();
+    });
     if (!channelState(channel)) throw closed();
     return result;
-  };
-  layoutsInFlight++;
-  try { return await layout(); }
-  catch (error) {
-    // The worker restarted under the request, or dropped this revision while it is still the channel's score:
-    // import it again, once.
-    const missing = error instanceof VerovioError && error.code === 'missing' && revision === channelState(channel)?.current;
-    if (!isRestarted(error) && !missing) throw error;
-    // After a restart the cache is already empty (and may hold another reader's fresh re-import of this revision).
-    if (missing) baselines.delete(revision);
-    return await layout();
   } finally {
     layoutsInFlight--;
   }

@@ -190,6 +190,16 @@ describe('Verovio warm-up (main thread)', () => {
     expect(FakeWorker.started[1].messages.map(m => m.kind)).toEqual(['configure']);
   });
 
+  it('does not spend the layout retry on a second failed baseline import', async () => {
+    const { api, channel, worker } = await prepared();
+    const layout = api.probeVerovio(doc(), channel, 1, view, {}, 1);
+    worker.reply({ error: 'restart', code: 'restarted' });
+    await vi.waitFor(() => expect(worker.messages.filter(m => m.kind === 'import')).toHaveLength(3));
+    worker.reply({ error: 'restart', code: 'restarted' });
+    await expect(layout).rejects.toMatchObject({ code: 'restarted' });
+    expect(worker.messages.filter(m => m.kind === 'import')).toHaveLength(3);
+  });
+
   it('does not post a layout after closing while awaiting a cached baseline', async () => {
     const { api, channel, worker, source } = await prepared();
     const layout = api.probeVerovio(source, channel, 1, view, {}, 1);

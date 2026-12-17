@@ -1,5 +1,6 @@
 // Invoked in each archived arm by component-reuse.mjs.
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
@@ -93,17 +94,7 @@ async function withReader(run, strict = false) {
     // closure later, especially while the old worker is inside WASM layout.
     const closing = page.workers();
     after.closing = closing.map(worker => worker.url());
-    if (closing.length) {
-      let timer;
-      try {
-        await Promise.race([
-          Promise.all(closing.map(worker => new Promise(resolve => worker.once('close', resolve)))),
-          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('worker did not close')), timeout); }),
-        ]);
-      } finally {
-        clearTimeout(timer);
-      }
-    }
+    await Promise.all(closing.map(worker => once(worker, 'close', { signal: AbortSignal.timeout(timeout) })));
     after.browserWorkers = page.workers().length;
     assert.equal(after.browserWorkers, 0, 'live browser worker after disposal');
   } finally {
@@ -142,6 +133,7 @@ async function memory(page) {
   const documents = report.documents = [];
   // Repeat the same shape at each position with distinct XML.
   const cycles = 6;
+  const checkpoints = [1, 16, 32];
   for (let n = 0; n < cycles * 33; n++) {
     const position = n % 33;
     const song = songs[position % 4];
@@ -156,7 +148,7 @@ async function memory(page) {
     assert.equal(state.imports, position + 1);
     assert.equal(state.baselines, Math.min(position + 1, 2));
     assert.ok(state.wasm > 0 && state.peak < 384 * 2 ** 20);
-    if (![1, 16, 32].includes(position)) continue;
+    if (!checkpoints.includes(position)) continue;
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');
     const sample = { position, ...state, page: usedSize, ...await workerHeap(session) };
@@ -170,7 +162,7 @@ async function memory(page) {
   for (let generation = 1; generation <= cycles; generation++) {
     assert.equal(new Set(samples.filter(s => s.generation === generation).map(s => s.targetId)).size, 1);
   }
-  report.retention = [1, 16, 32].map(position => {
+  report.retention = checkpoints.map(position => {
     const rows = samples.filter(s => s.position === position);
     const series = key => rows.map(row => row[key]);
     return { position, page: series('page'), worker: series('worker'), wasm: series('wasm'), baselines: series('baselines') };
