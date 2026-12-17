@@ -1,6 +1,7 @@
 import { backingParts, BASS, CHORDS } from '../harmony/backing';
 import type { Part, Score } from '../score';
-import { conflictsWithReference, decodeRoles, type Backing, type Diagnostic, type PartRules, type Role, type RoleRule, type RuleLayer } from './rules';
+import { conflictsWithReference, decodeRoles, record, type Backing, type Diagnostic, type GeneratedRules,
+  type PartRules, type Role, type RoleRule, type RuleLayer } from './rules';
 import { rolesFor, type RolePart, type RoleStaff } from './source';
 
 type Controls = Required<Omit<RoleRule, 'role' | 'function'>>;
@@ -75,8 +76,11 @@ function selectPractice(practice: Practice | undefined, bindings: Binding[], dia
   };
   if (!Array.isArray(practice.targets) || !practice.targets.length) return reject('practice', 'Empty selection');
   const ids = new Set<string>();
-  for (const item of practice.targets) {
-    if (!item || typeof item.partId !== 'string') return reject('practice', 'Invalid selection');
+  for (const input of practice.targets) {
+    const item = record(input);
+    if (!item || typeof item.partId !== 'string' || Object.keys(item).some(key => key !== 'partId' && key !== 'staff')) {
+      return reject('practice', 'Invalid selection');
+    }
     const { partId, staff } = item;
     const matches = bindings.filter(({ target, role }) => target.partId === partId && role !== 'reference' && role !== 'guide'
       && (staff === undefined || staff === target.staff));
@@ -117,10 +121,10 @@ function authored(part: Part, binding: Binding | undefined, options: Options, se
 }
 
 function backing(tracks: ReturnType<typeof authored>[], options: Options, session: Session,
-  generated: Map<Backing, RoleRule>, diagnostics: Diagnostic[]) {
+  generated: GeneratedRules, diagnostics: Diagnostic[]) {
   const requested = new Set(options.generate);
   if (!requested.size) return [];
-  const uncertain = diagnostics.some(item => item.origin !== 'practice' && !item.target.startsWith('generated/'));
+  const uncertain = diagnostics.some(item => item.origin !== 'practice' && item.origin !== 'generation');
   let ambiguous = false;
   for (const track of tracks) {
     if (track.role === 'reference') continue;
@@ -131,10 +135,7 @@ function backing(tracks: ReturnType<typeof authored>[], options: Options, sessio
     }
   }
   if (uncertain || ambiguous) return [];
-  for (const fn of requested) {
-    if (diagnostics.some(item => item.target === 'generated/' + fn)) requested.delete(fn);
-  }
-  return (['chords', 'bass'] as const).filter(fn => requested.has(fn)).map(fn => {
+  return (['chords', 'bass'] as const).filter(fn => requested.has(fn) && generated.get(fn) !== null).map(fn => {
     const key = JSON.stringify([options.arrangement, options.revision, 'generated', fn]);
     const voice = backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
     return {
@@ -154,7 +155,7 @@ export function resolvePartRoles(score: Score, options: Options) {
   const bindings = new Map<string, Binding>();
   let session: Session | undefined;
   let selected: Set<string> | undefined;
-  let generated = new Map<Backing, RoleRule>();
+  let generated: GeneratedRules = new Map();
   if (options.enabled && !source) {
     diagnostics.push({ origin: 'source', target: format ?? score.source, reason: supported ? 'Missing import mapping' : 'Unsupported format' });
   }

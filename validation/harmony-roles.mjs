@@ -35,6 +35,7 @@ async function checkImports(page, xml) {
     const beforeTimeline = snapshot(imported);
     await baseTimelineFor(imported);
     const mxl = await importScoreFile(new File([new Uint8Array(bytes)], 'piano.mxl'), 0, true).score;
+    const originalArchive = mxl.document.readOriginalBytes();
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     const serialise = element => new XMLSerializer().serializeToString(element);
     const roundTrip = serialise(doc);
@@ -55,7 +56,7 @@ async function checkImports(page, xml) {
       unchanged: [direct, imported].every(score => score.document.originalText === xml && original(score) === xml
         && score.document.engravingText.includes('Étude &amp; variations &lt;1&gt;')),
       archive: mxl.document.originalText === xml && mxl.document.format === 'mxl'
-        && mxl.document.readOriginalBytes().every((byte, i) => byte === bytes[i]),
+        && originalArchive.length === bytes.length && originalArchive.every((byte, i) => byte === bytes[i]),
       edition: new DOMParser().parseFromString(roundTrip, 'application/xml').querySelector('[name="edition"]').textContent,
       legacy: !rolesFor(legacy) && !rolesFor(disabled) && JSON.stringify(legacy) === JSON.stringify(direct)
         && JSON.stringify(legacy.parts) === JSON.stringify(imported.parts) && original(disabled) === invalid,

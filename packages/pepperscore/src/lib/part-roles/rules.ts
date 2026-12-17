@@ -17,7 +17,9 @@ export type Diagnostic = {
 };
 export type RuleLayer = { fields?: RoleRule; silence?: RoleRule };
 export type PartRules = RuleLayer & { staves: Map<number, RuleLayer> };
-type Bindings = { parts: Map<string, PartRules>; generated: Map<Backing, RoleRule> };
+// A rejected generated rule blocks that function. Omitted rules use the backing defaults.
+export type GeneratedRules = Map<Backing, RoleRule | null>;
+type Bindings = { parts: Map<string, PartRules>; generated: GeneratedRules };
 
 const roles = ['melody', 'accompaniment', 'guide', 'reference'];
 const functions = ['melody', 'chords', 'bass', 'percussion', 'other'];
@@ -35,7 +37,7 @@ function validField([key, value]: [string, unknown]): boolean {
 }
 
 // Copy only own data properties. Never run an accessor or consult inherited role fields.
-function record(input: unknown): Record<string, unknown> | undefined {
+export function record(input: unknown): Record<string, unknown> | undefined {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return;
   const prototype = Object.getPrototypeOf(input);
   if (prototype && prototype !== Object.prototype && typeof Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value === 'function') return;
@@ -52,7 +54,7 @@ function record(input: unknown): Record<string, unknown> | undefined {
 // braces in values. Decode each key before comparison, while both copies are still present.
 function duplicateKeys(text: string) {
   const stack: { keys: Set<string>; parent: string }[] = [];
-  const duplicates = new Set<string>();
+  const duplicates = new Map<string, Set<string> | null>();
   let key = '';
   for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*(:)?|[{}]/g)) {
     if (token === '{') stack.push({ keys: new Set(), parent: key });
@@ -62,9 +64,14 @@ function duplicateKeys(text: string) {
       const current = stack.at(-1)!;
       if (current.keys.has(key)) {
         // A duplicate inside one staff rule must not discard its valid siblings.
-        if (stack.length === 2 && current.parent === 'staves') duplicates.add(key);
-        else if (stack.length === 3 && stack[1].parent === 'staves') duplicates.add(current.parent);
-        else duplicates.add('');
+        const repeatedStaff = stack.length === 2 && current.parent === 'staves';
+        const staffRule = stack.length === 3 && stack[1].parent === 'staves';
+        if (repeatedStaff) duplicates.set(key, null);
+        else {
+          const target = staffRule ? current.parent : '';
+          if (!duplicates.has(target)) duplicates.set(target, new Set());
+          duplicates.get(target)?.add(key);
+        }
       }
       current.keys.add(key);
     }
@@ -84,16 +91,15 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
   const origin = partId === undefined ? 'host' : 'embedded';
   const report = (target: string, reason: string) => diagnostics.push({ origin, target, reason });
   const result: Bindings = { parts: new Map(), generated: new Map() };
-  const invalid = (reason: string) => {
+  const invalid = (reason: string): Bindings => {
     report(partId ?? 'partRoles', reason);
-    return { parts: new Map<string, PartRules>(), generated: new Map<Backing, RoleRule>() };
+    return { parts: new Map(), generated: new Map() };
   };
   try {
-    let duplicates: Set<string> | undefined;
+    let duplicates: Map<string, Set<string> | null> | undefined;
     if (partId !== undefined) {
       if (typeof input !== 'string') return invalid('Expected JSON text');
       duplicates = duplicateKeys(input);
-      if (duplicates.has('')) return invalid('Duplicate JSON key');
       input = JSON.parse(input);
     }
     const envelope = record(input);
@@ -106,7 +112,16 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
     const generated = record(partId === undefined && 'generated' in envelope ? envelope.generated : {});
     if (!parts || !generated) return invalid('Expected object maps');
 
-    function layer(target: string, rule?: Record<string, unknown>, validStaves = true): RuleLayer {
+    function layer(target: string, rule: Record<string, unknown> | undefined, staff = '', validStaves = true): RuleLayer {
+      const repeated = duplicates?.get(staff);
+      if (repeated !== undefined) {
+        report(target, 'Duplicate JSON key');
+        // Never use the parser's last value for a repeated key. An unrelated duplicate
+        // (e.g. gain) must not turn an otherwise unambiguous reference into a voice.
+        if (!rule || !repeated) return {};
+        for (const key of repeated) delete rule[key];
+        return { silence: silence(rule) };
+      }
       if (!rule || !validStaves || !Object.entries(rule).every(validField)
         || (rule.role === 'reference' && conflictsWithReference(rule))) {
         report(target, 'Invalid role rule');
@@ -118,21 +133,26 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
       const part = record(value);
       const staves = part && 'staves' in part ? record(part.staves) : {};
       if (part) delete part.staves;
-      const binding: PartRules = { ...layer(id, part, !!staves), staves: new Map() };
+      const binding: PartRules = { ...layer(id, part, '', !!staves), staves: new Map() };
       result.parts.set(id, binding);
+      const repeated = duplicates?.get('');
+      if (repeated?.has('staves') || repeated?.has('version')) continue;
       for (const [number, staff] of Object.entries(staves ?? {})) {
         const target = id + '/' + number;
         if (!/^[1-9]\d*$/.test(number) || !Number.isSafeInteger(Number(number))) report(target, 'Invalid staff key');
-        else if (duplicates?.has(number)) report(target, 'Duplicate JSON key');
-        else binding.staves.set(Number(number), layer(target, record(staff)));
+        else binding.staves.set(Number(number), layer(target, record(staff), number));
       }
     }
     for (const [key, value] of Object.entries(generated)) {
       const rule = record(value);
-      if ((key !== 'chords' && key !== 'bass') || !rule || rule.role !== 'accompaniment' || rule.function !== key
-        || rule.visible === true || rule.print === true || !Object.entries(rule).every(validField)) {
-        report('generated/' + key, 'Invalid generated binding');
-      } else result.generated.set(key, rule);
+      const known = key === 'chords' || key === 'bass';
+      if (known && rule?.role === 'accompaniment' && rule.function === key && rule.visible !== true
+        && rule.print !== true && Object.entries(rule).every(validField)) {
+        result.generated.set(key, rule);
+      } else {
+        diagnostics.push({ origin: 'generation', target: 'generated/' + key, reason: 'Invalid generated binding' });
+        if (known) result.generated.set(key, null);
+      }
     }
     return result;
   } catch {

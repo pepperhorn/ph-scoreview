@@ -63,6 +63,18 @@ describe('MusicXML role identity and label inference', () => {
     expect(readerPartsInfo(read(reordered)).map(p => p.id)).toEqual(result.tracks.map(t => t.id));
   });
 
+  it('cleans the base label before numbering and resolves each field across all five layers', () => {
+    const embedded = '{"version":1,"role":"guide","gain":90,"staves":{"2":{"role":"melody","gain":60,"mixer":false}}}';
+    const text = xml(['Piano [ACC]'], metadata(field(embedded)))
+      .replace(note, note + note.replace('</note>', '<staff>2</staff></note>'));
+    const original = resolve(text);
+    expect(original.tracks.map(t => [t.name, t.role, t.gain])).toEqual([['Piano', 'guide', 90], ['Piano · 2', 'melody', 60]]);
+    const part = { role: 'accompaniment', gain: 45, visible: true };
+    const changed = resolve(text, { host: host({ P1: { ...part, staves: { 2: { visible: false } } } }) });
+    expect(changed.tracks[1]).toMatchObject({ role: 'accompaniment', gain: 45, mixer: false, visible: false, mute: false });
+    expect(changed.tracks[0]).toMatchObject({ role: 'accompaniment', gain: 45, mixer: true, visible: true, mute: false });
+  });
+
   it('rejects synthetic, duplicate, missing, filtered and stale targets without binding another Piano', () => {
     const text = xml(['Piano', 'Piano']);
     const patch = { host: host({ P1: { role: 'reference' }, P2: { role: 'melody' } }), generate: both };
@@ -81,6 +93,18 @@ describe('MusicXML role identity and label inference', () => {
       expect(result.tracks.some(t => t.id.startsWith('backing:'))).toBe(false);
     }
     expect(resolve(text, { host: host({ P1: { staves: { 2: { role: 'reference' } } } }) }).diagnostics[0].target).toBe('P1/2');
+  });
+
+  it('detects duplicate timewise parts before conversion but accepts successive measures', () => {
+    const part = '<part id="A-B">' + note + '</part>';
+    const measure = (body: string) => '<measure>' + body + '</measure>';
+    const score = (body: string) => '<score-timewise><part-list><score-part id="A-B"><part-name>Student</part-name>'
+      + '</score-part></part-list>' + body + '</score-timewise>';
+    const patch = { host: host({ 'A-B': { role: 'melody' } }), generate: both };
+    expect(resolve(score(measure(part) + measure(part)), patch).sounding).toEqual(['A-B-1', 'backing:chords', 'backing:bass']);
+    const duplicate = resolve(score(measure(part + part)), patch);
+    expect(duplicate.diagnostics).toContainEqual({ origin: 'source', target: 'A-B', reason: 'Ambiguous part ID' });
+    expect(duplicate.sounding).toEqual(['A-B-1']);
   });
 
   it('infers a clean choir separately and retains explicit MIDI and channel 10 overrides', () => {
@@ -167,6 +191,17 @@ describe('Part Roles v1 wire format', () => {
     const once = field('{&quot;version&quot;:1,&quot;role&quot;:&quot;guide&quot;}');
     expect(resolve(xml(['Tutor'], metadata(once))).tracks[0].role).toBe('guide');
     expect(resolve(xml(['Tutor'], metadata(once.replaceAll('&quot;', '&amp;quot;')))).diagnostics[0].reason).toBe('Invalid JSON');
+  });
+
+  it('discards a duplicate gain without losing an unambiguous silence instruction', () => {
+    const bad = '"role":"reference","gain":40,"g\\u0061in":90';
+    for (const payload of ['{"version":1,' + bad + '}', '{"version":1,"staves":{"1":{' + bad + '}}}']) {
+      const result = resolve(xml(['Chart', 'Melody'], metadata(field(payload))));
+      expect(result.diagnostics[0].reason).toBe('Duplicate JSON key');
+      expect(result.sounding).toEqual(['P2-1']);
+      expect(result.mixer).toEqual(['P2-1']);
+      expect(result.tracks[0].gain).toBe(100);
+    }
   });
 });
 
@@ -255,7 +290,7 @@ describe('Independent owners, mix and practice', () => {
     const text = xml(['Guitar [ACC]', 'Chart [REF]', 'Teacher [GUIDE]']);
     const student = { partId: 'P1' };
     for (const targets of [[], [student, student], [student, { ...student, staff: 1 }], [student, { partId: 'lost' }],
-      [{ ...student, staff: 0 }], [{ partId: 'P2' }], [{ partId: 'P3' }]]) {
+      [{ ...student, staff: 0 }], [{ partId: 'P2' }], [{ partId: 'P3' }], [Object.create(student)], [{ ...student, staffNumber: 1 }]]) {
       const result = resolve(text, { practice: { targets } });
       expect(result.diagnostics[0].origin).toBe('practice');
       expect(result.cursor).toBeUndefined();
