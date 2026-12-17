@@ -3,7 +3,7 @@ import { build, version as vite } from 'vite';
 import { chromium } from 'playwright-core';
 import { version as react } from 'react';
 import { createServer } from 'node:http';
-import { calibrate, digest, sha, sourceHashes, summary } from './component-load-calibration.mjs';
+import { calibrate, digest, paths, rounds, sha, sourceHashes, summary } from './component-load-calibration.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { availableParallelism, cpus, loadavg, release } from 'node:os';
@@ -15,14 +15,13 @@ const mode = process.argv[2] || 'baseline';
 if (!['baseline', 'smoke', 'stale', 'seek', 'trace', 'lifecycle', 'profiles', 'aa', 'faint', 'covered', 'preload'].includes(mode)) throw new Error('unknown mode');
 const url = 'http://127.0.0.1:5561/component-load.html';
 const timeout = 15000;
-const paths = ['cold', 'keyed', 'same'];
 const viewports = { desktop: { width: 1280, height: 820 }, phone: { width: 390, height: 844 } };
 const controls = {
   faint: '.score-stage { opacity: .03 !important }',
   covered: '.reader-area::after { content: ""; position: fixed; inset: 0; background: white; z-index: 999999; pointer-events: none }',
 };
 const available = availableParallelism();
-const load = () => loadavg()[0] / available;
+const relativeLoad = () => loadavg()[0] / available;
 const dirty = () => execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trimEnd();
 const initialDirty = dirty();
 const hashes = await sourceHashes();
@@ -67,7 +66,7 @@ const server = createServer((request, response) => {
 await new Promise(resolve => server.listen(5561, '127.0.0.1', resolve));
 const report = {
   mode, vite, react, head, dirty: initialDirty, rebuilt: mode === 'aa', hashes, available,
-  profile: 'ephemeral', transport: 'loopback HTTP uncompressed max-age=3600', hostAssets: [...hostAssets],
+  profile: mode === 'profiles' ? 'see individual traces' : 'ephemeral', transport: 'loopback HTTP uncompressed max-age=3600', hostAssets: [...hostAssets],
   started: new Date(), node: process.version, kernel: release(),
   cpu: cpus()[0].model, cores: cpus().length, load: loadavg(), viewports, timeout,
   fixtures: songs.map(({ title, xml }) => [title, sha(xml)]),
@@ -97,7 +96,7 @@ async function run(device, path, order, control, persistent = false) {
       const next = songs[index];
       phase = next.title;
       const point = await page.evaluate(args => window.begin(args), {
-        next, keyed: path === 'keyed', control: index === 4 ? undefined : control,
+        next, hostAssets: report.hostAssets, keyed: path === 'keyed', control: index === 4 ? undefined : control,
         timeout: control === 'stale' && index !== 4 ? 2000 : timeout,
       });
       await page.mouse.click(point.x, point.y);
@@ -136,18 +135,20 @@ async function runPath(device, path, order) {
   } else await run(device, path, order);
 }
 
+const songOrder = round => [0, 1, 2, 3].map(i => (round + i) % 4);
+
 async function matchedRounds() {
   report.arms = [];
-  for (let round = 0; round < 5; round++) {
-    const order = [0, 1, 2, 3].map(i => (round + i) % 4);
+  for (let round = 0; round < rounds; round++) {
+    const order = songOrder(round);
     for (const path of paths) {
       for (const label of round % 2 ? 'BA' : 'AB') {
-        const before = load();
+        const before = relativeLoad();
         served.clear();
         await runPath('desktop', path, order);
         const js = digest(served);
         hashes.servedJS ??= js;
-        report.arms.push({ round, label, path, before, after: load(), js, trials: report.trials.splice(0) });
+        report.arms.push({ round, label, path, before, after: relativeLoad(), js, trials: report.trials.splice(0) });
         console.error(round, label, path, report.arms.at(-1).after);
       }
     }
@@ -201,9 +202,9 @@ try {
     await run('desktop', 'same', [0], mode);
   } else {
     for (const device of Object.keys(viewports)) {
-      const rounds = device === 'desktop' && mode === 'baseline' ? 5 : 1;
-      for (let round = 0; round < rounds; round++) {
-        const order = [0, 1, 2, 3].map(i => (round + i) % 4);
+      const count = device === 'desktop' && mode === 'baseline' ? rounds : 1;
+      for (let round = 0; round < count; round++) {
+        const order = songOrder(round);
         for (const path of paths) {
           await runPath(device, path, order);
           const load = loadavg()[0];
@@ -221,8 +222,13 @@ try {
   if (mode === 'baseline' || mode === 'smoke') report.counts = {
     planned: mode === 'baseline' ? 72 : 24, completed: report.trials.length, failed: report.failures.length,
   };
+  if (mode === 'aa') report.counts = {
+    planned: rounds * paths.length * 2 * 4, completed: report.arms.reduce((sum, arm) => sum + arm.trials.length, 0),
+    failed: report.failures.length,
+  };
   report.summary = {};
   for (const device of Object.keys(viewports)) for (const path of paths) {
+    if (diagnostics) continue;
     const rows = report.trials.filter(t => t.device === device && t.path === path);
     if (!rows.length) continue;
     const bySong = Object.fromEntries(songs.slice(0, 4).map(({ title }) =>

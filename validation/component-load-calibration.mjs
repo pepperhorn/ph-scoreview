@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
+export const paths = ['cold', 'keyed', 'same'];
+export const rounds = 5;
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 export const digest = entries => sha(JSON.stringify([...entries].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
 
@@ -27,16 +29,16 @@ export function calibrate(report, titles) {
     throw new Error('requires interleaved A/A with provenance');
   }
   const reasons = new Set();
-  if (report.dirty.length || !report.rebuilt) reasons.add('unverified build');
-  if (report.failures.length || report.arms.length !== 30) reasons.add('incomplete or failed trials');
+  if (report.dirty !== '' || report.rebuilt !== true) reasons.add('unverified build');
+  if (report.failures.length || report.arms.length !== rounds * paths.length * 2) reasons.add('incomplete or failed trials');
   const ratios = {};
-  for (const [p, path] of ['cold', 'keyed', 'same'].entries()) {
+  for (const [p, path] of paths.entries()) {
     const groups = { A: [], B: [] };
-    for (let round = 0; round < 5; round++) {
+    for (let round = 0; round < rounds; round++) {
       const order = round % 2 ? 'BA' : 'AB';
       const expected = titles.map((_, i) => titles[(round + i) % titles.length]);
       for (let i = 0; i < 2; i++) {
-        const arm = report.arms[(round * 3 + p) * 2 + i];
+        const arm = report.arms[(round * paths.length + p) * 2 + i];
         if (!arm || arm.label !== order[i] || arm.round !== round || arm.path !== path ||
             arm.trials.length !== expected.length || arm.trials.some((row, j) =>
               row.device !== 'desktop' || row.path !== path || row.song !== expected[j] || !Number.isFinite(row.end) || row.end <= 0)) {
@@ -44,12 +46,12 @@ export function calibrate(report, titles) {
           continue;
         }
         if (arm.js !== report.hashes.servedJS || !arm.js) reasons.add('served JS mismatch');
-        if (!(arm.before <= 0.75 && arm.after <= 0.75)) reasons.add('load above ceiling');
+        if (![arm.before, arm.after].every(value => Number.isFinite(value) && value >= 0 && value <= 0.75)) reasons.add('load above ceiling');
         groups[arm.label].push(...arm.trials);
       }
     }
     const a = summary(groups.A), b = summary(groups.B);
-    if (a?.n !== 20 || b?.n !== 20) continue;
+    if (a?.n !== rounds * titles.length || b?.n !== rounds * titles.length) continue;
     const median = b.median / a.median, p95 = b.p95 / a.p95;
     ratios[path] = { a, b, median, p95 };
     if ([median, p95].some(r => r < 0.9 || r > 1.1)) reasons.add(path + ' A/A drift');

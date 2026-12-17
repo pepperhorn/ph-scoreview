@@ -49,7 +49,7 @@ function fullyShown(heads) {
       if (style.opacity !== '1' || style.filter.includes('opacity(') || style.visibility !== 'visible') return false;
       for (const animation of node.getAnimations()) {
         if (animation.playState === 'finished') continue;
-        if (animation.effect.getKeyframes().some(key => 'opacity' in key || 'transform' in key)) return false;
+        if (animation.effect.getKeyframes().some(key => ['opacity', 'transform', 'scale', 'rotate', 'translate'].some(name => name in key))) return false;
       }
     }
   }
@@ -90,13 +90,15 @@ function checkCallbacks() {
   assert(ready.length === 1 && ready[0].title === song.title && ready[0].measures === song.measures, 'wrong or duplicate onReady');
   assert(listeners.size === 1 && window.__pepperscoreVerovioChannels === 1, 'expected one clock and channel');
 }
-window.begin = async ({ next, keyed, control, timeout }) => {
+window.begin = async ({ next, hostAssets, keyed, control, timeout }) => {
   song = next;
   ready = [];
   seeks = [];
   marks = {};
   start = performance.now();
   if (!PepperScore) {
+    const early = performance.getEntriesByType('resource').find(entry => !hostAssets.includes(new URL(entry.name).pathname));
+    assert(!early, 'unexpected pre-clock resource: ' + early?.name);
     [{ PepperScore }] = await Promise.all([import('pepperscore'), import('pepperscore/style.css')]);
   }
   marks.mount = elapsed();
