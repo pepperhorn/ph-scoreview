@@ -11,6 +11,7 @@ Next ID: 0035
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0034-roles | Part Roles extension to 0034 | planned | lead: request updated plan review | lead | | | | | specs/0034-part-roles.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-first-songs--firstsongs-to-lead.md | 2026-12-17 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
 | 0034 | Timed harmony, backing and chord references | dispatched | child node:delegated-task:command%3Amcp%3A78f10eaf-560a-4c31-b76f-78ecb5bae7ce%3Adelegate-task%3A0034-t1-impl-r1 | codex/gpt-6.3-astra | orch/0034-t1-held-harmony | | T3 | thread:delegated-task:command%3Amcp%3A78f10eaf-560a-4c31-b76f-78ecb5bae7ce%3Adelegate-task%3A0034-t1-impl-r1 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-t1-held-harmony--lead-to-codex.md | 2026-12-17 |
 | 0033 | [quick] Release pepperscore 0.6.0 | merged | human: t3box owns npm publication and registry readback | codex/gpt-6.1-sol | orch/0033-release-0-6-0 | https://github.com/pepperhorn/ph-scoreview/pull/101 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-6b110684-a6d17c9a4e62ce41 | thread:delegated-task:command%3Amcp%3Afd821176-17cd-4e65-a4b2-f73f95d56378%3Adelegate-task%3A0033-release-060-impl-r1 | | | handoffs/2026-12-17-0033-release-0-6-0--codex-to-lead.md | 2026-12-17 |
@@ -120,6 +121,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-17 0034 planned amendment — approved Part Roles direction. T8 resolution after T2 before T3. Private T1 unchanged under original dispatch, new contract requires review before further dispatch. Per-part MusicXML 4.0 XSD probe passed, reversed order rejected.
 2026-12-17 0034 dispatched — T1 running as node:delegated-task:command%3Amcp%3A78f10eaf-560a-4c31-b76f-78ecb5bae7ce%3Adelegate-task%3A0034-t1-impl-r1 on dispatch commit 027e484.
 2026-12-17 0034 dispatched — T1 held harmony and silent reference, port 5541, arch route.
 2026-12-17 0034 planned — round 2 APPROVED by Anthropic for OpenAI plan at 849f1f34e0cf29f94738842270701153090cbb22 blob 7fc48dd6e74caeca9dde3aa5ac7a889df917cf36. Accepted all four minor findings. T1 and T2 record fixture registers, T3 presents ukulele and LH limits for approval. T1 uses private sustain and checks both public entries. T3 presents shapes and frames too, T5 and T6 repeat declaration comparison. T7 owns packed typed host under validation/harmony*.

@@ -6,9 +6,11 @@
 
 ## Approach
 
+[Part Roles v1](../specs/0034-part-roles.md) governs AC9. T1 and T2 remain the approved private proof and timing work. Their generated chord and bass keys are internal, mapped to tagged generated identities by T8. Neither exposes a competing role API. Only T8 onward consumes role metadata.
+
 In packages/pepperscore/src (S), lib/notation/musicxml-source.ts:425–427,485 currently indexes symbols by note onset. Return a separate harmony result alongside playback, including explicit silence. Forward it in bounded messages through import.worker.ts and import-protocol.ts into import.ts before completion. Retain it by score identity across deferred timeline loading and exercise both worker and direct reads. Keep Score and the frozen parser oracle unchanged. Preserve existing symbol behaviour. Use lib/playback/fraction.ts and roadmap.ts for exact written and unfolded positions. Each source event carries stable identity, revision, staff, rational position, rooted quality, alterations, spelling and bass. Map each performance visit to its source. Keep separate authored changes for labels and overrides even when identical adjacent sound spans coalesce. Split on resolved pitch change or silence. Compute seconds via existing tempo mapping.
 
-PepperScore.tsx:513–576,1503,1989 derives play parts and timeline from visible score and draws mixer rows from reader parts. Keep those defaults. Project backing into a separate transport input with stable role IDs. Project a display-only staff before engraving, outside the source and cursor timeline. Do not feed synthetic staves back through import, inference or staff discovery. Bind matching authored parts once and deduplicate TAB. External clock gets data and mix callbacks only. Gate async work by score/key generation. Separate visible layout invalidation from audio invalidation.
+PepperScore.tsx:513–576,1503,1989 derives play parts and timeline from visible score and draws mixer rows from reader parts. Keep those defaults. Project backing into a separate transport input with stable track IDs. Project a display-only staff before engraving, outside the source and cursor timeline. Do not feed synthetic staves back through import, inference or staff discovery. Bind matching authored parts once and deduplicate TAB. External clock gets data and mix callbacks only. Gate async work by score/key generation. Separate visible layout invalidation from audio invalidation.
 
 Reuse 0013 TAB, instrument switching, spelling and phrase range fitting. Check 0031 overlap on parser, timeline and reader before each task, never take its uncommitted edits. Keep 0032 follow and 0033 release metadata intact. No open PR at intake. References checked locally include PepperHorn-Group/chordee cc01080 (strip/inline and audition behaviour), BeCreative 9f8f3c3 and Chordl fb1c126 (cards 0.3.0 and guitar 0.3.1). faces.ts:171,202 uses distinct guitarPositionFor and top3ShapeFor. Neither proves the introductory crosswalk. Consume versioned resolved records, with reference-derived test vectors and provenance. No dependency, infrastructure or consumer changes.
 
@@ -34,12 +36,19 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 - **Acceptance** AC2, piano portion of AC5, timing fixtures of AC8. Expand pickup, offset, divisions, repeats/endings, ties across bars, exact mid-bar rests and tempo map. Seek restores each role once, written repeats and backward host seeks release the previous visit, old asynchronous loads cannot revive stopped voices. Load optional backing voices independently. Report a failed backing load and preserve melody plus surviving roles. Unsupported qualities diagnose rather than simplify.
 - **Verify** `npm run test:harmony && npm run test:api && npm run test:clock && npm run test:audio && npm run test:transpose`. Repeat the declaration comparison. Fail one backing load, assert audible melody and no stale recovery. Compare equivalent pulse times, seek across tempo and repeat changes, stop while loading and assert no stale output. Negative control disables cancellation.
 
-### T3 — Reader options, mixer, authored roles and host clock
+### T8 — Part Roles v1 import and resolution foundation
 
-- **Depends on** T2 · **Kind** arch · **Risk** high
-- **Owns** T2 source and validation paths plus S/{index,audio}.ts, S/styles.css, S/lib/{prefs,part-controls,skin}.ts, validation/api.mjs, S/components/DrawerControls.tsx, packages/pepperscore/README.md
-- **Acceptance** AC3. Keep mix in memory with host-controlled restoration, without touching file-state or its schema. Include the twelve accompaniment profile IDs, including ukulele, in the T3 contract. Present proposed public types and normal/disabled compatibility evidence for human API approval. Use explicit bindings and suppress duplicate authored or ambiguous tracks. Exercise real minimal and full reader, host changes of key and edition, hidden-to-arranged transitions, clamped gains, independent mute and external callback delivery. Preserve authored LH when automatic backing is skipped.
-- **Verify** `node validation/harmony.mjs && npm run test:api && npm run test:clock-contract && npm run test:clock-embed && npm run test:playback-follow`. Negative control counts an extra TAB attack. Verify no native attack under external clock and stable gains after redraw.
+- **Depends on** T2 · **Kind** arch · **Risk** high. Inserted before T3 to preserve existing task IDs.
+- **Owns** T2 source and validation paths plus S/lib/part-roles/** and validation/fixtures/harmony/**. No package entry exports or frozen oracle changes.
+- **Acceptance** AC9 R1–R2 and pure ownership cases from R3. Implement a single typed, version-checked rule decoder for host input, per-score-part JSON and generated bindings. Keep raw labels and metadata alongside worker results without changing legacy Score. Resolve source ID and staff via actual import mapping. Normalise markers, layer overrides, validate targets and deduplicate mirrors before deriving display, audio, print, mixer and cursor sets. Diagnostics and suppression must survive worker transfer. Test resolver privately before T3 supplies public options.
+- **Verify** npm run test:harmony && npm run test:parser-diff && npm run test:api && npm run test:clock. Include same raw fixture in direct and worker paths, MXL, split staves, metadata loss, ambiguous ownership and false/zero overrides. Compare base declarations. Offline XML check with locally resolved MusicXML 4.0 XSD and xmllint --nonet for both orders, record evidence before merge. Keep CI payload tests independent of network. Negative control swaps precedence and must fail the split-staff assertion.
+
+### T3 — Reader options, mixer, ensemble practice and host clock
+
+- **Depends on** T8 · **Kind** arch · **Risk** high
+- **Owns** T8 source and validation paths plus S/components/PdfOverlay.tsx, S/lib/pdf/**, S/lib/clock.ts, S/{index,audio}.ts, S/styles.css, S/lib/{prefs,part-controls,skin}.ts, validation/api.mjs, S/components/DrawerControls.tsx, packages/pepperscore/README.md
+- **Acceptance** AC3 and AC9 R1–R4 integrated. Use the T8 resolver once for role-only and combined use. Apply clean labels to all surfaces, select print staves independently through PDF capture and expose validated identity mapping. Keep ensemble mix and current notes through practice transitions, report diagnostics to hosts. Present one full contract including role precedence, practice, all fields, shapes, frames, ukulele range and LH limits for human approval before merge. Keep mix in memory with host-controlled restoration, without touching file-state or its schema. Include the twelve accompaniment profile IDs, including ukulele, in the T3 contract. Present proposed public types and normal/disabled compatibility evidence for human API approval. Use explicit bindings and suppress duplicate authored or ambiguous tracks. Exercise real minimal and full reader, host changes of key and edition, hidden-to-arranged transitions, clamped gains, independent mute and external callback delivery. Preserve authored LH when automatic backing is skipped.
+- **Verify** `node validation/harmony.mjs && npm run test:api && npm run test:clock-contract && npm run test:clock-embed && npm run test:playback-follow`. Also run npm run test:pdf and npm run test:harmony. Inspect print output for hidden printable and visible nonprinting staves and verify both clocks through R4. Negative controls count an extra TAB attack and demonstrate a print selection leak. Verify no native attack under external clock and stable gains after redraw.
 
 ### T4 — Twelve profiles and written references
 
@@ -66,12 +75,14 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 
 - **Depends on** T6 · **Kind** impl · **Risk** high
 - **Owns** validation/harmony*, validation/fixtures/harmony/**, packages/pepperscore/README.md
-- **Acceptance** AC1–AC8 together. Confirm the T1 test:validation integration runs all accumulated harmony fixtures. Run all six named examples, twelve profiles, disabled legacy path, packed typed host, hidden/visible transitions, external clock, TAB plus notation and print. Document actual onReady IDs, failure diagnostics and per-arrangement host responsibilities. Any production gap returns to its owner.
+- **Acceptance** AC1–AC9 together. Put the packed typed host test under validation/harmony* including role-only and combined settings. Confirm the T1 test:validation integration runs all accumulated harmony fixtures. Run all six named examples, twelve profiles, disabled legacy path, packed typed host, hidden/visible transitions, external clock, TAB plus notation and print. Document actual onReady IDs, failure diagnostics and per-arrangement host responsibilities. Any production gap returns to its owner.
 - **Verify** whole item plus `npm run test:pack && npm run test:pdf:firefox && npm run test:pdf:webkit`. Deliberately drift one derived fixture and show regeneration check fails, then pass clean. Report device and consumer checks separately.
 
 ## Merge order
 
-T1 → T2 → T3 → T4 → T5 → T6 → T7. Independent cross-vendor plan approval precedes dispatch. Each code PR needs a fresh independent review, green checks and human merge authority under §5a when outside small auto-merge limits. No npm publication or deployment.
+T1 → T2 → T8 → T3 → T4 → T5 → T6 → T7. Independent cross-vendor plan approval precedes dispatch. Each code PR needs a fresh independent review, green checks and human merge authority under §5a when outside small auto-merge limits. No npm publication or deployment.
+
+T5 and T6 repeat the public declaration comparison against the approved T3 interface. T6 rechecks R3–R4 print projections with frames. T7 reruns the complete R1–R4 suite.
 
 ## Risks
 
