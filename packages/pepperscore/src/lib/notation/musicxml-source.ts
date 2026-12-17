@@ -7,6 +7,7 @@ import { localNameOf, scanXml, XmlElement, XmlError, XmlTreeBuilder, type XmlAtt
 import type { NoteMark, PedalChange, PlaybackMarks } from '../playback/source-marks';
 import { addFraction, compareFraction, divisionsFraction, formatFraction, fromNumber, ZERO } from '../playback/fraction';
 import { normalizeHarmony, type HarmonyEvent } from '../harmony/source';
+import { RoleCollector, type RoleSource } from '../part-roles/source';
 
 /**
  * Single-pass MusicXML reader (docs/specs/large-score-performance.md, Phase 2). One streaming pass over the source
@@ -34,6 +35,7 @@ export type MusicXmlRead = {
   diagnostics: SourceDiagnostic[];
   playback: PlaybackMarks;
   harmony: HarmonyEvent[];
+  roles?: RoleSource;
 };
 
 const FAMILIES: Record<string, string[]> = {
@@ -133,7 +135,7 @@ function expandEntities(markup: string, entities: Readonly<Record<string, string
  * found only in measures), each holding every measure's content for that part. Matches the former DOM conversion
  * (element children only; measures without a number get their position).
  */
-export function timewiseToPartwise(text: string): { text: string; inventory: FeatureInventory } {
+export function timewiseToPartwise(text: string, duplicateIds?: Set<string>): { text: string; inventory: FeatureInventory } {
   const names = new Map<string, number>();
   type Measure = { attributes: string; parts: { id: string | null; content: string[] }[] };
   let rootAttributes = '';
@@ -167,6 +169,14 @@ export function timewiseToPartwise(text: string): { text: string; inventory: Fea
   });
   const rootLocal = localNameOf(root);
   if (rootLocal !== 'score-timewise') return { text, inventory: inventoryFromCounts(names, rootLocal) };
+  // The conversion keeps only one occurrence per ID per measure.
+  if (duplicateIds) for (const measure of measures) {
+    const seen = new Set<string>();
+    for (const { id } of measure.parts) if (id) {
+      if (seen.has(id)) duplicateIds.add(id);
+      seen.add(id);
+    }
+  }
   const ids = [...new Set([...listedIds, ...measures.flatMap(measure => measure.parts.map(part => part.id).filter((id): id is string => Boolean(id)))])];
   const out: string[] = [`<score-partwise${rootAttributes}>`, ...header];
   for (const id of ids) {
@@ -274,17 +284,18 @@ class LateHeader extends Error {}
  * Read a MusicXML document (partwise or timewise text) in one pass. Throws 'This file is not valid XML.' or
  * 'This file is not a MusicXML score.' like the former DOM importer.
  */
-export function readMusicXml(text: string): MusicXmlRead {
+export function readMusicXml(text: string, collectRoles = false): MusicXmlRead {
   const name = rootElementName(text);
+  const duplicateIds = collectRoles ? new Set<string>() : undefined;
   let source = text;
   let inventory: FeatureInventory | undefined;
   if (!name || localNameOf(name) === 'score-timewise') {
-    const converted = timewiseToPartwise(text);
+    const converted = timewiseToPartwise(text, duplicateIds);
     source = converted.text;
     inventory = converted.inventory;
   }
   source = normalizeOctaveClefs(source);
-  try { return readPartwise(source, inventory); }
+  try { return readPartwise(source, inventory, duplicateIds); }
   catch (error) {
     if (!(error instanceof LateHeader)) throw error;
     // An out-of-order header: read it first, then read the document again with it known from the start.
@@ -296,14 +307,15 @@ export function readMusicXml(text: string): MusicXmlRead {
       endElement: () => { depth--; const done = builder.close(); if (done && !prelude.has(done.localName)) prelude.set(done.localName, done); },
       text: value => builder.text(value),
     });
-    return readPartwise(source, inventory, prelude);
+    return readPartwise(source, inventory, duplicateIds, prelude);
   }
 }
 
 type Frame = { local: string; start: number; kind: 'root' | 'top' | 'part' | 'measure' | 'part-other' | 'inner' | 'skip'; captured: boolean; childCount: number; onlyMultiRest: boolean };
 type Edit = { start: number; end: number; text: string };
 
-function readPartwise(text: string, timewiseInventory: FeatureInventory | undefined, prelude?: Map<string, XmlElement>): MusicXmlRead {
+function readPartwise(text: string, timewiseInventory: FeatureInventory | undefined, duplicateIds?: Set<string>, prelude?: Map<string, XmlElement>): MusicXmlRead {
+  const roles = duplicateIds && new RoleCollector(duplicateIds);
   const names = new Map<string, number>();
   const stack: Frame[] = [];
   const edits: Edit[] = [];
@@ -358,6 +370,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       const defaults = header('defaults');
       concertScore = Boolean(defaults ? child(defaults, 'concert-score') : header('concert-score'));
       const list = header('part-list');
+      roles?.definitionsFrom(list);
       scoreParts = new Map((list ? children(list, 'score-part') : []).map(p => [p.getAttribute('id'), p]));
       partNames = new Map([...scoreParts].map(([id, p]) => [id, value(p, 'part-name')]));
     }
@@ -458,6 +471,10 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
           })),
         });
       }
+      if (roles && (item.localName === 'note' || item.localName === 'direction')) {
+        const staff = child(item, 'staff');
+        if (staff) roles.checkStaff(id, staff);
+      }
       if (item.localName === 'direction') {
         const sound = child(item, 'sound');
         const metronome = child(item, 'direction-type') && child(child(item, 'direction-type')!, 'metronome');
@@ -547,7 +564,8 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     // Instrument fields depend on an <unpitched> anywhere in the part, known only now.
     const fields = instrumentFields(state);
     for (const staffPart of state.staffMap.values()) Object.assign(staffPart, fields);
-    parts.push(...Array.from(state.staffMap.values()).sort((a, b) => Number(a.id.split('-').pop()) - Number(b.id.split('-').pop())));
+    roles?.add(state.element, state.id, state.staffMap);
+    parts.push(...Array.from(state.staffMap).sort(([a], [b]) => a - b).map(([, staff]) => staff));
     playback.pedals.end();
     part = undefined;
   };
@@ -654,6 +672,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     || (soundingSources.has(sourcePart(p)) && (direction.symbols?.length || direction.wedge || direction.soundDynamics !== undefined))));
   const playableParts = parts.filter(p => sounding(p) || shapesPlayback(p));
   const score = linkTabParts(normalizedScore({ title, subtitle, composer, credits: otherCredits, source: 'MusicXML', tempo, beats, beatType, key, ...(keyMode ? { keyMode } : {}), parts: playableParts.length ? playableParts : parts }));
+  const roleSource = roles?.finish(score);
   resolveChoirNames(score);
   // Navigation is read once from the first source part and shared by every staff.
   const measureCount = score.parts[0].measures.length;
@@ -675,6 +694,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     diagnostics: [...new Set(notes)].map(message => ({ feature: 'navigation', status: 'unsupported', location: '/', message })),
     playback: playback.result(),
     harmony: normalizeHarmony(score, harmony),
+    ...(roleSource && { roles: roleSource }),
   };
 }
 

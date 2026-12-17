@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list>
+    <score-part id="P1">
+      <identification>
+        <miscellaneous>
+          <miscellaneous-field name="edition">Étude &amp; variations &lt;1&gt;</miscellaneous-field>
+          <miscellaneous-field name="pepperscore.partRoles">{"version":1,"role":"melody","staves":{"2":{"role":"accompaniment","function":"chords"}}}</miscellaneous-field>
+        </miscellaneous>
+      </identification>
+      <part-name>Piano</part-name>
+    </score-part>
+    <score-part id="A-B">
+      <identification>
+        <miscellaneous>
+          <miscellaneous-field name="pepperscore.partRoles">{"version":1,"role":"guide","function":"melody","gain":60}</miscellaneous-field>
+        </miscellaneous>
+      </identification>
+      <part-name>Teacher [GUIDE]</part-name>
+    </score-part>
+    <score-part id="P3">
+      <identification>
+        <miscellaneous>
+          <miscellaneous-field name="pepperscore.partRoles">{"version":1,"role":"reference"}</miscellaneous-field>
+        </miscellaneous>
+      </identification>
+      <part-name>Chord Reference</part-name>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <staves>2</staves>
+        <clef number="1"><sign>G</sign><line>2</line></clef>
+        <clef number="2"><sign>F</sign><line>4</line></clef>
+      </attributes>
+      <harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type><staff>1</staff></note>
+      <backup><duration>4</duration></backup>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>whole</type><staff>2</staff></note>
+    </measure>
+  </part>
+  <part id="A-B">
+    <measure number="1">
+      <attributes><divisions>1</divisions></attributes>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+  <part id="P3">
+    <measure number="1">
+      <attributes><divisions>1</divisions></attributes>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    </measure>
+  </part>
+</score-partwise>

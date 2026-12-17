@@ -8,6 +8,7 @@ import { extractMxlScore, formatMb, MAX_SCORE_FILE_BYTES } from './mxl';
 import type { ImportReply, ImportRequest } from './import-protocol';
 import { registerBaseTimeline, type BaseTimeline } from './playback/timeline';
 import { registerHarmony, type HarmonyEvent } from './harmony/source';
+import { registerRoles, type RoleSource } from './part-roles/source';
 
 import { resolveChoirNames } from './tab/string-instruments';
 
@@ -26,11 +27,12 @@ const empty = (index: number, beats: number): Measure => ({ index, beats, notes:
  * Read MusicXML text on the calling thread (small sources: tests, the musicXml prop fallback). Files are read by the
  * import worker instead (importScoreFile). Both use the same single-pass streaming reader.
  */
-export function parseMusicXml(text: string): Score {
-  const read = readMusicXml(text);
+export function parseMusicXml(text: string, collectRoles = false): Score {
+  const read = readMusicXml(text, collectRoles);
   const score = read.score;
   score.document = makeSourceDocument({ format: 'musicxml', engravingFormat: 'musicxml', originalText: text, engravingText: read.engravingText, identity: identityForScore(score), inventory: read.inventory, diagnostics: read.diagnostics });
   registerHarmony(score.document, read.harmony);
+  registerRoles(score.document, read.roles);
   return score;
 }
 
@@ -588,6 +590,7 @@ function runImport(request: ImportRequest, file: File | undefined, channel: numb
   const result = new Promise<WorkerResult>((resolve, reject) => { resolveResult = resolve; rejectResult = reject; });
   let timeline: { resolve: (timeline: BaseTimeline) => void; reject: (error: Error) => void; value?: BaseTimeline } | undefined;
   let score: Score | undefined;
+  let roles: RoleSource | undefined;
   const harmony: HarmonyEvent[] = [];
   let hash: string | undefined, size: number | undefined;
   const identity = new IdentityBuilder();
@@ -599,7 +602,7 @@ function runImport(request: ImportRequest, file: File | undefined, channel: numb
     switch (data.kind) {
       case 'source': hash = data.sha256; size = data.size; resolveHash(data.sha256); break;
       case 'bytes': stop(); resolveResult({ kind: 'bytes', bytes: new Uint8Array(data.bytes) }); break;
-      case 'head': score = data.score; score.parts.forEach(part => identity.part(part)); break;
+      case 'head': score = data.score; roles = data.roles; score.parts.forEach(part => identity.part(part)); break;
       case 'measures': {
         const measures = score!.parts[data.part].measures;
         for (const measure of data.measures) measures.push(measure);
@@ -621,6 +624,7 @@ function runImport(request: ImportRequest, file: File | undefined, channel: numb
         });
         score!.document = document;
         registerHarmony(document, harmony);
+        registerRoles(document, roles);
         const built = new Promise<BaseTimeline>((resolve, reject) => { timeline = { resolve, reject }; });
         // A timeline that never arrives is built on demand instead (baseTimelineFor).
         built.catch(() => {});
@@ -655,13 +659,13 @@ export type ScoreImport = { source: Promise<FileSource>; score: Promise<Score> }
  * ABC and MIDI are small and are read here from the bytes the worker hands back. `channel` is the reader's (see
  * verovio-runtime openVerovioChannel): a newer import only supersedes imports on the same channel.
  */
-export function importScoreFile(file: File, channel = 0): ScoreImport {
+export function importScoreFile(file: File, channel = 0, collectRoles = false): ScoreImport {
   if (file.size > MAX_SCORE_FILE_BYTES) {
     const error = Promise.reject(new Error(`This file is ${formatMb(file.size)}; scores up to ${formatMb(MAX_SCORE_FILE_BYTES)} can be opened.`));
     error.catch(() => {});
     return { source: error as Promise<never>, score: error as Promise<never> };
   }
-  const job = runImport({ kind: 'file', file }, file, channel);
+  const job = runImport({ kind: 'file', file, collectRoles }, file, channel);
   const score = job.result.then(async result => {
     if (result.kind === 'score') return result.score;
     return readOnMainThread(file, result.bytes, await job.sha256);
@@ -689,8 +693,8 @@ export function importFile(file: File): Promise<Score> {
  * source identity (the same as file-state.ts textSource, without hashing on the main thread). Superseded only by a
  * newer import on the same `channel`.
  */
-export function importMusicXmlText(text: string, name = 'MusicXML', channel = 0): ScoreImport {
-  const job = runImport({ kind: 'text', text }, undefined, channel);
+export function importMusicXmlText(text: string, name = 'MusicXML', channel = 0, collectRoles = false): ScoreImport {
+  const job = runImport({ kind: 'text', text, collectRoles }, undefined, channel);
   return handled({
     source: job.sha256.then(async sha256 => ({ name, size: (await job.size) ?? 0, sha256, format: 'musicxml' })),
     score: job.result.then(result => { if (result.kind !== 'score') throw new Error('This file is not a MusicXML score.'); return result.score; }),
