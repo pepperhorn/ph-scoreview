@@ -4,12 +4,14 @@ import { join, relative } from 'node:path';
 
 export const paths = ['cold', 'keyed', 'same'];
 export const rounds = 5;
+export const songOrder = round => [0, 1, 2, 3].map(i => (round + i) % 4);
 export const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 export const digest = entries => sha(JSON.stringify([...entries].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)));
 
-export async function sourceHashes() {
+export async function sourceHashes(paired = false) {
   const dist = 'packages/pepperscore/dist';
-  const paths = (await readdir('validation')).filter(name => /^component-load.*\.(m?js|html)$/.test(name));
+  const paths = (await readdir('validation')).filter(name =>
+    /^component-load.*\.(m?js|html)$/.test(name) || (paired && /^component-pair.*\.mjs$/.test(name)));
   const hashFiles = async (dir, names) => Promise.all(names.map(async name => [name, sha(await readFile(dir + '/' + name))]));
   const files = await readdir(dist, { recursive: true, withFileTypes: true });
   const built = files.filter(file => file.isFile()).map(file => relative(dist, join(file.parentPath, file.name)));

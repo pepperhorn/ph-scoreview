@@ -55,6 +55,12 @@ function fullyShown(heads) {
   }
   return true;
 }
+// Hit testing ignores pointer-transparent siblings and pseudo-elements.
+// Check the whole document for active fades, including during the click.
+function fading() {
+  return document.getAnimations().some(animation => animation.playState !== 'finished' &&
+    animation.effect.getKeyframes().some(key => 'opacity' in key));
+}
 function geometry() {
   const svg = document.querySelector('.score-system[data-system="0"] svg');
   if (!svg || document.querySelectorAll('.score-system[data-system="0"] svg[data-music-font]').length !== 1) return;
@@ -66,7 +72,7 @@ function geometry() {
   const style = getComputedStyle(content);
   if (!visible(heads[0]) || content.classList.contains('is-painting')) return;
   marks.visible ??= elapsed();
-  if (style.transform !== 'none' || content.getAnimations().length || !fullyShown(heads)) return;
+  if (style.transform !== 'none' || content.getAnimations().length || !fullyShown(heads) || fading()) return;
   const fonts = [...document.fonts];
   if (document.fonts.status !== 'loaded' || fonts.some(face => face.status === 'error') ||
       !fonts.some(face => face.family === 'Bravura' && face.status === 'loaded') || svg.dataset.musicFont !== 'Bravura') return;
@@ -107,7 +113,15 @@ window.begin = async ({ next, hostAssets, keyed, control, timeout }) => {
   while (elapsed() < timeout) {
     await frame();
     assert(!errors.length, errors.join(', '));
-    const current = geometry();
+    let current = geometry();
+    if (control === 'fade' && current && marks.cover === undefined) {
+      const style = document.createElement('style');
+      style.textContent = '@keyframes veil { from { opacity: 1 } to { opacity: 0 } } .reader-area::after { content:""; position:fixed; inset:0; background:white; z-index:999999; pointer-events:none; animation:veil 120ms linear forwards }';
+      document.head.append(style);
+      marks.cover = elapsed();
+      assert(fading(), 'missing fade control');
+      current = geometry();
+    }
     if (current && current === previous && ready.length) {
       checkCallbacks();
       assert(!document.querySelector('.playback-line,.reader-note.is-playing'), 'stale cursor');
@@ -116,6 +130,11 @@ window.begin = async ({ next, hostAssets, keyed, control, timeout }) => {
       assert(document.elementFromPoint(x, y)?.closest('.reader-note') === target.closest('.reader-note'), 'blocked note');
       layout = current;
       marks.stable = elapsed();
+      if (control === 'fade') {
+        const opacity = getComputedStyle(document.querySelector('.reader-area'), '::after').opacity;
+        assert(opacity === '0' && marks.stable - marks.cover >= 120, 'stable before cover cleared');
+        marks.coverOpacity = Number(opacity);
+      }
       return { x, y };
     }
     previous = current;
