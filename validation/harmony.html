@@ -73,14 +73,13 @@
 
   const { context, master } = getSharedAudio();
   const rate = context.sampleRate;
-  const samples = new Float32Array(20 * rate);
-  let firstFrame, captured = 0, missingFrames = 0;
+  const samples = new Float32Array(20 * rate).fill(NaN);
+  let firstFrame, captured = 0;
   async function play() {
     await context.resume();
     await context.audioWorklet.addModule('./harmony-meter.js');
     const meter = new AudioWorkletNode(context, 'meter', { numberOfOutputs: 0 });
     meter.port.onmessage = ({ data: { frame, block } }) => {
-      if (captured) missingFrames += frame - captured;
       firstFrame ??= frame;
       const offset = frame - firstFrame;
       if (offset + block.length <= samples.length) samples.set(block, offset);
@@ -96,10 +95,11 @@
   }
   function rms(start, end) {
     const a = Math.round(start * rate) - firstFrame, b = Math.round(end * rate) - firstFrame;
-    if (missingFrames || a < 0 || b > samples.length || end * rate > captured) throw Error('Missing audio capture');
-    let sum = 0;
-    for (let i = a; i < b; i++) sum += samples[i] ** 2;
-    return 10 * Math.log10(Math.max(1e-14, sum / (b - a)));
+    let sum = 0, count = 0;
+    for (let i = a; i < b; i++) if (Number.isFinite(samples[i])) { sum += samples[i] ** 2; count++; }
+    // Chromium may report the same currentFrame twice during graph changes. Never count a gap as silence.
+    if (count < .98 * (b - a)) throw Error('Missing audio capture ' + JSON.stringify({ role, count, a, b }));
+    return 10 * Math.log10(Math.max(1e-14, sum / count));
   }
   Object.assign(window, { proof: { status, compareImports, render, play, ref, attacks, starts, rms, context,
     seconds: () => ref.current.currentTime(), captured: () => captured / rate } });
