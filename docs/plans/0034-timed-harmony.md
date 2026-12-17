@@ -87,3 +87,7 @@ T5 and T6 repeat the public declaration comparison against the approved T3 inter
 ## Risks
 
 0034 lands first. Preserve the separate uncommitted 0031 worktree. Its owner must later port expression changes onto updated main, excluding stale follow edits, and rerun both suites. Revisit this order if another overlapping PR appears. A missing card crosswalk limits exact beginner coverage only. A new dependency or changed public contract returns to the human. Keep consumer data, song assets and release operations outside this plan.
+
+## Temporary ownership during [0036](0036-component-load.md)
+
+The existing landing priority over 0031 applies to that parked item. Keep T2's issued handoff unchanged. After its corrections return and the lead confirms #103 leaves these paths untouched, reserve packages/pepperscore/src/lib/{verovio-runtime,verovio.worker,verovio-protocol,render}.ts and adjacent tests exclusively for 0036 T2 through T3 disposition. This overrides inherited ownership for later 0034 tasks. Record opening and release in the ledger. If T2 actually needs a reserved file, finish its review before opening the window. While open, defer overlapping 0034 edits. After release, the later landing branch rebases onto integrated main and repeats harmony, layout, lifecycle, performance regression and full verification with fresh review. No change to music or role contracts.
