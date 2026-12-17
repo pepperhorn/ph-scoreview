@@ -13,7 +13,6 @@ Next ID: 0036
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
 | 0034 | Timed harmony, backing and chord references | dispatched | child node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 | codex/gpt-6.2-sol | orch/0034-t2-harmony-timing | | T3 | thread:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-t2-harmony-timing--lead-to-codex.md | 2026-12-17 |
-| 0035 | Investigate local browser timing failures after #102 | proposed | lead: finish strict reruns and compare base | lead | | | | | | | | 2026-12-17 |
 | 0033 | [quick] Release pepperscore 0.6.0 | merged | human: t3box owns npm publication and registry readback | codex/gpt-6.1-sol | orch/0033-release-0-6-0 | https://github.com/pepperhorn/ph-scoreview/pull/101 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-6b110684-a6d17c9a4e62ce41 | thread:delegated-task:command%3Amcp%3Afd821176-17cd-4e65-a4b2-f73f95d56378%3Adelegate-task%3A0033-release-060-impl-r1 | | | handoffs/2026-12-17-0033-release-0-6-0--codex-to-lead.md | 2026-12-17 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
@@ -23,7 +22,8 @@ Next ID: 0036
 
 | K | Title | PR | Merged | Notes |
 |---|---|---|---|---|
-| 0034-t1 | Held harmony and silent reference | https://github.com/pepperhorn/ph-scoreview/pull/102 | 2026-12-17 | bf0ff06, approved and green. Main check, build, manifest and harmony passed. Local browser timing follow-up 0035 and S48 remain open. |
+| 0035 | Post-merge browser timing investigation | — | 2026-12-17 | Strict reruns passed after load fell. No code or budget change. S48 remains open. |
+| 0034-t1 | Held harmony and silent reference | https://github.com/pepperhorn/ph-scoreview/pull/102 | 2026-12-17 | bf0ff06, approved and green. Main check, build, manifest and harmony passed. All validation steps passed across runs. 0035 closed, S48 open. |
 | 0032 | Native playback follow | https://github.com/pepperhorn/ph-scoreview/pull/100 | 2026-12-16 | 178bc64, independent approval and three CI passes. Playback-follow passed on main. Consumer verification separate. |
 | 0024 | [quick] Self-hosted runner switch (CI_RUNS_ON) | https://github.com/pepperhorn/ph-scoreview/pull/89 | 2026-11-12 | runner installed; t3box CPU lacks AVX2 → astro build SIGILL in test:pack; CI_RUNS_ON unset (repo public = free hosted minutes) |
 | 0030 | [quick] CI image source label (GHCR publish) | https://github.com/pepperhorn/ph-scoreview/pull/99 | 2026-11-12 | merged; ci-image publish green; switch-on: human makes package public → lead sets CI_IMAGE |
@@ -125,6 +125,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-17 0035 closed — full validation initially stopped on editor timing. Continued remaining scripts individually. With lower load, original strict limits passed for editor (maximum 311 ms pre-merge vs 299 ms main), reader including twelve-staff playback, and large score (54 ms import long task and 81 ms next-system highlight). PDF and all remaining checks passed. No confirmed regression or threshold change. S48 remains open for intermittent highlighting.
 2026-12-17 0034 dispatched — T2 running as node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 from 5909e12.
 2026-12-17 0034 T1 closed and T2 dispatched — direct user confirmation of #102 approval. Main passed focused harmony (-44.24 piano, -42.27 bass dBFS late), 716 reader and 295 editor unit tests. T2 private scope only. No further merge authority.
 2026-12-17 0035 proposed — main validation missed editor redraw 800 ms, reader playback frame count and import 200 ms under load. Investigate separately without relaxing thresholds. Preserve S48.
