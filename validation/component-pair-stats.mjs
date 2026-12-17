@@ -68,9 +68,12 @@ export function screenPaths(stage, selected = []) {
 
 // Once the first five rounds trigger an investigation, keep that path in
 // the ten-round decision even if its point estimates have since improved.
-function phoneSignal(rows) {
-  const a = summary(rows.flatMap(pair => pair.A));
-  const b = summary(rows.flatMap(pair => pair.B));
+function phoneSignal(rows, end) {
+  if (end.median.ratio > 1 || end.p95.ratio > 1 || regression(end)) return true;
+  if (rows.length === 5) return false;
+  const first = rows.slice(0, 5);
+  const a = summary(first.flatMap(pair => pair.A));
+  const b = summary(first.flatMap(pair => pair.B));
   return b.median > a.median || b.p95 > a.p95;
 }
 
@@ -127,7 +130,7 @@ export function analyse(pairs, mode, count, target, selected) {
     } else {
       if (name.startsWith('desktop-')) ends.push(end);
       else {
-        result.investigate = phoneSignal(rows.slice(0, 5)) || phoneSignal(rows) || regression(end);
+        result.investigate = phoneSignal(rows, end);
         if (result.investigate) investigations.push(end);
       }
       result.tail = end.p95.high <= 1 ? 'no worse' : end.p95.low > 1 && count === 10 ? 'regression' : 'inconclusive';
@@ -138,11 +141,12 @@ export function analyse(pairs, mode, count, target, selected) {
   if (mode === 'aa') status = reasons.length ? 'invalid' : 'calibrated';
   if (mode === 'screen') {
     const targets = {};
-    const metrics = requested.map(path => {
-      const metric = results['desktop-' + path][target === 'keyed' ? 'end' : 'visible'];
+    const stage = target === 'keyed' ? 'end' : 'visible';
+    const metrics = requested.map(path => results['desktop-' + path][stage]);
+    for (const [i, path] of requested.entries()) {
+      const metric = metrics[i];
       targets[path] = { gain: gain(metric), status: screen(ends, [metric], investigations) };
-      return metric;
-    });
+    }
     status = screen(ends, metrics, investigations);
     return { status, reasons, count, seed, draws, results, targets };
   }

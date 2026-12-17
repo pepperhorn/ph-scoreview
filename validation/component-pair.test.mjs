@@ -12,9 +12,9 @@ function arm(label, { round, path, device }) {
   }));
   return { label, before: 0.5, after: 0.5, failures: [], trials };
 }
-function matched() {
+function matched(rounds = 10) {
   const pairs = [];
-  for (let round = 0; round < 10; round++) for (const device of devices) for (const path of paths) {
+  for (let round = 0; round < rounds; round++) for (const device of devices) for (const path of paths) {
     const pair = { round, device, path };
     pairs.push({ ...pair, arms: [...order(round)].map(label => arm(label, pair)) });
   }
@@ -154,9 +154,12 @@ test('targets must be declared before collecting visible screens', () => {
 function setTimes(pairs, name, values, tail = 200) {
   for (const { device, path, arms, round } of pairs) {
     if (device + '-' + path !== name) continue;
-    for (const { label, trials } of arms) for (const [i, t] of trials.entries()) {
-      const end = label === 'A' ? (i === 3 ? 200 : 100) : (i === 3 ? tail : values[round]);
-      Object.assign(t, { end, component: end - t.mount });
+    for (const { label, trials } of arms) {
+      const [typical, slow] = label === 'A' ? [100, 200] : [values[round], tail];
+      for (const [i, t] of trials.entries()) {
+        t.end = i === 3 ? slow : typical;
+        t.component = t.end - t.mount;
+      }
     }
   }
 }
@@ -180,7 +183,7 @@ test('single visible target can advance, every declared path must independently 
 });
 
 test('only desktop routinely needs the 1.10 median bound', () => {
-  const pairs = matched().slice(0, 30);
+  const pairs = matched(5);
   setTimes(pairs, 'desktop-keyed', Array(5).fill(70));
   const noisy = [80, 80, 80, 80, 120];
   setTimes(pairs, 'phone-same', noisy);
@@ -196,7 +199,7 @@ test('phone median and p95 signals extend once and keep the first five rounds', 
   const pairs = matched();
   setTimes(pairs, 'desktop-keyed', Array(10).fill(70));
   setTimes(pairs, 'phone-cold', [120, 120, 120, 80, 80, 80, 80, 80, 80, 80]);
-  const first = analyse(pairs.slice(0, 30), 'screen', 5, 'keyed');
+  const first = analyse(pairs.filter(p => p.round < 5), 'screen', 5, 'keyed');
   assert.equal(first.status, 'extend');
   assert.equal(first.results['phone-cold'].investigate, true);
   const all = analyse(pairs, 'screen', 10, 'keyed');
@@ -204,9 +207,9 @@ test('phone median and p95 signals extend once and keep the first five rounds', 
   assert.equal(all.results['phone-cold'].investigate, true);
   assert.equal(all.status, 'defer');
   setTimes(pairs, 'phone-cold', Array(10).fill(100), 220);
-  assert.equal(analyse(pairs.slice(0, 30), 'screen', 5, 'keyed').status, 'extend');
+  assert.equal(analyse(pairs.filter(p => p.round < 5), 'screen', 5, 'keyed').status, 'extend');
   assert.equal(analyse(pairs, 'screen', 10, 'keyed').status, 'reject');
-  setTimes(pairs.slice(18), 'phone-cold', Array(10).fill(100));
+  setTimes(pairs.filter(p => p.round >= 3), 'phone-cold', Array(10).fill(100));
   const uncertain = analyse(pairs, 'screen', 10, 'keyed');
   assert.equal(uncertain.results['phone-cold'].end.p95.ratio, 1.1);
   assert.equal(uncertain.results['phone-cold'].tail, 'inconclusive');
