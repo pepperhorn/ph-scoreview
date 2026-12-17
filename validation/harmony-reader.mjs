@@ -1,0 +1,432 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+
+const fixture = name => readFile(new URL('./fixtures/' + name + '.musicxml', import.meta.url), 'utf8');
+const identity = { arrangement: 'ensemble', edition: 'concert', revision: '1' };
+const accompaniment = { staffId: 'P1-1', generate: ['chords', 'bass'], reference: true };
+const combined = { ...identity, accompaniment };
+const bind = parts => ({ version: 1, parts });
+const student = staff => ({ targets: [{ partId: 'P1', staff }] });
+const mixerRow = id => '.mixer-track[data-track-id="' + id + '"]';
+const enable = (page, partRoles) => page.evaluate(partRoles => reader.render({ partRoles }), partRoles);
+const mix = page => page.evaluate(() => reader.mix);
+const record = page => page.evaluate(async () => (await reader.record()).parts);
+const rows = page => page.locator('.mixer-track').evaluateAll(rows => rows.map(row => row.dataset.trackId));
+const openMixer = page => page.locator('.mixer-trigger:visible').click();
+const closeMixer = page => page.getByRole('button', { name: 'Close track mixer' }).click();
+const mute = (page, id) => page.locator(mixerRow(id) + ' .mixer-mute').click();
+
+async function volume(page, id, value) {
+  await page.locator(mixerRow(id) + ' input').evaluate((el, value) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
+async function readerPage(browser, port, props, run) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const load = async patch => {
+    await page.goto('http://127.0.0.1:' + port + '/validation/harmony-reader.html');
+    await page.waitForFunction(() => window.reader);
+    await page.evaluate(props => reader.render(props), { ...props, ...patch });
+    await page.waitForFunction(() => reader.state.ready.length && !document.querySelector('.is-painting'));
+  };
+  try {
+    await load({});
+    await run(page, load);
+    assert.deepEqual([...errors, ...await page.evaluate(() => reader.state.errors)], []);
+  } catch (error) {
+    console.error(errors, await page.evaluate(() => ({ state: window.reader?.state, mix: window.reader?.mix,
+      text: document.body.innerText.slice(0, 550), staves: [...document.querySelectorAll('g.staff')].map(s => s.dataset.n),
+      playing: document.querySelector('.is-playing')?.dataset.noteId, attacks: window.reader?.attacks })));
+    throw error;
+  } finally { await page.close(); }
+}
+
+async function view(page, staves, note) {
+  await page.waitForFunction(({ staves, note }) => {
+    const ids = [...document.querySelectorAll('g.staff')].map(staff => Number(staff.dataset.n));
+    const active = [...document.querySelectorAll('.reader-note.is-playing')].map(n => n.dataset.noteId);
+    const line = document.querySelector('.playback-line');
+    return !document.querySelector('.is-painting') && String(ids) === String(staves)
+      && (note === undefined || (note === null ? !line && !active.length : line && active.length === 1 && active[0].startsWith(note)));
+  }, { staves, note });
+}
+
+async function print(page, expected) {
+  await page.getByRole('button', { name: 'Export PDF' }).click();
+  if (!expected.length) {
+    await page.getByText('No printable staff', { exact: true }).waitFor();
+    assert.ok(await page.locator('.pdf-save').isDisabled());
+    await page.locator('.pdf-cancel').click();
+    return;
+  }
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.pdf-save').click()]);
+  const text = execFileSync('pdftotext', [await download.path(), '-'], { encoding: 'utf8', stdio: 'pipe' });
+  const result = await page.evaluate(() => reader.pages.at(-1));
+  assert.deepEqual(result.staves.map(Number), expected, 'PDF staff membership excludes every nonprinting staff');
+  assert.doesNotMatch(result.text + text, /\[(GUIDE|REF|ACC)\]/i);
+  return text;
+}
+
+async function ensemble() {
+  const words = ['Upper', 'Lower', 'Tutor', 'Chart'];
+  return (await fixture('harmony/part-roles')).replace('<beats>4', '<beats>8').replaceAll('<duration>4', '<duration>8')
+    .replaceAll('<type>whole', '<type>breve').replaceAll('</note>', () => '<lyric><text>' + words.shift() + '</text></lyric></note>')
+    .replace('<part-name>Chord Reference', '<part-name>Chord Reference [REF]');
+}
+
+export async function checkPrint(browser, port) {
+  const bindings = bind({ P1: { staves: { 1: { print: false }, 2: { print: true, mixer: false } } }, P3: { print: false } });
+  const partRoles = { ...combined, bindings };
+  await readerPage(browser, port, { musicXml: await ensemble(), partRoles, clock: true }, async page => {
+    await view(page, [1, 4]);
+    await page.waitForFunction(() => reader.schedule);
+    assert.deepEqual(await page.evaluate(() => reader.schedule.events.map(e => e.id)), ['A-B-1', 'P1-1', 'P1-2', 'backing:bass']);
+    await openMixer(page);
+    assert.deepEqual(await rows(page), ['P1-1', 'A-B-1', 'backing:bass']);
+    await closeMixer(page);
+    await page.evaluate(() => reader.play());
+    const output = await print(page, [2]);
+    assert.match(output, /Lower/);
+    assert.doesNotMatch(output, /Upper|Tutor|Chart/);
+    await view(page, [1, 4], 'P1-1-');
+    await enable(page, { ...combined, bindings: bind({ P1: { visible: false, print: false } }) });
+    await view(page, [4], null);
+    await enable(page, { ...combined, bindings: bind({ P1: { visible: false, print: false }, P3: { visible: false, print: false } }) });
+    await view(page, [], null);
+    await page.getByText('No visible staves.').waitFor();
+    const before = await page.evaluate(() => reader.pages.length);
+    await print(page, []);
+    assert.equal(await page.evaluate(() => reader.pages.length), before);
+    assert.ok((await mix(page)).diagnostics.some(d => d.target === 'print'));
+    await enable(page, combined);
+    await view(page, [1, 4], 'P1-1-');
+    assert.equal(await page.evaluate(() => reader.starts.length), 0);
+    console.log('PDF contains only hidden LH (Lower), screen RH and reference. Reference-only, empty and restored views passed.');
+  });
+}
+
+export async function checkMirror(browser, port) {
+  const musicXml = (await fixture('guitar-tab-staves')).replaceAll('P1', 'A-B');
+  const partRoles = { ...identity, bindings: bind({ 'A-B': { role: 'melody' } }) };
+  await readerPage(browser, port, { musicXml, partRoles, chrome: 'minimal' }, async page => {
+    const parts = await page.evaluate(() => reader.state.ready[0].parts);
+    assert.deepEqual(parts.map(p => [p.id, p.partId, p.staff, p.sourcePart]), [['A-B-1', 'A-B', 1, 1]]);
+    await page.evaluate(id => reader.render({ settings: { tabView: 'both', bpm: 30, tabInstruments: { [id]: 'guitar' } } }), parts[0].id);
+    await page.waitForFunction(() => document.querySelectorAll('g.staff').length === 8 && !document.querySelector('.is-painting'));
+    await page.evaluate(() => reader.play());
+    const result = await page.evaluate(() => ({ attacks: reader.attacks, starts: reader.starts, events: reader.schedule.events }));
+    assert.equal(result.attacks.length, 5, 'notation plus mirrored TAB must attack each of the five pitches once');
+    assert.equal(result.starts.length, 5);
+    assert.equal(result.events.filter(e => e.startSeconds === 0).length, 5);
+    assert.deepEqual([...new Set(result.events.map(e => e.id))], [parts[0].id]);
+    assert.equal(new Set(result.attacks.map(a => a.note)).size, 5);
+    console.log('Both view using onReady ID', parts[0].id, 'initial attacks', result.attacks.map(a => a.note));
+  });
+}
+
+export async function checkPractice(browser, port) {
+  for (const chrome of ['minimal', 'full']) for (const clock of [true, false]) {
+    const partRoles = chrome === 'full' ? combined : identity;
+    const ids = ['P1-1', 'P1-2', 'A-B-1'];
+    if (partRoles.accompaniment) ids.push('backing:bass');
+    const props = { musicXml: await ensemble(), partRoles, clock, chrome };
+    await readerPage(browser, port, props, async page => {
+      await view(page, [1, 4]);
+      await page.waitForFunction(() => reader.schedule);
+      const initial = await page.evaluate(() => ({ ready: reader.state.ready[0], schedule: reader.schedule, mix: reader.mix }));
+      assert.deepEqual(initial.ready.parts.map(p => [p.id, p.name, p.partId, p.staff]), [
+        ['P1-1', 'Piano', 'P1', 1], ['P1-2', 'Piano · 2', 'P1', 2], ['A-B-1', 'Teacher', 'A-B', 1],
+        ['P3-1', 'Chord Reference', 'P3', 1],
+      ]);
+      assert.deepEqual(initial.schedule.events.map(e => e.id).sort(), [...ids].sort());
+      assert.ok(initial.schedule.events.every(e => e.key === initial.mix.tracks.find(t => t.id === e.id).key));
+      assert.equal(initial.mix.reference, false);
+      assert.equal(initial.mix.tracks[2].mute, true);
+      await openMixer(page);
+      assert.deepEqual(await rows(page), ids);
+      assert.doesNotMatch(await page.locator('.pepperscore').ariaSnapshot(), /\[(GUIDE|REF|ACC)\]/i);
+      await volume(page, 'P1-2', 35);
+      if (partRoles.accompaniment) await volume(page, 'backing:bass', 45);
+      await closeMixer(page);
+      await page.evaluate(() => reader.play());
+      await view(page, [1, 4], 'P1-1-');
+      const first = await page.evaluate(() => reader.attacks);
+      assert.equal(first.length, clock ? 0 : ids.length);
+      if (!clock) {
+        assert.equal(first.find(a => a.note === 64).gain, 0, 'guide starts silent');
+        assert.ok(first.every(a => a.note !== 67), 'no native reference attacks');
+      }
+      await enable(page, { ...partRoles, practice: student(2) });
+      await view(page, [2, 4], 'P1-2-');
+      await openMixer(page);
+      assert.deepEqual(await rows(page), ids);
+      await mute(page, 'A-B-1');
+      await volume(page, 'A-B-1', 50);
+      await mute(page, 'P1-1');
+      await closeMixer(page);
+      assert.equal(await page.evaluate(() => reader.attacks.length), first.length);
+      await page.evaluate(() => reader.handle.seek(.6));
+      if (!clock) await page.waitForFunction(n => reader.attacks.length >= n * 2, ids.length);
+      await view(page, [2, 4], 'P1-2-');
+      if (chrome === 'full') assert.match(await print(page, [2]), /Lower/);
+      await enable(page, { ...partRoles, practice: student(1) });
+      await view(page, [1, 4], 'P1-1-');
+      await enable(page, { ...partRoles, practice: student(2) });
+      await view(page, [2, 4], 'P1-2-');
+      await enable(page, partRoles);
+      await view(page, [1, 4], 'P1-1-');
+      const end = await page.evaluate(() => ({ state: reader.state, attacks: reader.attacks, starts: reader.starts.length,
+        gains: reader.gains(), mix: reader.mix, schedules: reader.schedules.length, requests: reader.requests }));
+      assert.deepEqual(end.state.seeks, clock ? [.6] : []);
+      assert.deepEqual([end.state.plays, end.state.stops], [clock ? 0 : 1, 0]);
+      assert.equal(end.attacks.length, first.length * 2, 'one attack per authored or generated voice at play and seek only');
+      assert.equal(end.starts, end.attacks.length);
+      assert.equal(end.schedules, 1, 'mix and practice changes keep the playing schedule');
+      assert.deepEqual(end.mix.tracks.map(t => t.key), initial.mix.tracks.map(t => t.key));
+      assert.ok(end.requests.every(e => e.key === end.mix.tracks.find(t => t.id === e.id).key));
+      const gains = [100, 35, 50, 100];
+      if (partRoles.accompaniment) gains.push(45);
+      assert.deepEqual(end.mix.tracks.map(t => t.gain), gains);
+      assert.deepEqual(end.mix.tracks.slice(0, 4).map(t => t.mute), [true, false, false, true]);
+      if (!clock) {
+        const scale = .8 / Math.sqrt(ids.length);
+        assert.deepEqual(end.gains.map(g => Math.round(g * 100 / scale)).sort(), [0, 35, 50, ...gains.slice(4)].sort());
+      }
+      console.log(chrome, clock ? 'external' : 'native', 'LH, seek, RH, LH, exit. Attacks:', end.attacks.length, 'gains:', gains);
+    });
+  }
+}
+
+function choir() {
+  const names = ['Soprano [ACC]', 'Bass Solo [ACC]', 'Student', 'Player [ACC]'];
+  const list = names.map((name, i) => '<score-part id="P' + (i + 1) + '"><part-name>' + name + '</part-name></score-part>');
+  const parts = names.map((_, i) => '<part id="P' + (i + 1) + '"><measure number="1"><attributes><divisions>1</divisions>'
+    + '<time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch>'
+    + '<duration>4</duration><type>whole</type></note></measure></part>');
+  return '<score-partwise version="4.0"><part-list>' + list.join('') + '</part-list>' + parts.join('') + '</score-partwise>';
+}
+
+async function violin(page, id) {
+  await page.locator(mixerRow(id) + ' .mixer-voice-button').click();
+  await page.locator('.instrument-family-filters').getByText('Strings', { exact: true }).click();
+  await page.locator('.instrument-picker-grid').getByText('Violin', { exact: true }).click();
+}
+
+export async function checkPersistence(browser, port) {
+  const props = { musicXml: choir(), persist: 'roles-test', settings: { instruments: { 'P4-1': 'flute' } }, partRoles: false };
+  await readerPage(browser, port, props, async (page, load) => {
+    const baseline = await record(page);
+    assert.deepEqual(Object.values(baseline).map(p => p.instrument), ['piano', 'bassguitar', 'piano', 'piano']);
+    assert.equal(baseline['P4-1'].switch.instrument, 'flute');
+    await openMixer(page);
+    await volume(page, 'P1-1', 65);
+    await page.locator(mixerRow('P1-1') + ' .mixer-visibility-button').click();
+    await closeMixer(page);
+    await view(page, [2, 3, 4]);
+    const saved = await record(page);
+    assert.equal(saved['P1-1'].visible, false);
+    assert.equal(saved['P1-1'].volume, 65);
+    await load({ partRoles: identity });
+    await view(page, [3]);
+    assert.deepEqual((await mix(page)).tracks.map(t => t.instrument), ['microphone', 'microphone', 'piano', 'flute']);
+    assert.deepEqual(await record(page), saved);
+    await openMixer(page);
+    await volume(page, 'P1-1', 55);
+    await page.locator(mixerRow('P2-1') + ' .mixer-visibility-button').click();
+    await view(page, [2, 3]);
+    await enable(page, { ...identity, practice: { targets: [{ partId: 'P3' }] } });
+    await view(page, [3]);
+    await volume(page, 'P3-1', 30);
+    assert.deepEqual(await record(page), saved);
+    await enable(page, identity);
+    await view(page, [2, 3]);
+    assert.deepEqual((await mix(page)).tracks.map(t => t.gain), [55, 100, 30, 100]);
+    assert.deepEqual(await record(page), saved);
+    await closeMixer(page);
+    const pending = await page.evaluate(async () => {
+      const { readerStorage } = await import('/packages/pepperscore/src/lib/storage.ts');
+      const db = readerStorage('roles-test').scoreDb;
+      const write = db.write;
+      return new Promise(resolve => {
+        db.write = state => {
+          db.write = write;
+          write(state);
+          window.dispatchEvent(new PageTransitionEvent('pagehide'));
+          const key = 'roles-test-pending-v2:' + state.source.sha256;
+          resolve(JSON.parse(localStorage.getItem(key))?.state.parts);
+        };
+        reader.handle.setPitchColours(true);
+      });
+    });
+    assert.deepEqual(pending, saved, 'pagehide writes the full raw baseline');
+    await load({});
+    await view(page, [2, 3, 4]);
+    assert.deepEqual(await record(page), saved);
+    await enable(page, identity);
+    await view(page, [3]);
+    assert.deepEqual((await mix(page)).tracks.map(t => t.instrument), ['microphone', 'microphone', 'piano', 'flute']);
+    await enable(page, false);
+    await view(page, [2, 3, 4]);
+    await openMixer(page);
+    assert.match(await page.locator(mixerRow('P1-1')).innerText(), /Soprano \[ACC\]/);
+    assert.equal(await page.locator(mixerRow('P1-1') + ' input').inputValue(), '65');
+    assert.equal(await page.locator(mixerRow('P3-1') + ' input').inputValue(), '100');
+    assert.deepEqual(await record(page), saved);
+    await violin(page, 'P2-1');
+    const chosen = await record(page);
+    assert.equal(chosen['P2-1'].gmSoundfont, 'violin');
+    await load({ partRoles: identity });
+    assert.equal((await mix(page)).tracks[1].instrument, 'violin');
+    await openMixer(page);
+    await violin(page, 'P1-1');
+    assert.equal((await mix(page)).tracks[0].instrument, 'violin');
+    const edited = await record(page);
+    assert.equal(edited['P1-1'].gmSoundfont, 'violin');
+    await load({});
+    assert.deepEqual(await record(page), edited);
+    await load({ partRoles: identity, persist: 'fresh-choir' });
+    assert.equal((await mix(page)).tracks[0].instrument, 'microphone');
+    assert.deepEqual(await record(page), baseline);
+    console.log('Fresh choir and saved parts, enabled unload, disable, reload, prior and new sound choices passed', saved);
+  });
+}
+
+export async function checkBindings(browser, port) {
+  const musicXml = await readFile(new URL('./harmony.musicxml', import.meta.url), 'utf8');
+  const parts = { P1: { role: 'melody' } };
+  const partRoles = { ...combined, bindings: bind(parts) };
+  await readerPage(browser, port, { musicXml, partRoles, clock: true }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    await openMixer(page);
+    assert.deepEqual(await rows(page), ['P1-1', 'backing:chords', 'backing:bass']);
+    const status = await page.evaluate(() => reader.schedule);
+    assert.deepEqual(status.harmony.map(h => h.symbol), ['C', 'C', 'G7', 'N.C.']);
+    for (const [id, gain] of [['P1-1', 110], ['backing:chords', -1], ['backing:bass', 75]]) {
+      await volume(page, id, gain);
+      await mute(page, id);
+    }
+    assert.deepEqual((await mix(page)).tracks.map(t => [t.gain, t.mute]), [[100, true], [0, true], [75, true]]);
+    const controlled = { ...combined, bindings: { ...bind({ P1: { ...parts.P1, gain: 0, mute: false } }),
+      generated: { bass: { role: 'accompaniment', function: 'bass', gain: 15 } } } };
+    await enable(page, controlled);
+    await page.waitForFunction(() => reader.mix.tracks[2].gain === 15);
+    await volume(page, 'backing:bass', 40);
+    await mute(page, 'P1-1');
+    assert.deepEqual(await page.evaluate(() => reader.requests.slice(-2).map(r => [r.id, r.edit])), [
+      ['backing:bass', { gain: 40 }], ['P1-1', { mute: true }],
+    ]);
+    assert.deepEqual((await mix(page)).tracks.map(t => [t.gain, t.mute]), [[0, false], [0, true], [15, true]]);
+    await enable(page, partRoles);
+    await page.waitForFunction(() => reader.mix.tracks[2].gain === 75);
+    await closeMixer(page);
+    await page.evaluate(() => reader.handle.transpose(2));
+    await page.waitForFunction(() => reader.schedule?.semitones === 2);
+    const moved = await page.evaluate(() => reader.schedule);
+    assert.deepEqual(moved.events.map(e => [e.key, e.startSeconds, e.midi]),
+      status.events.map(e => [e.key, e.startSeconds, e.midi + 2]));
+    await enable(page, { ...partRoles, edition: 'new' });
+    await page.waitForFunction(() => reader.schedule?.edition === 'new');
+    const fresh = await mix(page);
+    assert.ok(fresh.tracks.every(t => !t.mute && t.gain === 100));
+    assert.ok(fresh.tracks.every(t => !status.events.some(e => e.key === t.key)));
+    assert.equal(await page.evaluate(() => reader.starts.length), 0);
+    await enable(page, { ...partRoles, accompaniment: { ...accompaniment, staffId: 'P1' } });
+    await page.waitForFunction(() => reader.mix.diagnostics.some(d => d.target === 'P1'));
+    assert.equal((await mix(page)).tracks.length, 1);
+    await enable(page, { ...partRoles, bindings: bind({ ...parts, unknown: { role: 'melody' } }) });
+    await page.waitForFunction(() => reader.mix.diagnostics.some(d => d.target === 'unknown'));
+    assert.equal((await mix(page)).tracks.length, 1);
+    await enable(page, { ...identity, bindings: controlled.bindings });
+    await page.waitForFunction(() => !reader.mix.diagnostics.length && !reader.mix.reference);
+    assert.equal((await mix(page)).tracks.length, 1, 'generated bindings alone never request backing');
+    await enable(page, false);
+    await page.waitForFunction(() => reader.schedule === null && reader.mix === null);
+  });
+  const xml = (await ensemble()).replace(/<identification>[\s\S]*?<\/identification>/g, '')
+    .replace('Teacher [GUIDE]', 'Teacher [ACC]').replace('Piano</part-name>', 'Piano [ACC]</part-name>');
+  const both = { P1: { staves: { 1: { role: 'melody' }, 2: { function: 'chords' } } } };
+  await readerPage(browser, port, { musicXml: xml, partRoles: { ...combined, bindings: bind(both) } }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    assert.ok((await mix(page)).diagnostics.some(d => d.target === 'A-B-1' && d.origin === 'generation'));
+    assert.ok((await mix(page)).tracks.every(t => !t.generated));
+    await enable(page, { ...combined, bindings: bind({ ...both, 'A-B': { function: 'chords' } }) });
+    await page.waitForFunction(() => reader.schedule?.events.some(e => e.id === 'backing:bass'));
+    await openMixer(page);
+    for (const id of ['P1-2', 'A-B-1']) await mute(page, id);
+    assert.deepEqual(await rows(page), ['P1-1', 'P1-2', 'A-B-1', 'backing:bass']);
+    assert.equal((await mix(page)).tracks.filter(t => t.function === 'chords' && t.mute && !t.generated).length, 2);
+    await closeMixer(page);
+    await page.evaluate(() => reader.play());
+    const attacks = await page.evaluate(() => reader.attacks);
+    assert.deepEqual(attacks.map(a => a.note), [64, 64, 48, 36]);
+    assert.equal(attacks.filter(a => a.gain === 0).length, 2);
+  });
+  console.log('Controlled and clamped mix, changed key and edition, missing and ambiguous bindings and two authored chord parts passed.');
+}
+
+export async function checkReaderRoles(browser, port) {
+  await checkMirror(browser, port);
+  await checkPrint(browser, port);
+  await checkPractice(browser, port);
+  await checkBindings(browser, port);
+  await checkPersistence(browser, port);
+  await checkFallback(browser, port);
+}
+
+export async function checkFallback(browser, port) {
+  const musicXml = (await ensemble()).replace('"role":"reference"', '"role":"reference","gain":200')
+    .replace('Chord Reference [REF]', 'Chart');
+  await readerPage(browser, port, { musicXml, clock: true, persist: 'rejected' }, async page => {
+    await view(page, [1, 2, 3, 4]);
+    const original = await page.evaluate(() => reader.state.ready[0]);
+    assert.equal(original.parts[2].name, 'Teacher [GUIDE]');
+    assert.equal(original.parts[2].staff, undefined);
+    await openMixer(page);
+    await page.locator(mixerRow('P3-1') + ' .mixer-visibility-button').click();
+    await closeMixer(page);
+    await view(page, [1, 2, 3]);
+    const saved = await record(page);
+    await enable(page, { ...identity, practice: { ...student(2), printReferences: true } });
+    await view(page, [2]);
+    await page.waitForFunction(() => reader.schedule);
+    assert.equal(await page.evaluate(() => reader.state.ready.at(-1).parts[2].name), 'Teacher');
+    const state = await mix(page);
+    assert.ok(state.diagnostics.some(d => d.origin === 'embedded' && d.target === 'P3'));
+    assert.deepEqual(state.tracks.filter(t => t.print).map(t => t.id), ['P1-2', 'P3-1']);
+    assert.deepEqual(state.tracks.filter(t => t.mixer).map(t => t.id), ['P1-1', 'P1-2', 'A-B-1']);
+    assert.ok(await page.evaluate(() => reader.schedule.events.every(e => e.id !== 'P3-1')));
+    assert.match(await print(page, [2, 4]), /Chart/);
+    await view(page, [2]);
+    assert.deepEqual(await record(page), saved);
+    await enable(page, { ...identity, practice: { targets: [{ partId: 'A-B' }] } });
+    await view(page, [1]);
+    assert.ok((await mix(page)).diagnostics.some(d => d.origin === 'practice'));
+  });
+
+  const untagged = (await ensemble()).replace(/<identification>[\s\S]*?<\/identification>/g, '').replace(/ \[(GUIDE|REF)\]/g, '');
+  await readerPage(browser, port, { musicXml: untagged, clock: true }, async page => {
+    await view(page, [1, 2, 3, 4]);
+    const screen = await page.locator('.score-content').ariaSnapshot();
+    await enable(page, identity);
+    await page.waitForFunction(() => reader.schedule);
+    await view(page, [1, 2, 3, 4]);
+    assert.equal(await page.locator('.score-content').ariaSnapshot(), screen);
+    await openMixer(page);
+    await page.locator(mixerRow('P1-2') + ' .mixer-visibility-button').click();
+    await view(page, [1, 3, 4]);
+    assert.equal((await mix(page)).tracks[1].mute, true);
+    await closeMixer(page);
+    await page.evaluate(() => reader.play());
+    await enable(page, { ...identity, practice: student(2) });
+    await view(page, [2], 'P1-2-');
+    await enable(page, identity);
+    await view(page, [1, 3, 4]);
+    assert.equal(await page.evaluate(() => reader.schedules.length), 1);
+  });
+  console.log('Untagged parity, legacy hide and mute, rejected reference printed only on request and excluded guide passed.');
+}

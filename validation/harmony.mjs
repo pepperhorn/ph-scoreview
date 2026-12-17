@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { startVite } from './lib/ports.mjs';
 import { checkHarmonyTiming, checkHarmonyTransport } from './harmony-timing.mjs';
+import { checkReaderRoles } from './harmony-reader.mjs';
 import { checkPartRoles } from './harmony-roles.mjs';
 
 const { port, server } = await startVite();
@@ -178,6 +179,7 @@ try {
   await Promise.all(browser.contexts().map(context => context.close()));
   await checkHarmonyTransport(browser, port);
   await checkPartRoles(browser, port);
+  await checkReaderRoles(browser, port);
 } finally {
   await browser.close();
   server.kill();

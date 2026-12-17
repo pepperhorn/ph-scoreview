@@ -1,0 +1,78 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader roles</title>
+<div id="root"></div>
+<script type="module">
+  import { createElement, createRef } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import PepperScore from '../packages/pepperscore/src/index';
+  import { FluidPlayer } from '../packages/pepperscore/src/lib/fluid-player';
+  import { readerStorage } from '../packages/pepperscore/src/lib/storage';
+
+  const root = createRoot(document.getElementById('root')), ref = createRef();
+  const listeners = new Set(), attacks = [], starts = [], gains = [], mixes = [], requests = [], schedules = [], pages = [];
+  let time = 0;
+  const clock = {
+    now: () => time, playing: false,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+  };
+  function seek(seconds) {
+    time = seconds;
+    listeners.forEach(listener => listener({ type: 'seek', time }));
+  }
+  const state = { ready: [], errors: [], renders: 0, plays: 0, stops: 0, seeks: [] };
+  const props = {
+    ref, height: '95vh', chrome: 'full', persist: false, controls: { mixer: true, pdf: true },
+    assetBaseUrl: '/packages/pepperscore-sounds-complete/', soundPack: 'complete', settings: { bpm: 30 },
+    onReady(info) { state.ready.push(info); },
+    onError(error) { state.errors.push(error.message); },
+    onRender() { state.renders++; }, onPlay() { state.plays++; }, onStop() { state.stops++; },
+    onSeek(seconds) { state.seeks.push(seconds); seek(seconds); },
+    onMixChange(mix) { mixes.push(mix); }, onPartChange(request) { requests.push(request); },
+    onPlaybackEvents(schedule) { schedules.push(schedule); },
+  };
+  function render(patch) {
+    Object.assign(props, patch);
+    root.render(createElement(PepperScore, { ...props, clock: props.clock ? clock : undefined }));
+  }
+  const attack = FluidPlayer.prototype.start;
+  FluidPlayer.prototype.start = function(options) {
+    const { destination, note, time, duration } = options;
+    if (!gains.includes(destination)) gains.push(destination);
+    attacks.push({ note, time, duration, track: gains.indexOf(destination), gain: destination.gain.value });
+    return attack.call(this, options);
+  };
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function(...args) {
+    starts.push(args[0]);
+    return start.apply(this, args);
+  };
+  window.Worker = class extends Worker {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener('message', ({ data }) => {
+        for (const page of data.value?.pages ?? []) {
+          const svg = new DOMParser().parseFromString(page, 'image/svg+xml');
+          pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent });
+        }
+      });
+    }
+  };
+  async function record() {
+    const db = readerStorage(props.persist).scoreDb;
+    await db.flush();
+    const [sha256] = await db.keys();
+    return db.read({ sha256 });
+  }
+  window.reader = {
+    render, record, state, mixes, requests, schedules, pages, attacks, starts,
+    get handle() { return ref.current; }, get mix() { return mixes.at(-1); }, get schedule() { return schedules.at(-1); },
+    gains: () => gains.map(node => node.gain.value),
+    play() {
+      if (!props.clock) return ref.current.play();
+      clock.playing = true;
+      listeners.forEach(listener => listener({ type: 'play', time }));
+      seek(.25);
+    },
+  };
+</script>

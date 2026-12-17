@@ -7,7 +7,7 @@
   import { createRoot } from 'react-dom/client';
   import PepperScore from '../packages/pepperscore/src/components/PepperScore';
   import '../packages/pepperscore/src/styles.css';
-  import { backingEvents, harmonyChanges, harmonyVisits, HarmonyContext } from '../packages/pepperscore/src/lib/harmony/backing';
+  import { backingEvents, harmonyChanges, harmonyVisits } from '../packages/pepperscore/src/lib/harmony/backing';
   import { harmonyFor } from '../packages/pepperscore/src/lib/harmony/source';
   import { parseMusicXml, importMusicXmlText } from '../packages/pepperscore/src/lib/import';
   import { baseTimelineFor, registeredBaseTimeline } from '../packages/pepperscore/src/lib/playback/timeline';
@@ -24,7 +24,19 @@
   const options = { staffId: 'P1-1', reference: false, muteMelody: true, muteChords: role === 'bass', muteBass: role === 'piano' };
   function render(patch) {
     Object.assign(options, patch);
+    const partRoles = transport || role === 'disabled' ? false : {
+      arrangement: 'held', edition: role, revision: '1',
+      bindings: {
+        version: 1, parts: { P1: { role: 'melody', mute: options.muteMelody } },
+        generated: {
+          chords: { role: 'accompaniment', function: 'chords', mute: options.muteChords },
+          bass: { role: 'accompaniment', function: 'bass', mute: options.muteBass },
+        },
+      },
+      accompaniment: { staffId: options.staffId, reference: options.reference, generate: ['chords', 'bass'] },
+    };
     const reader = createElement(PepperScore, {
+      partRoles,
       ref, musicXml: fixture.musicXml, clock: fixture.clock, chrome: 'minimal', persist: false, soundPack: 'complete',
       controls: role === 'timing' ? { transport: true } : undefined,
       assetBaseUrl: '/packages/pepperscore-sounds-complete/', height: '95vh',
@@ -34,7 +46,7 @@
       onSeek(seconds) { status.seeks.push(seconds); },
       onPlay() { status.play++; }, onStop() { status.stop++; }, onError(e) { status.errors.push(String(e)); },
     });
-    root.render(transport || role === 'disabled' ? reader : createElement(HarmonyContext.Provider, { value: { ...options } }, reader));
+    root.render(reader);
   }
 
   async function compareImports() {

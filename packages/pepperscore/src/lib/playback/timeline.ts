@@ -422,9 +422,9 @@ export function playbackDuration(timeline: BaseTimeline, bpm: number): number {
   return timeline.durationSeconds * playbackScale(timeline, bpm);
 }
 /** The position at playback `seconds` when the timeline plays at `bpm`. */
-export function playbackPositionAt(timeline: BaseTimeline, seconds: number, bpm: number): PlaybackPosition {
+export function playbackPositionAt(timeline: BaseTimeline, seconds: number, bpm: number, staffId?: string): PlaybackPosition {
   const scale = playbackScale(timeline, bpm);
-  const position = positionAtSeconds(timeline, seconds / scale);
+  const position = positionAtSeconds(timeline, seconds / scale, staffId);
   return { ...position, seconds: position.seconds * scale };
 }
 /**
@@ -557,7 +557,7 @@ function applySustainPedal(events: PerformanceEvent[], eventSources: string[], p
 }
 
 /** Includes sustained notes; useful for cursor, highlights, seek and resume. */
-export function positionAtSeconds(timeline: PerformanceTimeline, seconds: number): PlaybackPosition {
+export function positionAtSeconds(timeline: PerformanceTimeline, seconds: number, staffId?: string): PlaybackPosition {
   const clamped = Math.max(0, Math.min(timeline.durationSeconds, seconds));
   const positions = timeline.positions;
   let index = positions.length ? 0 : -1;
@@ -568,9 +568,13 @@ export function positionAtSeconds(timeline: PerformanceTimeline, seconds: number
   const scoreBeat = current.scoreBeat + ratio * (next ? next.scoreBeat - current.scoreBeat : 0);
   const active = new Set<string>();
   for (const event of timeline.events) {
+    if (staffId && event.partId !== staffId) continue;
     if (event.startSeconds > clamped + EPS || event.endSeconds <= clamped + EPS) continue;
     for (const segment of event.visualSegments) if (segment.startSeconds <= clamped + EPS && segment.endSeconds > clamped + EPS) active.add(segment.noteId);
   }
+  // A selected student follows measure time through rests, even if another staff is playing.
+  if (staffId) return { ...current, seconds: clamped, scoreBeat, measureBeat: current.measureBeat + scoreBeat - current.scoreBeat,
+    noteId: active.values().next().value ?? null, activeNoteIds: [...active] };
   let latest: PerformanceEvent | undefined;
   for (let i = timeline.events.length - 1; i >= 0; i--) {
     const event = timeline.events[i];
