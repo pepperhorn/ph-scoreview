@@ -1,6 +1,6 @@
 # 0034-t8 — Part Roles v1 import and resolution
 
-- 2026-12-18 · Dispatch open · Kind arch · Risk high
+- 2026-12-18 · Dispatch closed · Kind arch · Risk high
 - [Ledger 0034](../wip/LEDGER.md) · [Timed harmony AC9](../specs/0034-timed-harmony.md) · [Roles R1–R4](../specs/0034-part-roles.md) · [Plan T8](../plans/0034-timed-harmony.md) approved blob `a6956b4b88fe2d38e12ef570f0299b7386cc5798`
 - Branch `orch/0034-t8-part-roles` · isolated T3 checkout · port 5548 · draft PR against main
 - Verified main base `daa6a0ad824ba3b1d41f82cfa9e185e09dcf8171` includes [T2](https://github.com/pepperhorn/ph-scoreview/pull/103) reviewed at `5824baee2cc5ce8f77ea94e23ad04f1499b7ca9a` in main. Use the confirmed dispatch commit as branch base.

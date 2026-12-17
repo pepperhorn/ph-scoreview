@@ -1,6 +1,6 @@
 # 0034-t8 — MusicXML Part Roles v1 (Codex → lead)
 
-- 18 December 2026 · Return · Ledger 0034 · OpenAI gpt-6.3-astra · Outcome done
+- 18 December 2026 · Return · Ledger 0034 · OpenAI gpt-6.3-astra · Outcome done · closed via #106
 - [Dispatch](2026-12-18-0034-t8-part-roles--lead-to-codex.md) · [AC9](../specs/0034-timed-harmony.md) · [R1–R4](../specs/0034-part-roles.md) · [Plan T8](../plans/0034-timed-harmony.md) · [Intake checks](2026-12-17-0034-first-songs--firstsongs-to-lead.md#required-checks-for-the-t8-and-t3-dispatch-handoffs)
 - Branch `orch/0034-t8-part-roles` · Worktree `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-a05be6be-5cbdee938580712a` · Port 5548 reserved. Tests use the repository loopback harness.
 - Base `2e650814bc9472588fa0ae95ab0678bd525fd47e` contains #103 at `daa6a0ad824ba3b1d41f82cfa9e185e09dcf8171`. Acknowledgement `1e78ade` was the first commit.

@@ -8,7 +8,7 @@
 - **Base commit:** 851ea3705e87a9deba8690048dfadaa157012914 (fetched origin/main)
 - **Required ancestor:** 0731b89b480c43ac0d4495693874646705ccb2c5, verified with git merge-base --is-ancestor
 - **Release commit:** 9ff6f2b4c7f9be4c65cfa6e0dcf6c41e90279087
-- **Status:** closed; ready for independent review and full CI
+- **Status:** closed · published 0.6.0 by t3box
 
 ## Goal
 Prepare pepperscore 0.6.0 for independent review and full CI before the lead handles publication. The [dispatch handoff](2026-12-17-0033-release-0-6-0--lead-to-codex.md) defines the scope and acceptance criteria.

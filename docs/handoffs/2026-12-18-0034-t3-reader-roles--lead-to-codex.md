@@ -1,8 +1,8 @@
 # 0034-t3 — Part Roles in the reader, mixer, print and host clock
 
-- 2026-12-18 · Dispatch prepared, held until T8 merges and main is verified · Kind arch · Risk high
+- 2026-12-18 · Dispatch open · Kind arch · Risk high
 - [Ledger 0034](../wip/LEDGER.md) · [AC3 and AC9](../specs/0034-timed-harmony.md) · [Part Roles R1–R4](../specs/0034-part-roles.md) · [Plan T3](../plans/0034-timed-harmony.md) approved blob a6956b4b88fe2d38e12ef570f0299b7386cc5798
-- Preparation base 6dce93932a849c92c49d8ef31d99829dd26c8f95. Requires [#106](https://github.com/pepperhorn/ph-scoreview/pull/106) on main. Use the confirmed dispatch commit for the implementation base.
+- Verified base 5af217a7542d3787d747b18cffb58e7c1f6059e3 includes [#106](https://github.com/pepperhorn/ph-scoreview/pull/106) on main. Use the confirmed dispatch commit for the implementation base.
 - Branch orch/0034-t3-reader-roles · T3 isolated worktree · port 5543 · draft PR against main
 
 ## Goal and context
@@ -18,7 +18,7 @@ Own only the approved plan T3 files, excluding the 0036 reservation (verovio-run
 - [ ] Apply the same T8 resolver to role-only and combined use. Expose validated MusicXML ID, staff and actual reader ID correspondence. Use actual onReady IDs for TAB. Test disabled and untagged parity, label cleanup across every surface, missing bindings and diagnostics. Generation is explicit and ambiguity suppresses duplicates.
 - [ ] Meet AC3 and all integrated R1–R4 checks. Keep audio, cursor, mixer, screen, accessibility and print projections independent. Preserve held notes and mix through practice and view changes. Verify both clocks, no native audio on external clock, one attack per authored part, no mirrored TAB, silent references and independent guides. Include empty, reference-only and no-print projections.
 - [ ] Keep projected changes out of automatic persistence and unload. Compare full saved parts records including instrument, visibility and volume with a tagged choir fixture. Preserve raw inference as baseline. Treat a saved value equal to raw inference as unchosen, preserve explicit picks, avoid persisting cleaned inference. Test unbound practice gain 30 survives exit while enabled and returns to saved baseline on disable.
-- [ ] Supply one typed API proposal and compatibility evidence for separate human review before merge. Include public names, metadata wire format, identity, practice, controlled fields, precedence, diagnostics, gain and mute, generated bindings, event and mix callbacks, all twelve accompaniment profile IDs, proposed ukulele and piano LH limits, shape data and frame modes. Keep later implementation scope explicit. Include guide/reference practice exclusion and T8's rejected non-reference audible flag fallback as decisions for review. No public API approval is implied by dispatch.
+- [ ] Supply one typed API proposal and compatibility evidence for separate human review before merge. Include public names, metadata wire format, identity, practice, controlled fields, precedence, diagnostics, gain and mute, generated bindings, event and mix callbacks, all twelve accompaniment profile IDs, proposed ukulele and piano LH limits, shape data and frame modes. Keep later implementation scope explicit. Include guide/reference practice exclusion and T8's rejected non-reference audible flag fallback as decisions for review. Document and test that printReferences:true can print a rejected reference hidden by saved settings. No public API approval is implied by dispatch.
 
 ## Verify with
 

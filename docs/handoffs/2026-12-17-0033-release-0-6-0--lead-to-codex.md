@@ -1,6 +1,6 @@
 # 0033 — Prepare pepperscore 0.6.0 (lead → Codex)
 
-- **Type:** quick · **Status:** open · **Ledger:** 0033
+- **Type:** quick · **Status:** closed · **Ledger:** 0033
 - **Branch:** orch/0033-release-0-6-0 · **Worktree:** T3
 - **Base commit:** b848f40055f4fe87d004b4033944e4742e3940c5
 
