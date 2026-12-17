@@ -111,19 +111,45 @@ async function withReader(run, strict = false) {
   }
 }
 
+// V8 includes compiled code in usedSize. Separate that from the reader's
+// objects and strings at the same end-of-generation document each time.
+async function pageSnapshot(cdp) {
+  const chunks = [];
+  const append = ({ chunk }) => chunks.push(chunk);
+  cdp.on('HeapProfiler.addHeapSnapshotChunk', append);
+  try {
+    await cdp.send('HeapProfiler.takeHeapSnapshot');
+  } finally {
+    cdp.off('HeapProfiler.addHeapSnapshotChunk', append);
+  }
+  const { snapshot: { meta }, nodes } = JSON.parse(chunks.join(''));
+  const type = meta.node_fields.indexOf('type');
+  const size = meta.node_fields.indexOf('self_size');
+  const totals = {};
+  for (let i = 0; i < nodes.length; i += meta.node_fields.length) {
+    const name = meta.node_types[type][nodes[i + type]];
+    const row = totals[name] ??= { count: 0, bytes: 0 };
+    row.count++;
+    row.bytes += nodes[i + size];
+  }
+  return totals;
+}
+
 async function memory(page) {
   const cdp = await page.context().newCDPSession(page);
   const session = await browser.newBrowserCDPSession();
   const samples = report.samples = [];
   const documents = report.documents = [];
-  // Four equal cycles. Repeat the same shape at each position with distinct XML.
-  for (let n = 0; n < 132; n++) {
+  // Repeat the same shape at each position with distinct XML.
+  const cycles = 6;
+  for (let n = 0; n < cycles * 33; n++) {
     const position = n % 33;
     const song = songs[position % 4];
     const title = song.title + '-' + String(n).padStart(3, '0');
     const next = { ...song, title, xml: song.xml.replace(song.title, title) };
     await visit(page, next);
-    await page.waitForFunction(() => window.reuseState().pending === 0, null, { timeout });
+    const settled = await page.waitForFunction(() => window.reuseState().pending === 0, null, { timeout });
+    await settled.dispose();
     const state = await page.evaluate(() => window.reuseState());
     documents.push({ title, hash: sha(next.xml), ...state });
     assert.equal(state.generation, 1 + Math.floor(n / 33));
@@ -134,12 +160,14 @@ async function memory(page) {
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');
     const sample = { position, ...state, page: usedSize, ...await workerHeap(session) };
+    sample.dom = await cdp.send('Memory.getDOMCounters');
+    if (position === 32) sample.snapshot = await pageSnapshot(cdp);
     assert.ok(sample.page > 0 && sample.worker > 0);
     samples.push(sample);
   }
-  assert.equal(new Set(documents.map(d => d.hash)).size, 132);
-  assert.equal(new Set(samples.map(s => s.targetId)).size, 4);
-  for (const generation of [1, 2, 3, 4]) {
+  assert.equal(new Set(documents.map(d => d.hash)).size, cycles * 33);
+  assert.equal(new Set(samples.map(s => s.targetId)).size, cycles);
+  for (let generation = 1; generation <= cycles; generation++) {
     assert.equal(new Set(samples.filter(s => s.generation === generation).map(s => s.targetId)).size, 1);
   }
   report.retention = [1, 16, 32].map(position => {
