@@ -35,11 +35,11 @@ export function editSession(session: Session, key: string, edit: Edit): Session 
 }
 
 function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartRules | undefined,
-  aboveReference: (RuleLayer | undefined)[], diagnostics: Diagnostic[]) {
+  aboveReference: RuleLayer[], diagnostics: Diagnostic[]) {
   const result: RoleRule = {};
   function apply(layer?: RuleLayer) {
-    const rule = layer?.fields;
-    if (!rule) return;
+    if (!layer?.fields) return;
+    const rule = layer.fields;
     if (aboveReference.includes(layer) && conflictsWithReference(rule)) {
       diagnostics.push({ origin, target: target.id, reason: 'Conflicting reference override' });
       return;
@@ -52,18 +52,20 @@ function mergeRules(origin: 'host' | 'embedded', target: RoleStaff, rules: PartR
 }
 
 function bind(target: RoleStaff, source: RolePart, hostRules: PartRules | undefined, diagnostics: Diagnostic[]) {
-  const layers = [hostRules?.staves.get(target.staff), hostRules, source.rules?.staves.get(target.staff), source.rules];
-  const winner = layers.find(layer => layer?.fields?.role);
-  const role = winner?.fields?.role ?? source.marker;
-  // Only rules above a reference can conflict with it. Inherit lower fields and enforce silence in authored().
-  const aboveReference = role === 'reference' ? layers.slice(0, winner ? layers.indexOf(winner) : layers.length) : [];
   const marker = source.marker ? { role: source.marker } : {};
+  const layers: RuleLayer[] = [
+    hostRules?.staves.get(target.staff), hostRules, source.rules?.staves.get(target.staff), source.rules, { fields: marker },
+  ].filter(layer => layer !== undefined);
+  const winner = layers.findIndex(layer => layer.fields?.role);
+  const role = layers[winner]?.fields?.role;
+  // Only higher overrides can conflict. Inherit lower fields and enforce silence in authored().
+  const aboveReference = role === 'reference' ? layers.slice(0, winner) : [];
   const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, aboveReference, diagnostics) };
   const host = mergeRules('host', target, hostRules, aboveReference, diagnostics);
   const bound = Object.keys(host).length > 0 || Object.keys(embedded).length > 0;
-  if (!bound) for (const layer of layers) Object.assign(embedded, layer?.silence);
+  if (!bound) for (const layer of layers) Object.assign(embedded, layer.silence);
   // Gain and visibility can survive a rejected reference. Only an explicit role can replace it.
-  if (!role && (target.rejectedReference || layers.some(layer => layer?.silence?.role === 'reference'))) {
+  if (!role && (target.rejectedReference || layers.some(layer => layer.silence?.role === 'reference'))) {
     embedded.role = 'reference';
   }
   return { target, host, embedded, bound, role: host.role ?? embedded.role };

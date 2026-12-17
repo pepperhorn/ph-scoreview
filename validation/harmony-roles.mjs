@@ -126,14 +126,14 @@ async function checkImports(page, xml) {
       assert.equal(view.tracks[3].role, 'reference');
       assert.ok(!view.audio.includes('P3-1') && !view.mixer.includes('P3-1'));
       if (name === 'practice') assert.deepEqual(view.screen, ['P1-2']);
-    } else {
-      assert.deepEqual(view.diagnostics, [], name);
-      assert.deepEqual(view.screen, name === 'mute' ? ['P1-1', 'P1-2', 'P3-1'] : ['P3-1']);
-      assert.deepEqual(view.print, ['P3-1']);
-      assert.equal(view.tracks[1].function, undefined);
-      assert.ok(!view.audio.includes('P1-2') && !view.mixer.includes('P1-2'));
-      if (name !== 'mute') assert.deepEqual(view.sounding, ['P1-1', 'backing:bass']);
+      continue;
     }
+    assert.deepEqual(view.diagnostics, [], name);
+    assert.deepEqual(view.screen, name === 'mute' ? ['P1-1', 'P1-2', 'P3-1'] : ['P3-1']);
+    assert.deepEqual(view.print, ['P3-1']);
+    assert.equal(view.tracks[1].function, undefined);
+    assert.ok(!view.audio.includes('P1-2') && !view.mixer.includes('P1-2'));
+    assert.deepEqual(view.sounding, name === 'mute' ? ['P1-1'] : ['P1-1', 'backing:bass']);
   }
   for (const [value, reason] of [[result.invalid, 'Duplicate JSON key'], [result.badJSON, 'Invalid JSON']]) {
     assert.deepEqual(value.diagnostics, [{ origin: 'embedded', target: 'A-B', reason }]);

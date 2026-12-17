@@ -259,9 +259,12 @@ describe('Independent owners, mix and practice', () => {
 
   it('rejects conflicting overrides above a reference and invalid fields on the reference itself', () => {
     const text = xml(['Piano'], metadata(field('{"version":1,"role":"reference"}')));
-    for (const rule of [chords, { ...chords, role: 'reference' }]) {
+    for (const [rule, reason] of [
+      [chords, 'Conflicting reference override'],
+      [{ ...chords, role: 'reference' }, 'Invalid role rule'],
+    ] as const) {
       const result = resolve(text, { host: host({ P1: { staves: { 1: rule } } }) });
-      expect(result.diagnostics.map(d => d.reason)).toEqual([rule === chords ? 'Conflicting reference override' : 'Invalid role rule']);
+      expect(result.diagnostics.map(d => d.reason)).toEqual([reason]);
       expect(result.screen).toEqual(['P1-1']);
       expect(result.print).toEqual(['P1-1']);
       expect(result.audio).toEqual([]);
@@ -282,10 +285,11 @@ describe('Independent owners, mix and practice', () => {
   it('preserves a rejected reference hidden by saved settings throughout practice', () => {
     const text = xml(['Chart', 'Student'], metadata(field(badReference)));
     const legacy = { hiddenIds: ['P1-1'] };
-    const practice = { targets: [{ partId: 'P2' }] };
-    for (const patch of [{}, { practice }, { practice: { ...practice, printReferences: true } }]) {
-      const result = resolve(text, { legacy, ...patch });
+    const practice = { targets: [{ partId: 'P2' }], printReferences: false };
+    for (const preset of [undefined, practice, { ...practice, printReferences: true }]) {
+      const result = resolve(text, { legacy, practice: preset });
       expect(result.screen).toEqual(['P2-1']);
+      expect(result.print).toEqual(preset?.printReferences ? ['P1-1', 'P2-1'] : ['P2-1']);
       expect(result.cursor).toBe('P2-1');
       expect(result.audio).toEqual(['P2-1']);
       expect(result.mixer).toEqual(['P2-1']);
