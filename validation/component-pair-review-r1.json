@@ -1,0 +1,390 @@
+{
+  "fixture": "Scratch clone. Append a newline and // T2 input gate fixture plus a newline to both files. No commit to the PR branch. Candidate modes must stop at the incomplete A/A after the input check.",
+  "inputCheck": {
+    "before": {
+      "mode": "screen",
+      "harness": "edfbb44b9dd115a68025cf9fb4516c1445235c06",
+      "base": "723814c6a9265f28017a592328492d1e2aad6500",
+      "candidate": "92628a27ea0dbb582afc0c79563857b52a61b324",
+      "sourceDigests": [
+        "3ee857dc736760b0aba08fad89dd9e6f91c34d3a66dc37997d680c1c6271292c",
+        "396b1e29d16faac990fa338811b6c72e21804216683183826ac822e88c41a3a2"
+      ],
+      "changed": [
+        "packages/pepperscore/src/lib/verovio-runtime.ts",
+        "packages/pepperscore/src/lib/verovio-warmup.test.ts"
+      ],
+      "analysis": {
+        "status": "invalid",
+        "reasons": [
+          "The input did not match the regular expression /^packages\\/pepperscore\\/src\\/lib\\/(verovio-runtime|verovio\\.worker|verovio-protocol|render)(\\.test)?\\.ts$/. Input:\n\n'packages/pepperscore/src/lib/verovio-warmup.test.ts'\n"
+        ]
+      },
+      "pairs": 0
+    },
+    "screen-check": {
+      "mode": "screen",
+      "harness": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+      "base": "723814c6a9265f28017a592328492d1e2aad6500",
+      "candidate": "92628a27ea0dbb582afc0c79563857b52a61b324",
+      "sourceDigests": [
+        "3ee857dc736760b0aba08fad89dd9e6f91c34d3a66dc37997d680c1c6271292c",
+        "396b1e29d16faac990fa338811b6c72e21804216683183826ac822e88c41a3a2"
+      ],
+      "changed": [
+        "packages/pepperscore/src/lib/verovio-runtime.ts",
+        "packages/pepperscore/src/lib/verovio-warmup.test.ts"
+      ],
+      "analysis": {
+        "status": "invalid",
+        "reasons": [
+          "unexplained retry or overload\n\ntrue !== false\n"
+        ]
+      },
+      "pairs": 0
+    },
+    "final-check": {
+      "mode": "final",
+      "harness": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+      "base": "723814c6a9265f28017a592328492d1e2aad6500",
+      "candidate": "92628a27ea0dbb582afc0c79563857b52a61b324",
+      "sourceDigests": [
+        "3ee857dc736760b0aba08fad89dd9e6f91c34d3a66dc37997d680c1c6271292c",
+        "396b1e29d16faac990fa338811b6c72e21804216683183826ac822e88c41a3a2"
+      ],
+      "changed": [
+        "packages/pepperscore/src/lib/verovio-runtime.ts",
+        "packages/pepperscore/src/lib/verovio-warmup.test.ts"
+      ],
+      "analysis": {
+        "status": "invalid",
+        "reasons": [
+          "unexplained retry or overload\n\ntrue !== false\n"
+        ]
+      },
+      "pairs": 0
+    }
+  },
+  "visibleOnly": {
+    "condition": "Ten matched rounds, four songs per group, identical end time of 100 ms, desktop same visible 20 to 10 ms. Target same.",
+    "before": {
+      "status": "defer",
+      "visible": {
+        "desktop-cold": 1,
+        "desktop-keyed": 1,
+        "desktop-same": 0.5
+      }
+    },
+    "after": {
+      "status": "advance",
+      "targets": {
+        "same": {
+          "gain": true,
+          "status": "advance"
+        }
+      },
+      "visible": {
+        "desktop-cold": 1,
+        "desktop-keyed": 1,
+        "desktop-same": 0.5
+      }
+    }
+  },
+  "historicalReplay": "Offline A/A and final analyses of the same original samples gave identical SHA-256 before and after R1. No candidate claim.",
+  "hashes": [
+    [
+      "aa",
+      "847dcad0d96001df01f298a020b56e7f47d70c26d5fbb7230c097a63450fa499"
+    ],
+    [
+      "final",
+      "794605715b716c9b0c93877242bdd69987f68d626606edddfc24b522a59a78e9"
+    ]
+  ],
+  "controls": {
+    "first": {
+      "fade": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [],
+        "trials": 1,
+        "marks": {
+          "device": "desktop",
+          "path": "cold",
+          "song": "Short",
+          "mount": 39.5,
+          "ready": 1069.1,
+          "svg": 1071.8,
+          "visible": 1117,
+          "cover": 1606.2,
+          "stable": 1766.8,
+          "coverOpacity": 0,
+          "seek": 1778.2,
+          "end": 1799.8,
+          "component": 1760.3,
+          "ink": 0.802
+        }
+      },
+      "smoke": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [],
+        "trials": 24,
+        "minimumInk": 0.512
+      },
+      "lifecycle": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [],
+        "trials": 0,
+        "lifecycle": {
+          "heaps": [
+            {
+              "usedSize": 3945236,
+              "wasmPeak": 134217728
+            },
+            {
+              "usedSize": 4216616,
+              "wasmPeak": 134217728
+            },
+            {
+              "usedSize": 4256280,
+              "wasmPeak": 134217728
+            },
+            {
+              "usedSize": 4271456,
+              "wasmPeak": 134217728
+            }
+          ],
+          "callbacks": [
+            "Compound",
+            "Long",
+            "Short0",
+            "Triplets0",
+            "Compound0",
+            "Long0",
+            "Short1",
+            "Triplets1",
+            "Compound1",
+            "Long1",
+            "Short2",
+            "Triplets2",
+            "Compound2",
+            "Long2",
+            "Short3",
+            "Triplets3",
+            "Compound3",
+            "Long3"
+          ],
+          "invalidErrors": 1,
+          "system": "3",
+          "channels": 0,
+          "audio": 0,
+          "assets": [
+            "/custom/verovio-module.mjs",
+            "/custom/verovio.mjs"
+          ]
+        }
+      },
+      "trace": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [],
+        "trials": 3,
+        "teardown": [
+          {
+            "path": "cold",
+            "active": 0,
+            "channels": 0,
+            "audio": 0
+          },
+          {
+            "path": "keyed",
+            "active": 0,
+            "channels": 0,
+            "audio": 0
+          },
+          {
+            "path": "same",
+            "active": 0,
+            "channels": 0,
+            "audio": 0
+          }
+        ]
+      },
+      "stale": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [
+          "page.evaluate: Error: no stable requested notation, expected C, saw B"
+        ],
+        "trials": 0
+      },
+      "seek": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [
+          "page.evaluate: Error: missing, duplicate or wrong seek: []"
+        ],
+        "trials": 0
+      },
+      "faint": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [
+          "page.evaluate: Error: notation opacity or animation prevented stability"
+        ],
+        "trials": 0
+      },
+      "covered": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [
+          "page.evaluate: Error: insufficient notehead ink: 0"
+        ],
+        "trials": 0
+      },
+      "preload": {
+        "head": "59f2444ace9cbe6fd1cc918d37d2011dd11109ee",
+        "failures": [
+          "unexpected pre-clock asset: /assets/dist-DF6yUE_S.js, /assets/browser-DQtCVEvJ.js"
+        ],
+        "trials": 0
+      }
+    },
+    "final": {
+      "fade": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [],
+        "trials": 1,
+        "marks": {
+          "device": "desktop",
+          "path": "cold",
+          "song": "Short",
+          "mount": 42.6,
+          "ready": 1027.9,
+          "svg": 1030.2,
+          "visible": 1094.3,
+          "cover": 1582.7,
+          "stable": 1727.8,
+          "coverOpacity": 0,
+          "seek": 1737.2,
+          "end": 1761.2,
+          "component": 1718.6,
+          "ink": 0.802
+        }
+      },
+      "smoke": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [],
+        "trials": 24,
+        "minimumInk": 0.512
+      },
+      "lifecycle": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [],
+        "trials": 0,
+        "lifecycle": {
+          "heaps": [
+            {
+              "usedSize": 3945648,
+              "wasmPeak": 134217728
+            },
+            {
+              "usedSize": 4216776,
+              "wasmPeak": 134217728
+            },
+            {
+              "usedSize": 4255196,
+              "wasmPeak": 134217728
+            },
+            {
+              "usedSize": 4273108,
+              "wasmPeak": 134217728
+            }
+          ],
+          "callbacks": [
+            "Compound",
+            "Long",
+            "Short0",
+            "Triplets0",
+            "Compound0",
+            "Long0",
+            "Short1",
+            "Triplets1",
+            "Compound1",
+            "Long1",
+            "Short2",
+            "Triplets2",
+            "Compound2",
+            "Long2",
+            "Short3",
+            "Triplets3",
+            "Compound3",
+            "Long3"
+          ],
+          "invalidErrors": 1,
+          "system": "3",
+          "channels": 0,
+          "audio": 0,
+          "assets": [
+            "/custom/verovio-module.mjs",
+            "/custom/verovio.mjs"
+          ]
+        }
+      },
+      "trace": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [],
+        "trials": 3,
+        "teardown": [
+          {
+            "path": "cold",
+            "active": 0,
+            "channels": 0,
+            "audio": 0
+          },
+          {
+            "path": "keyed",
+            "active": 0,
+            "channels": 0,
+            "audio": 0
+          },
+          {
+            "path": "same",
+            "active": 0,
+            "channels": 0,
+            "audio": 0
+          }
+        ]
+      },
+      "stale": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [
+          "page.evaluate: Error: no stable requested notation, expected C, saw B"
+        ],
+        "trials": 0
+      },
+      "seek": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [
+          "page.evaluate: Error: missing, duplicate or wrong seek: []"
+        ],
+        "trials": 0
+      },
+      "faint": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [
+          "page.evaluate: Error: notation opacity or animation prevented stability"
+        ],
+        "trials": 0
+      },
+      "covered": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [
+          "page.evaluate: Error: insufficient notehead ink: 0"
+        ],
+        "trials": 0
+      },
+      "preload": {
+        "head": "bc40e837f8eca1fcad1e5ff708dd885c46cbd20a",
+        "failures": [
+          "unexpected pre-clock asset: /assets/dist-DF6yUE_S.js, /assets/browser-DQtCVEvJ.js"
+        ],
+        "trials": 0
+      }
+    }
+  }
+}
