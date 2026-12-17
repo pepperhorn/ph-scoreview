@@ -11,7 +11,7 @@ Next ID: 0037
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0036 | Halve PepperScore component load time | dispatched | lead: delegate baseline | codex/gpt-6.3-astra | orch/0036-t1-component-load | | T3 | | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-17-0036-t1-component-load--lead-to-codex.md | 2026-12-17 |
+| 0036 | Halve PepperScore component load time | dispatched | child node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0036-t1-impl-r1 | codex/gpt-6.3-astra | orch/0036-t1-component-load | | T3 | thread:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0036-t1-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-17-0036-t1-component-load--lead-to-codex.md | 2026-12-17 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
 | 0034 | Timed harmony, backing and chord references | dispatched | child node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 | codex/gpt-6.2-sol | orch/0034-t2-harmony-timing | | T3 | thread:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-17-0034-t2-harmony-timing--lead-to-codex.md | 2026-12-17 |
 | 0033 | [quick] Release pepperscore 0.6.0 | merged | human: t3box owns npm publication and registry readback | codex/gpt-6.1-sol | orch/0033-release-0-6-0 | https://github.com/pepperhorn/ph-scoreview/pull/101 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-6b110684-a6d17c9a4e62ce41 | thread:delegated-task:command%3Amcp%3Afd821176-17cd-4e65-a4b2-f73f95d56378%3Adelegate-task%3A0033-release-060-impl-r1 | | | handoffs/2026-12-17-0033-release-0-6-0--codex-to-lead.md | 2026-12-17 |
@@ -126,6 +126,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-17 0036 dispatched — T1 measurement running as node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0036-t1-impl-r1 at a7196e0.
 2026-12-17 0036 dispatched — user requested 50% lower component load times. Separate measurement task alongside 0034, then evidence-led optimisation and mandatory review of concurrency changes. No merge or release approval.
 2026-12-17 0035 closed — full validation initially stopped on editor timing. Continued remaining scripts individually. With lower load, original strict limits passed for editor (maximum 311 ms pre-merge vs 299 ms main), reader including twelve-staff playback, and large score (54 ms import long task and 81 ms next-system highlight). PDF and all remaining checks passed. No confirmed regression or threshold change. S48 remains open for intermittent highlighting.
 2026-12-17 0034 dispatched — T2 running as node:delegated-task:command%3Amcp%3A2dc4a532-1a4b-4475-b3ba-8f50f7151d47%3Adelegate-task%3A0034-t2-impl-r1 from 5909e12.
