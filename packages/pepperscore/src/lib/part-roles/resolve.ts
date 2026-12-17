@@ -58,12 +58,10 @@ function bind(target: RoleStaff, source: RolePart, hostRules: PartRules | undefi
   const embedded = { ...marker, ...mergeRules('embedded', target, source.rules, role, diagnostics) };
   const host = mergeRules('host', target, hostRules, role, diagnostics);
   const bound = Object.keys(host).length > 0 || Object.keys(embedded).length > 0;
-  if (!role) {
-    // A gain or visibility binding alone cannot turn a rejected reference into a voice.
-    if (target.rejectedReference) embedded.role = 'reference';
-    for (const layer of layers) {
-      if (!bound || layer?.silence?.role === 'reference') Object.assign(embedded, layer?.silence);
-    }
+  if (!bound) for (const layer of layers) Object.assign(embedded, layer?.silence);
+  // Gain and visibility can survive a rejected reference. Only an explicit role can replace it.
+  if (!role && (target.rejectedReference || layers.some(layer => layer?.silence?.role === 'reference'))) {
+    embedded.role = 'reference';
   }
   return { target, host, embedded, bound, role: host.role ?? embedded.role };
 }

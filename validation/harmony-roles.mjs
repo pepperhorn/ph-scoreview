@@ -44,10 +44,10 @@ async function checkImports(page, xml) {
       + '</measure></score-timewise>';
     const invalid = xml.replace('"gain":60', '"gain":60,"g\\u0061in":0');
     const badJSON = xml.replace('"gain":60', '"gain":"' + '\\"'.repeat(4096));
-    const rejected = xml.replace(/\{"version":1,"role":"melody".*?<\/miscellaneous-field>/,
-      '{"version":1,"role":"reference","gain":10,"g\\u0061in":20,"staves":{"2":{"gain":50}}}</miscellaneous-field>');
-    const split = xml.replace(/<miscellaneous-field name="pepperscore.partRoles">.*?<\/miscellaneous-field>/, '')
-      .replace('>Piano<', '>Piano [REF]<');
+    const pianoField = doc.querySelector('score-part[id="P1"] [name="pepperscore.partRoles"]');
+    const rejected = xml.replace(pianoField.textContent,
+      '{"version":1,"role":"reference","gain":10,"g\\u0061in":20,"staves":{"2":{"gain":50}}}');
+    const split = xml.replace(pianoField.outerHTML, '').replace('>Piano<', '>Piano [REF]<');
     const override = { P1: { function: 'chords', gain: 40, staves: { 2: { role: 'accompaniment' } } } };
     const legacy = parseMusicXml(xml);
     const disabled = await importMusicXmlText(invalid).score;
@@ -91,10 +91,9 @@ async function checkImports(page, xml) {
   assert.deepEqual(projection.mixer, projection.audio);
   assert.deepEqual(projection.sounding, ['P1-1', 'P1-2', 'backing:bass']);
   assert.equal(projection.reference, false);
-  assert.deepEqual(result.invalidWorker, result.invalid);
-  assert.deepEqual(result.badJSONWorker, result.badJSON);
-  assert.deepEqual(result.rejectedWorker, result.rejected);
-  assert.deepEqual(result.splitWorker, result.split);
+  for (const key of ['invalid', 'badJSON', 'rejected', 'split']) {
+    assert.deepEqual(result[key + 'Worker'], result[key], key);
+  }
   const rejected = result.rejected.projection;
   assert.deepEqual(result.rejected.diagnostics, [{ origin: 'embedded', target: 'P1', reason: 'Duplicate JSON key' }]);
   assert.deepEqual([rejected.audio, rejected.mixer, rejected.cursor, rejected.tracks[1].gain], [['A-B-1'], ['A-B-1'], undefined, 50]);

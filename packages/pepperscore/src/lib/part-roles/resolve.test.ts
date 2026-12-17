@@ -66,8 +66,7 @@ describe('MusicXML role identity and label inference', () => {
 
   it('cleans the base label before numbering and resolves each field across all five layers', () => {
     const embedded = '{"version":1,"role":"guide","gain":90,"staves":{"2":{"role":"melody","gain":60,"mixer":false}}}';
-    const text = xml(['Piano [ACC]'], metadata(field(embedded)))
-      .replace(note, twoStaves);
+    const text = xml(['Piano [ACC]'], metadata(field(embedded))).replace(note, twoStaves);
     const original = resolve(text);
     expect(original.tracks.map(t => [t.name, t.role, t.gain])).toEqual([['Piano', 'guide', 90], ['Piano · 2', 'melody', 60]]);
     const part = { role: 'accompaniment', gain: 45, visible: true };
@@ -250,9 +249,11 @@ describe('Independent owners, mix and practice', () => {
 
   it('retains only silence from repeated references and still rejects the declarations', () => {
     const ref = field('{"version":1,"role":"reference","gain":40}');
-    for (const text of [xml(['Chart [REF] [ref]']), xml(['Chart'], metadata(ref + ref))]) {
+    const rejected = field(badReference);
+    for (const text of [xml(['Chart [REF] [ref]']), xml(['Chart'], metadata(ref + ref)), xml(['Chart'], metadata(rejected + rejected))]) {
       const result = resolve(text);
-      expect(result.diagnostics).toHaveLength(1);
+      expect(result.diagnostics[0].reason).toMatch(/Repeated|Duplicate/);
+      expect(result.tracks[0].name).toBe(parseMusicXml(text).parts[0].name);
       expect(result.tracks[0]).toMatchObject({ bound: false, gain: 100, mute: true, mixer: false, audible: false });
       expect(result.cursor).toBeUndefined();
       expect(resolve(text, { host: host({ P1: { role: 'melody' } }) }).sounding).toEqual(['P1-1']);

@@ -119,7 +119,9 @@ export class RoleCollector {
         const label = source.marker ? name : part.name;
         const instrument = source.marker && part.gmProgram === undefined && part.instrument !== 'drum-kit'
           ? instrumentForName(name) : part.instrument;
-        const duplicateRole = duplicate?.staves.get(staff)?.fields?.role ?? duplicate?.fields?.role;
+        const duplicateStaff = duplicate?.staves.get(staff);
+        const duplicateRole = duplicateStaff?.fields?.role ?? duplicate?.fields?.role
+          ?? duplicateStaff?.silence?.role ?? duplicate?.silence?.role;
         const target: RoleStaff = { partId: id, staff, id: part.id, name: label, instrument,
           gmProgram: part.gmProgram, gmSoundfont: part.gmSoundfont };
         if (rejectedReference || duplicateRole === 'reference') target.rejectedReference = true;
