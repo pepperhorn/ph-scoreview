@@ -42,6 +42,10 @@ None for T1. Report a failed integration assumption before expanding scope.
 
 ## Receiver ack
 
+Codex, 2026-12-17. I will prove AC1 in the real reader from dispatch 027e484. I will carry timed MusicXML changes separately from Score, sustain only the hidden FluidR3 backing, and keep the optional treble stack independent of playback and the melody cursor. I will compare both public entries against the unchanged build, measure audio and layout in Chromium, break the backing as a control, restore it and repeat verification after cleanup. Only the listed T1 files are in scope. No open questions.
+
+GBrain context: projects/scoreflow-music-reader/timed-harmony-0034 and projects/scoreflow-music-reader/playback-follow-0032.
+
 ## Return
 
 Write 2026-12-17-0034-t1-held-harmony--codex-to-lead.md with proof per criterion, tested SHA, environment, negative control, decisions and remaining gaps. Include any ABC impact. Push only the task branch and open a draft PR to main with links to both handoffs, plan and spec. No merge or watching.
