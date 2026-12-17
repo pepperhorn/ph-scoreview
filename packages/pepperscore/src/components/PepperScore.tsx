@@ -1457,9 +1457,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   }, [active, activeNotes, prefs.mode, painting, measureCursorKey, layoutTick, drawTick, playing, clockPlaying,
     followRevision, followEnabled, followContainer, before, after, scoreRevision]);
 
-  // Returns null when the device can't produce sound (no output device, autoplay blocked, resume() never settling),
-  // so playback falls back to a silent wall-clock run instead of hanging on a suspended AudioContext. Also null when the
-  // built-in sounds at assetBaseUrl fail to load.
+  // Native playback can use a silent wall clock when audio is unavailable or an authored built-in sound fails.
   const ensureAudio = async (timeline: BaseTimeline, backing: ReturnType<typeof backingEvents>, current: () => boolean) => {
     if (!audioRef.current) {
       const sharedAudio = getSharedAudio();
@@ -1482,18 +1480,21 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     const partKeys = new Map(tracks.map(part => [part.id, (part.held ? 'held:' : '') + audioKey(plans.get(part.id)!, part)]));
     const builtinFailed = (e: unknown) => warnAssetBase(assetBase, `built-in sounds (${e instanceof Error ? e.message : String(e)})`);
     const created = new Map<string, AudioPlayer[]>();
+    const trackGain = (id: string) => {
+      const existing = audio.trackGains.get(id);
+      if (existing) return existing;
+      const gain = audio.context.createGain();
+      gain.connect(audio.master);
+      audio.trackGains.set(id, gain);
+      return gain;
+    };
     const loadTrack = async (key: string) => {
       const matching = tracks.filter(part => partKeys.get(part.id) === key);
       const first = matching[0];
       const plan = plans.get(first.id)!;
       const ids = new Set(matching.map(part => part.id));
       const notes = first.held ? backing.filter(event => ids.has(event.partId)).map(event => event.midi) : playbackMidis(timeline, ids, prefs.semitones);
-      let destination = audio.trackGains.get(first.id);
-      if (!destination) {
-        destination = audio.context.createGain();
-        destination.connect(audio.master);
-        audio.trackGains.set(first.id, destination);
-      }
+      const destination = trackGain(first.id);
       let players = audio.players.get(key);
       try {
         if (!players) {
@@ -1508,8 +1509,13 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
         await Promise.all(players.map(player => player.loadNotes?.(notes)));
         if (!current()) return false;
         if (plan.kind === 'note-files' && plan.drums) {
-          try { await addDrumFallback(audio.context, players, notes, fallbackSf2Url(assetBase), destination); }
+          const loadedPlayers = players.length;
+          const withFallback = [...players];
+          try { await addDrumFallback(audio.context, withFallback, notes, fallbackSf2Url(assetBase), destination); }
           catch (e) { if (current()) builtinFailed(e); return false; }
+          const added = withFallback.slice(loadedPlayers);
+          if (!current()) { added.forEach(player => player.dispose()); return false; }
+          players.push(...added);
         }
         return true;
       } catch (e) {
@@ -1559,9 +1565,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     audio.partKeys = partKeys;
     audio.mixScale = .8 / Math.sqrt(Math.max(1, partKeys.size));
     for (const id of partKeys.keys()) {
-      let gain = audio.trackGains.get(id);
-      if (!gain) { gain = audio.context.createGain(); gain.connect(audio.master); audio.trackGains.set(id, gain); }
-      gain.gain.value = (volumesRef.current[id] ?? 100) / 100 * audio.mixScale;
+      trackGain(id).gain.value = (volumesRef.current[id] ?? 100) / 100 * audio.mixScale;
     }
     return audio;
   };
@@ -1603,11 +1607,18 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
           const event = events[nextEvent];
           const time = started + event.startSeconds - secondsStart;
           if (time > horizon) break;
-          const span = event.soundEndSeconds - event.startSeconds;
-          const duration = event.partId === CHORDS || event.partId === BASS ? span : Math.max(.01, span);
-          const destination = audio.trackGains.get(event.partId);
-          for (const player of audio.players.get(audio.partKeys.get(event.partId) ?? '') || []) scheduledStopsRef.current.push({ stop: player.start({ note: event.midi, time: Math.max(time, audio.context.currentTime), duration, velocity: event.velocity, destination }), end: time + duration });
           nextEvent++;
+          const at = Math.max(time, audio.context.currentTime);
+          const span = event.soundEndSeconds - event.startSeconds;
+          const held = event.partId === CHORDS || event.partId === BASS;
+          const duration = held ? time + span - at : Math.max(.01, span);
+          if (duration <= 0) continue;
+          const destination = audio.trackGains.get(event.partId);
+          const end = held ? time + span : time + duration;
+          for (const player of audio.players.get(audio.partKeys.get(event.partId) ?? '') || []) {
+            const stop = player.start({ note: event.midi, time: at, duration, velocity: event.velocity, destination });
+            scheduledStopsRef.current.push({ stop, end });
+          }
         }
         scheduledStopsRef.current = scheduledStopsRef.current.filter(item => item.end > audio.context.currentTime);
       });

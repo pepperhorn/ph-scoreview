@@ -217,8 +217,8 @@ export function referenceLayer(notes: ScoreNote[], beats: number): string {
   const emit = (duration: number, note?: ScoreNote) => {
     if (duration <= 1e-7) return;
     const exact = fromNumber(duration);
-    const event = (dur: string, dots?: number, i = 0) => note
-      ? meiEvent(note, 0, dur, dots, i)
+    const event = (dur: string, dots?: number) => note
+      ? meiEvent(note, 0, dur, dots)
       : `<rest dur="${dur}"${dots ? ` dots="${dots}"` : ''}/>`;
     const pieces = durationPieces(duration);
     if (16 % exact.d === 0 && (!note || pieces.length === 1)) {

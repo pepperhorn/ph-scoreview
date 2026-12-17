@@ -387,8 +387,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     // An attributes block after music has begun applies at its own score position.
     const firstAttributes = child(m, 'attributes');
     const firstTimed = firstAttributes && m.children.find(item =>
-      item.localName === 'note' || item.localName === 'backup' || item.localName === 'forward'
-      || item.localName === 'direction' || item.localName === 'harmony');
+      item.localName === 'note' || item.localName === 'backup' || item.localName === 'forward');
     const attrs = firstAttributes && (!firstTimed || m.children.indexOf(firstAttributes) < m.children.indexOf(firstTimed)) ? firstAttributes : undefined;
     const applyAttributes = (attributes: XmlElement) => {
       state.divisions = number(attributes, 'divisions', state.divisions);
@@ -438,16 +437,18 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       if (item.localName === 'attributes') { if (item !== attrs) applyAttributes(item); continue; }
       if (item.localName === 'harmony') {
         const symbol = musicXmlHarmony(item);
-        const beat = cursor + number(item, 'offset') / state.divisions;
+        const offset = number(item, 'offset');
+        const beat = cursor + offset / state.divisions;
         if (symbol) harmonyByTime.set(beat, symbol);
-        const staffId = `${id}-${number(item, 'staff', 1)}`;
-        const transposition = staffTranspositions.get(number(item, 'staff', 1)) || state.partTransposition;
+        const staff = number(item, 'staff', 1);
+        const staffId = `${id}-${staff}`;
+        const transposition = staffTranspositions.get(staff) || state.partTransposition;
         const root = child(item, 'root'), bass = child(item, 'bass');
         const kind = value(item, 'kind');
         const ordinal = harmonyIndex++;
         if (Number.isFinite(beat)) harmony.push({
           id: item.getAttribute('id') || `${staffId}-h${index}-${ordinal}`, staffId,
-          position: { bar: index, beat: formatFraction(addFraction(harmonyCursor, divisionsFraction(number(item, 'offset'), state.divisions))) }, kind,
+          position: { bar: index, beat: formatFraction(addFraction(harmonyCursor, divisionsFraction(offset, state.divisions))) }, kind,
           symbol: kind === 'none' ? child(item, 'kind')?.getAttribute('text') ?? 'N.C.' : symbol,
           root: root && { step: value(root, 'root-step'), alter: number(root, 'root-alter') },
           bass: bass && { step: value(bass, 'bass-step'), alter: number(bass, 'bass-alter') },

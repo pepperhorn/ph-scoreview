@@ -54,6 +54,11 @@ async function projection(page) {
   const shift = await page.evaluate(() => proof.project(undefined, 120, 0, 2));
   assert.deepEqual(shift.changes[0].notes.chords, [62, 67, 71]);
   assert.equal(shift.changes[0].notes.bass, 38);
+  const transposing = xml(chord('written-c', 'C', 'major') + rest(24),
+    '<divisions>6</divisions><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>');
+  const written = await page.evaluate(score => proof.project(score, 120, 0, 0, 'written'), transposing);
+  assert.deepEqual(written.changes[0].notes.chords, [58, 62, 65]);
+  assert.deepEqual(written.changes[0].notes.reference.map(p => p.midi), [60, 64, 67]);
 
   const fourFour = xml(tempo('quarter') + chord('early', 'C', 'suspended-second', 2)
     + chord('next', 'C', 'suspended-fourth', 4) + chord('release', 'C', 'none', 6) + rest(24));
@@ -130,6 +135,28 @@ async function nativeSeek(page) {
   silent(release, 'backward seek then stop');
   assert.equal(await page.evaluate(() => proof.seconds()), 0);
   console.log('Native repeat/seek:', { alignment, firstEndingRemainder: .3, backwardRemainder: 1.1, release });
+}
+
+async function lateBacking(page) {
+  await page.evaluate(async () => {
+    await proof.arm();
+    const interval = window.setInterval;
+    window.setInterval = (fn, delay, ...args) => interval(fn, delay === 50 ? 1850 : delay, ...args);
+    try {
+      proof.seek(5.05);
+      await proof.play();
+    } finally {
+      window.setInterval = interval;
+    }
+  });
+  await page.waitForFunction(() => proof.seconds() > 7.2);
+  const signal = await page.evaluate(() => ({
+    notes: proof.attacks.map(a => a.note),
+    db: proof.rms(proof.attacks[0].time + 1.85, proof.attacks[0].time + 2.05),
+  }));
+  assert.deepEqual(signal.notes, [55, 60, 64, 43], 'expired backing must stay silent after a late scheduler wake-up');
+  silent(signal.db, 'after a late scheduler wake-up');
+  console.log('Late scheduler skipped expired F/G and Bdim:', signal);
 }
 
 const bassPack = '**/fluidr3/acoustic_bass.json';
@@ -285,6 +312,7 @@ export async function checkHarmonyTiming(browser, port) {
   await exercise(projection);
   await exercise(page => interruptedLoad(page, 'stop'));
   await exercise(nativeSeek);
+  await exercise(lateBacking);
   await exercise(missingPack);
   await exercise(missingSharedPiano);
   await exercise(externalClock);

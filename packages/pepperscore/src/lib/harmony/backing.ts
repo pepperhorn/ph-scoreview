@@ -61,7 +61,7 @@ export function referenceLayers(part: Part, changes: Change[]) {
 }
 
 type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'>;
-type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; jump?: boolean };
+type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; jump: boolean };
 
 function timeAt(points: PlaybackPosition[], beat: number) {
   // At fermatas the duplicate position after the hold is the next onset.
@@ -135,5 +135,5 @@ export function backingEvents(changes: Change[], score: Score, timeline: BaseTim
       events.push(...attacks);
     }
   }
-  return events.filter(event => event.soundEndSeconds > event.startSeconds);
+  return events.filter(event => event.soundEndSeconds - event.startSeconds > 1e-8);
 }

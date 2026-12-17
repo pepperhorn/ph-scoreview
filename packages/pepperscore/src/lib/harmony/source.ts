@@ -1,13 +1,13 @@
-import type { Score } from '../score';
+import type { Score, Transposition } from '../score';
 import { measureLengths, type RoadmapPos } from '../playback/roadmap';
 import { addFraction, compareFraction, formatFraction, parseFraction, subFraction, ZERO } from '../playback/fraction';
 
 type Tone = { step: string; alter: number };
-/** Authored changes in written order, including repeated symbols and explicit no-chord marks. */
+/** Authored changes retain source order and identity when their offsets cross bars. */
 export type HarmonyEvent = {
   id: string; staffId: string; position: RoadmapPos; symbol: string; kind: string;
   root?: Tone; bass?: Tone;
-  writtenToConcert?: { semitones: number; diatonic?: number };
+  writtenToConcert?: Transposition;
   degrees: { value: number; alter: number; type: string }[];
 };
 
