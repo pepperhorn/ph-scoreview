@@ -44,3 +44,9 @@ export const compareFraction = (a: Fraction, b: Fraction) => Math.sign(a.n * b.d
 export const fractionValue = (a: Fraction) => a.n / a.d;
 export const formatFraction = (a: Fraction) => a.d === 1 ? String(a.n) : `${a.n}/${a.d}`;
 export const ZERO: Fraction = { n: 0, d: 1 };
+
+/** MusicXML durations and offsets in the divisions active at that element. */
+export function divisionsFraction(amount: number, divisions: number): Fraction {
+  if (!Number.isFinite(amount) || !Number.isFinite(divisions) || divisions <= 0) return ZERO;
+  return Number.isSafeInteger(amount) && Number.isSafeInteger(divisions) ? fraction(amount, divisions) : fromNumber(amount / divisions);
+}

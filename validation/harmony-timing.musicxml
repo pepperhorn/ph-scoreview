@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Melody</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <attributes><divisions>6</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <direction><direction-type><words>Opening</words></direction-type><sound tempo="120"/></direction>
+      <note><rest/><duration>6</duration><type>quarter</type></note>
+      <harmony id="forward-slash"><root><root-step>C</root-step></root><kind>major</kind><bass><bass-step>G</bass-step></bass><offset>27</offset></harmony>
+    </measure>
+    <measure number="1">
+      <barline location="left"><repeat direction="forward"/></barline>
+      <harmony id="pickup-slash"><root><root-step>F</root-step></root><kind>major</kind><bass><bass-step>C</bass-step></bass><offset>-3</offset></harmony>
+      <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type="start"/></notations></note>
+      <note id="triplet-anchor"><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification></note>
+      <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type="stop"/></notations></note>
+      <backup><duration>6</duration></backup>
+      <forward><duration>2</duration></forward>
+      <attributes><divisions>12</divisions></attributes>
+      <harmony id="minor-sixth"><root><root-step>F</root-step></root><kind>minor-sixth</kind></harmony>
+      <forward><duration>20</duration></forward>
+      <direction><direction-type><words>Slower</words></direction-type><sound tempo="60"/></direction>
+      <forward><duration>12</duration></forward>
+      <note id="tie-start"><pitch><step>C</step><octave>5</octave></pitch><duration>12</duration><tie type="start"/><voice>1</voice><type>quarter</type><notations><tied type="start"/></notations></note>
+    </measure>
+    <measure number="2">
+      <note id="tie-end"><pitch><step>C</step><octave>5</octave></pitch><duration>12</duration><tie type="stop"/><voice>1</voice><type>quarter</type><notations><tied type="stop"/></notations></note>
+      <harmony id="same-slash"><root><root-step>C</root-step></root><kind>major</kind><bass><bass-step>G</bass-step></bass></harmony>
+      <harmony id="independent-slash"><root><root-step>F</root-step></root><kind>major</kind><bass><bass-step>G</bass-step></bass><offset>12</offset></harmony>
+      <harmony id="midbar-diminished"><root><root-step>B</root-step></root><kind>diminished</kind><offset>18</offset></harmony>
+      <harmony id="unsupported"><root><root-step>F</root-step></root><kind text="cluster">other</kind><offset>24</offset></harmony>
+      <note><rest/><duration>36</duration><type>half</type><dot/></note>
+    </measure>
+    <measure number="3"/>
+    <measure number="4">
+      <barline location="left"><ending number="1" type="start"/></barline>
+      <harmony id="first-ending"><root><root-step>G</root-step></root><kind>dominant</kind></harmony>
+      <note><rest measure="yes"/><duration>48</duration></note>
+      <barline location="right"><ending number="1" type="stop"/><repeat direction="backward"/></barline>
+    </measure>
+    <measure number="5">
+      <barline location="left"><ending number="2" type="start"/></barline>
+      <harmony id="second-ending"><root><root-step>B</root-step><root-alter>-1</root-alter></root><kind>major</kind><degree><degree-value>5</degree-value><degree-alter>-1</degree-alter><degree-type>alter</degree-type></degree><offset>12</offset></harmony>
+      <harmony id="silence"><root><root-step text="">C</root-step></root><kind text="N.C.">none</kind><offset>36</offset></harmony>
+      <note><rest measure="yes"/><duration>48</duration></note>
+      <barline location="right"><ending number="2" type="discontinue"/></barline>
+    </measure>
+  </part>
+</score-partwise>

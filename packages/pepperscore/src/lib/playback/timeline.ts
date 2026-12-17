@@ -3,7 +3,7 @@ import { soundingMidi } from '../transpose';
 import { musicXmlTextNavigation } from '../notation/navigation';
 import { musicXmlPlaybackMarks, type NoteMark, type PedalChange, type PlaybackMarks } from './source-marks';
 import { fractionValue } from './fraction';
-import { buildRoadmap, generatedSegments, measureLengths, resolveRoadmap, roadmapFromNavigation, type ResolvedSegment, type Roadmap } from './roadmap';
+import { buildRoadmap, generatedSegments, measureLengths, resolveRoadmap, roadmapFromNavigation, roadmapSlices, type Roadmap } from './roadmap';
 
 /** A sounding pitch. Repeated visits to a written note have separate occurrences. */
 export type PerformanceEvent = {
@@ -57,35 +57,6 @@ const dynamics: Record<string, number> = { pppp: 20, ppp: 28, pp: 39, p: 52, mp:
 function scoreOffsets(lengths: number[]): number[] {
   let offset = 0;
   return lengths.map(length => { const here = offset; offset += length; return here; });
-}
-
-/** One measure's share of a roadmap segment, with its performed occurrence of that measure. */
-type Slice = { measureIndex: number; from: number; to: number; occurrence: number; linearIn: boolean; linearOut: boolean };
-/**
- * Splits roadmap segments into per-measure slices. A slice that continues the
- * previous one exactly (next measure start, or the same offset in the same
- * measure) is linear: ties and sounding notes carry across it. Any other
- * entry into a measure is a new occurrence of that measure.
- */
-function slices(segments: ResolvedSegment[], lengths: number[]): Slice[] {
-  const result: Slice[] = [];
-  const occurrences = new Map<number, number>();
-  for (const segment of segments) {
-    for (let bar = segment.from.bar; bar <= segment.to.bar; bar++) {
-      const from = bar === segment.from.bar ? fractionValue(segment.from.beat) : 0;
-      const to = bar === segment.to.bar ? fractionValue(segment.to.beat) : lengths[bar];
-      if (to <= from + EPS) continue;
-      const previous = result.at(-1);
-      const sameBar = Boolean(previous && previous.measureIndex === bar && Math.abs(previous.to - from) < EPS);
-      const nextBar = Boolean(previous && previous.measureIndex + 1 === bar && from < EPS && Math.abs(previous.to - lengths[previous.measureIndex]) < EPS);
-      let occurrence: number;
-      if (sameBar) occurrence = previous!.occurrence;
-      else { occurrence = occurrences.get(bar) || 0; occurrences.set(bar, occurrence + 1); }
-      if (previous) previous.linearOut = sameBar || nextBar;
-      result.push({ measureIndex: bar, from, to, occurrence, linearIn: sameBar || nextBar, linearOut: false });
-    }
-  }
-  return result;
 }
 
 type TempoPoint = { beat: number; bpm: number };
@@ -252,7 +223,7 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
   const override = options.roadmap ? resolveRoadmap(options.roadmap, exactLengths, diagnostics) : undefined;
   const roadmap = override ? options.roadmap! : built;
   // Only a user override is validated; a rejected one falls back to the generated roadmap, which always plays.
-  const performedSlices = slices(override || generatedSegments(built), lengths);
+  const performedSlices = roadmapSlices(override || generatedSegments(built), exactLengths);
   const pedals = source.pedals;
   diagnostics.push(...source.pedalDiagnostics);
   const performedPedals = new Map<string, PerformedPedal[]>();
@@ -264,7 +235,8 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
   const graceFloor = GRACE_FLOOR_SECONDS * initialBpm / 60;
   let elapsed = 0;
   for (const slice of performedSlices) {
-    const { measureIndex, from, to } = slice;
+    const { measureIndex } = slice;
+    const from = fractionValue(slice.from), to = fractionValue(slice.to);
     const length = lengths[measureIndex];
     const offset = offsets[measureIndex];
     // A slice continued within the same measure lets its notes sound on past `to`, so time is mapped up to the bar end.

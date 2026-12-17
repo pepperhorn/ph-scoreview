@@ -2,6 +2,7 @@ import type { Measure, Part, Score, ScoreNote } from '../score';
 import { countElements, inventoryFromCounts, type FeatureInventory, type SourceDiagnostic } from './musicxml-source';
 import { XmlError } from './xml-stream';
 import { drumNotation, staffLoc } from './drum-map';
+import { fromNumber } from '../playback/fraction';
 
 export type { SourceDiagnostic };
 export type SourceFormat = 'musicxml' | 'mxl' | 'mei' | 'abc' | 'midi' | 'sample';
@@ -210,9 +211,30 @@ function layerXml(segments: Segment[], beats: number, percussion = false, keyCha
   return tokens.join('');
 }
 
-/** A display-only layer can use the same chord IDs, durations and rest padding as a generated score. */
+/** A display-only reference keeps non-binary onsets without rounding the gaps to rests. */
 export function referenceLayer(notes: ScoreNote[], beats: number): string {
-  return layerXml(notes.map(note => ({ note, start: note.start, duration: note.duration, continuation: 0 })), beats);
+  const tokens: string[] = [];
+  const emit = (duration: number, note?: ScoreNote) => {
+    if (duration <= 1e-7) return;
+    const exact = fromNumber(duration);
+    const event = (dur: string, dots?: number, i = 0) => note
+      ? meiEvent(note, 0, dur, dots, i)
+      : `<rest dur="${dur}"${dots ? ` dots="${dots}"` : ''}/>`;
+    const pieces = durationPieces(duration);
+    if (16 % exact.d === 0 && (!note || pieces.length === 1)) {
+      pieces.forEach(({ dur, dots }) => tokens.push(event(dur, dots)));
+    } else {
+      tokens.push(`<tuplet num="${exact.d}" numbase="${exact.n}" num.visible="false" bracket.visible="false">${event('4')}</tuplet>`);
+    }
+  };
+  let cursor = 0;
+  for (const note of notes) {
+    emit(note.start - cursor);
+    emit(note.duration, note);
+    cursor = note.start + note.duration;
+  }
+  emit(beats - cursor);
+  return tokens.join('');
 }
 
 const meiClef = (clef: string) => {

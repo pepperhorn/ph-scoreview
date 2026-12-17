@@ -1,5 +1,5 @@
 import type { BarlineNavigation, MeasureNavigation, Score } from '../score';
-import { formatFraction, fraction, fromNumber } from '../playback/fraction';
+import { addFraction, compareFraction, divisionsFraction, formatFraction, ZERO } from '../playback/fraction';
 import { parseXmlTree } from './xml-stream';
 
 /**
@@ -84,21 +84,23 @@ export function musicXmlNavigationReader(): (measure: ElementLike, diagnostics: 
   let divisions = 1;
   return (measure, diagnostics) => {
     const nav: MeasureNavigation = {};
-    // Offsets of middle barlines, in divisions; exact as long as durations are integers.
-    let cursor = 0;
+    const edges = likeChildren(measure, 'barline');
+    const hasMiddle = edges.some(barline => barline.getAttribute('location') === 'middle');
+    let cursor = ZERO;
     const barlines: BarlineNavigation[] = [];
     for (const item of Array.from(measure.children)) {
       const name = item.localName;
-      const duration = Number(likeFirst(item, 'duration')?.textContent) || 0;
       if (name === 'attributes') { const d = Number(likeFirst(item, 'divisions')?.textContent); if (d > 0) divisions = d; }
-      else if (name === 'note') { if (likeFirst(item, 'chord')) continue; if (!likeFirst(item, 'grace')) cursor += duration; }
-      else if (name === 'backup') cursor = Math.max(0, cursor - duration);
-      else if (name === 'forward') cursor += duration;
+      else if (hasMiddle && (name === 'note' || name === 'backup' || name === 'forward')) {
+        if (name === 'note' && (likeFirst(item, 'chord') || likeFirst(item, 'grace'))) continue;
+        const duration = Number(likeFirst(item, 'duration')?.textContent) || 0;
+        cursor = addFraction(cursor, divisionsFraction(name === 'backup' ? -duration : duration, divisions));
+        if (name === 'backup' && compareFraction(cursor, ZERO) < 0) cursor = ZERO;
+      }
       else if (name === 'barline' && item.getAttribute('location') === 'middle') {
         const repeat = likeFirst(item, 'repeat');
         if (!repeat) continue;
-        const at = Number.isInteger(cursor) ? fraction(cursor, divisions) : fromNumber(cursor / divisions);
-        const beat = formatFraction(at);
+        const beat = formatFraction(cursor);
         const barline: BarlineNavigation = barlines.find(entry => entry.beat === beat) || { beat };
         if (!barlines.includes(barline)) barlines.push(barline);
         if (repeat.getAttribute('direction') === 'forward') barline.repeatStart = true;
@@ -107,7 +109,7 @@ export function musicXmlNavigationReader(): (measure: ElementLike, diagnostics: 
       }
     }
     if (barlines.length) nav.barlines = barlines;
-    for (const barline of likeChildren(measure, 'barline')) {
+    for (const barline of edges) {
       if (barline.getAttribute('location') === 'middle') continue;
       const end = likeFirst(barline, 'ending');
       if (end?.getAttribute('type') === 'start') ending = endingNumbers(end.getAttribute('number'));

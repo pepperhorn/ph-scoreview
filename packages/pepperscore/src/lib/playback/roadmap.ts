@@ -203,6 +203,28 @@ export function generatedSegments(roadmap: Roadmap): ResolvedSegment[] {
   const at = (position: RoadmapPos) => ({ bar: position.bar, beat: parseFraction(position.beat) || ZERO });
   return roadmap.segments.map(segment => ({ from: at(segment.from), to: at(segment.to) }));
 }
+
+/** Exact measure slices shared by authored playback and harmony projection. */
+export function roadmapSlices(segments: ResolvedSegment[], lengths: Fraction[]) {
+  const result: { measureIndex: number; from: Fraction; to: Fraction; occurrence: number; linearIn: boolean; linearOut: boolean }[] = [];
+  const occurrences = new Map<number, number>();
+  for (const segment of segments) {
+    for (let bar = segment.from.bar; bar <= segment.to.bar; bar++) {
+      const from = bar === segment.from.bar ? segment.from.beat : ZERO;
+      const to = bar === segment.to.bar ? segment.to.beat : lengths[bar];
+      if (compareFraction(to, from) <= 0) continue;
+      const previous = result.at(-1);
+      const sameBar = previous?.measureIndex === bar && compareFraction(previous.to, from) === 0;
+      const nextBar = previous?.measureIndex === bar - 1 && from.n === 0
+        && compareFraction(previous.to, lengths[previous.measureIndex]) === 0;
+      const occurrence = sameBar ? previous.occurrence : occurrences.get(bar) ?? 0;
+      if (!sameBar) occurrences.set(bar, occurrence + 1);
+      if (previous) previous.linearOut = sameBar || nextBar;
+      result.push({ measureIndex: bar, from, to, occurrence, linearIn: sameBar || nextBar, linearOut: false });
+    }
+  }
+  return result;
+}
 /**
  * Checks a (possibly user-supplied) roadmap against the score: positions must
  * lie inside their measures, each segment must run forwards, and the total

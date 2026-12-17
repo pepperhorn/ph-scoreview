@@ -7,32 +7,36 @@
   import { createRoot } from 'react-dom/client';
   import PepperScore from '../packages/pepperscore/src/components/PepperScore';
   import '../packages/pepperscore/src/styles.css';
-  import { HarmonyContext } from '../packages/pepperscore/src/lib/harmony/backing';
+  import { backingEvents, harmonyChanges, harmonyVisits, HarmonyContext } from '../packages/pepperscore/src/lib/harmony/backing';
   import { harmonyFor } from '../packages/pepperscore/src/lib/harmony/source';
   import { parseMusicXml, importMusicXmlText } from '../packages/pepperscore/src/lib/import';
   import { baseTimelineFor, registeredBaseTimeline } from '../packages/pepperscore/src/lib/playback/timeline';
   import { getSharedAudio } from '../packages/pepperscore/src/lib/audio-engine';
   import { FluidPlayer } from '../packages/pepperscore/src/lib/fluid-player';
 
-  const musicXml = await fetch('./harmony.musicxml').then(r => r.text());
   const role = location.search.slice(1);
+  const original = await fetch(role === 'timing' ? './harmony-timing.musicxml' : './harmony.musicxml').then(r => r.text());
+  const fixture = { musicXml: original, bpm: role === 'disabled' ? 30 : role === 'timing' ? 120 : 75, clock: undefined };
   const root = createRoot(document.querySelector('#host')), ref = createRef();
-  const status = { ready: [], play: 0, stop: 0, renders: 0, errors: [] };
+  const status = { ready: [], play: 0, stop: 0, renders: 0, errors: [], seeks: [] };
   const options = { staffId: 'P1-1', reference: false, muteMelody: true, muteChords: role === 'bass', muteBass: role === 'piano' };
   function render(patch) {
     Object.assign(options, patch);
     const reader = createElement(PepperScore, {
-      ref, musicXml, chrome: 'minimal', persist: false, soundPack: 'complete',
+      ref, musicXml: fixture.musicXml, clock: fixture.clock, chrome: 'minimal', persist: false, soundPack: 'complete',
+      controls: role === 'timing' ? { transport: true } : undefined,
       assetBaseUrl: '/packages/pepperscore-sounds-complete/', height: '95vh',
-      settings: { barsPerLine: 5, bpm: role === 'disabled' ? 30 : 75 },
+      settings: { barsPerLine: 5, bpm: fixture.bpm },
       onReady(info) { status.ready.push(info); }, onRender() { status.renders++; },
-      onTimeUpdate(seconds) { if (seconds > 0) status.start ??= context.currentTime - seconds; },
+      onTimeUpdate(seconds) { if (seconds > 0 && context) status.start ??= context.currentTime - seconds; },
+      onSeek(seconds) { status.seeks.push(seconds); },
       onPlay() { status.play++; }, onStop() { status.stop++; }, onError(e) { status.errors.push(String(e)); },
     });
     root.render(role === 'disabled' ? reader : createElement(HarmonyContext.Provider, { value: { ...options } }, reader));
   }
 
   async function compareImports() {
+    const musicXml = fixture.musicXml;
     const direct = parseMusicXml(musicXml);
     const worker = await importMusicXmlText(musicXml).score;
     const events = harmonyFor(worker);
@@ -46,6 +50,32 @@
       bars: worker.parts[0].measures.map(m => m.beats) };
   }
 
+  async function project(xml = original, bpm, from = 0, semitones = 0, view = 'concert') {
+    const direct = parseMusicXml(xml);
+    const score = await importMusicXmlText(xml).score;
+    const timeline = await baseTimelineFor(score);
+    bpm ??= timeline.initialBpm;
+    const changes = harmonyChanges(score, 'P1-1', view, semitones, false);
+    return {
+      direct: harmonyFor(direct), worker: harmonyFor(score), changes, roadmap: timeline.roadmap,
+      beats: score.parts[0].measures.map(m => m.beats), authored: timeline.events,
+      visits: harmonyVisits(changes, score, timeline, bpm).map(({ change, ...visit }) => ({ ...visit, id: change?.event.id })),
+      backing: backingEvents(changes, score, timeline, bpm, from),
+    };
+  }
+
+  let hostTime = 0, hostPlaying = false;
+  const subscribers = new Set();
+  const clock = {
+    now: () => hostTime, get playing() { return hostPlaying; },
+    subscribe(fn) { subscribers.add(fn); return () => subscribers.delete(fn); },
+  };
+  function clockEvent(type, time) {
+    hostTime = time;
+    if (type === 'play' || type === 'pause') hostPlaying = type === 'play';
+    subscribers.forEach(fn => fn({ type, time }));
+  }
+
   // Observe the actual player calls and native buffer sources. Keep the compressor connected to its normal output.
   const attacks = [], starts = [], tracks = new Map();
   const startNote = FluidPlayer.prototype.start;
@@ -56,6 +86,12 @@
     return startNote.call(this, options);
   };
   const startBuffer = AudioBufferSourceNode.prototype.start;
+  const stopBuffer = AudioBufferSourceNode.prototype.stop;
+  const sourceStarts = new WeakMap();
+  AudioBufferSourceNode.prototype.stop = function(time) {
+    sourceStarts.get(this)?.stops.push(time ?? this.context.currentTime);
+    return time === undefined ? stopBuffer.call(this) : stopBuffer.call(this, time);
+  };
   AudioBufferSourceNode.prototype.start = function(time, ...args) {
     const { buffer, loop, loopStart, loopEnd } = this;
     const seams = [];
@@ -68,15 +104,20 @@
         Math.abs(samples[b - i] - samples[b - i - 1]));
       seams.push({ step, local });
     }
-    starts.push({ time, loop, loopStart, loopEnd, seams });
+    const started = { time, loop, loopStart, loopEnd, seams, stops: [] };
+    sourceStarts.set(this, started);
+    starts.push(started);
     return startBuffer.call(this, time, ...args);
   };
 
-  const { context, master } = getSharedAudio();
-  const rate = context.sampleRate;
-  const samples = new Float32Array(20 * rate).fill(NaN);
+  let context, rate, samples;
   let firstFrame, captured = 0;
-  async function play() {
+  async function arm() {
+    if (context) return;
+    const { context: audioContext, master } = getSharedAudio();
+    context = audioContext;
+    rate = context.sampleRate;
+    samples = new Float32Array(40 * rate).fill(NaN);
     await context.resume();
     await context.audioWorklet.addModule('./harmony-meter.js');
     const meter = new AudioWorkletNode(context, 'meter', { numberOfOutputs: 0 });
@@ -92,6 +133,9 @@
     floor.offset.value = 0;
     floor.connect(meter);
     floor.start();
+  }
+  async function play() {
+    await arm();
     await ref.current.play();
   }
   function rms(start, end) {
@@ -102,7 +146,12 @@
     if (count < .98 * (b - a)) throw Error('Missing audio capture ' + JSON.stringify({ role, count, a, b }));
     return 10 * Math.log10(Math.max(1e-14, sum / count));
   }
-  Object.assign(window, { proof: { status, compareImports, render, play, attacks, starts, rms, context,
+  Object.assign(window, { proof: { status, compareImports, project, render, arm, play, attacks, starts, rms,
+    get context() { return context; },
+    playReader: () => ref.current.play(),
+    seek: target => ref.current.seek(target), stop: () => ref.current.stop(), transpose: value => ref.current.transpose(value),
+    reload: () => { fixture.musicXml = original.replace('<part-name>Melody', '<part-name>Reloaded melody'); render(); },
+    useClock: () => { fixture.clock = clock; render(); }, clockEvent,
     seconds: () => ref.current.currentTime(), captured: () => captured / rate } });
   render();
 </script>
