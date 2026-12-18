@@ -96,7 +96,7 @@ For this experiment only use local commits in dedicated T3 worktrees after fresh
 | Correctness failure, invalid calibration or incomplete data | Stop and retain evidence. No final rounds. |
 | Confirmed regression on any guarded path including busy | Reject and stop. No final rounds. |
 | Either screen defers, including unresolved protection or gain | Defer and stop. No final rounds. |
-| Both screens advance and independent code review approves | T3 alone collects one ten-round final per device/path using unchanged final mode. Report even a miss or inconclusive AC2 result. |
+| Keyed screen returns advance, busy returns clear and independent code review approves | T3 alone collects one ten-round final per device/path using unchanged final mode. Report even a miss or inconclusive AC2 result. |
 
 No selective reruns. T3 owns all timed collection. T4 only analyses the recorded arms and evidence, including a stop decision if applicable.
 
