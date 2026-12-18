@@ -44,11 +44,22 @@ test('nested startup, conversion and queue costs stay separate from elapsed time
   assert.equal(profileTrial(trace, trial, true).fullProbeMatches, 0);
 });
 
+test('matching measure counts and options can still load different MEI', () => {
+  const { trial, trace } = fixture();
+  trace.renderer.push({ kind: 'loadData', at: 86, end: 90, inputLength: 1234 },
+    { kind: 'loadData', at: 107, end: 114, inputLength: 1240 });
+  const stages = profileTrial(trace, trial, true);
+  assert.equal(stages.fullProbeMatches, 1);
+  assert.equal(stages.differentInputLengths, 1);
+  assert.equal(stages.probeLoad, 4);
+  assert.equal(stages.renderLoad, 7);
+});
+
 test('late attachment marks inner boundaries unavailable', () => {
   const { trial, trace } = fixture();
   trace.renderer = [];
   const stages = profileTrial(trace, trial, true);
-  for (const key of ['conversion', 'queueMs', 'wasmInstantiate', 'importOverlapThroughWasm']) {
+  for (const key of ['conversion', 'queueMs', 'wasmInstantiate', 'importOverlapThroughWasm', 'differentInputLengths']) {
     assert.equal(stages[key], null);
   }
   assert.equal(stages.importRoundTrip, 40);

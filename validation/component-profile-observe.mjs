@@ -35,10 +35,11 @@ function observePage() {
       return super.postMessage(message, ...rest);
     }
   };
-  window.readProfile = () => ({
-    ...window.inspectTrial(), ...window.trace(), requests: requests.splice(0),
-    transitions: transitions.splice(0), events: window.trace().events.splice(0),
-  });
+  window.readProfile = () => {
+    const { events, ...state } = window.trace();
+    return { ...window.inspectTrial(), ...state, events: events.splice(0),
+      requests: requests.splice(0), transitions: transitions.splice(0) };
+  };
 }
 
 // Playwright can attach after configure. Never stall a request for the observer.
@@ -80,7 +81,11 @@ function observeRenderer() {
         VerovioToolkit.prototype[method] = function (...params) {
           const at = now();
           try { return original.apply(this, params); }
-          finally { events.push({ kind: method, at, end: now() }); }
+          finally {
+            const call = { kind: method, at, end: now() };
+            if (method === 'loadData') call.inputLength = params[0].length;
+            events.push(call);
+          }
         };
       }
       mark('toolkitAttached');

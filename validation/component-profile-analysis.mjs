@@ -54,7 +54,8 @@ export function profileTrial(trace, trial, fresh) {
     const [sent] = one(select('send', r.kind).filter(e => e[4] === r.id && e[1] === r.worker), 'send');
     const [received] = one(select('receive', r.id).filter(e => e[1] === r.worker), 'reply');
     const duration = span(sent, received);
-    intervals.set(r, { sent, received });
+    const calls = renderer.filter(e => e.at >= sent - 0.25 && e.end <= received + 0.25);
+    intervals.set(r, { sent, received, calls });
     if (r.kind === 'release') continue;
     assert.equal(r.revision, source.revision);
     const arrival = boundary('arrival', r.id), step = boundary('step', r.id);
@@ -68,7 +69,7 @@ export function profileTrial(trace, trial, fresh) {
     }
   }
 
-  const { sent, received } = intervals.get(source);
+  const { sent, received, calls } = intervals.get(source);
   span(done, sent);
   let previous = received;
   const sameLayout = (a, b) => a.channel === b.channel && isDeepStrictEqual(a.view, b.view) &&
@@ -88,17 +89,19 @@ export function profileTrial(trace, trial, fresh) {
       }
     }
   }
-  const methodMs = (kind, method) => {
-    const calls = renderer.filter(e => e.kind === method && byKind(kind).some(r => {
-      const { sent, received } = intervals.get(r);
-      return e.at >= sent - 0.25 && e.end <= received + 0.25;
-    }));
-    return calls.length ? calls.reduce((ms, call) => ms + span(call.at, call.end), 0) : null;
+  // A bounded probe can omit trailing MEI even when it covers all measures.
+  // Different lengths rule out identical inputs. Equal lengths prove nothing.
+  const inputLength = r => intervals.get(r)?.calls.find(e => e.kind === 'loadData')?.inputLength;
+  const probeLength = inputLength(last), renderLength = inputLength(renders.at(-1));
+  stages.differentInputLengths = probeLength == null || renderLength == null ? null : Number(probeLength !== renderLength);
+  const methodMs = (group, method) => {
+    const matches = group.flatMap(r => intervals.get(r).calls.filter(e => e.kind === method));
+    return matches.length ? matches.reduce((ms, call) => ms + span(call.at, call.end), 0) : null;
   };
-  stages.probeLoad = methodMs('probe', 'loadData');
-  stages.probeSvg = methodMs('probe', 'renderToSVG');
-  stages.renderLoad = methodMs('render', 'loadData');
-  stages.renderSvg = methodMs('render', 'renderToSVG');
+  stages.probeLoad = methodMs(probes, 'loadData');
+  stages.probeSvg = methodMs(probes, 'renderToSVG');
+  stages.renderLoad = methodMs(renders, 'loadData');
+  stages.renderSvg = methodMs(renders, 'renderToSVG');
   stages.afterLayout = span(previous, start + marks.svg);
   stages.svgToVisible = marks.visible - marks.svg;
   stages.settling = marks.stable - marks.visible;
@@ -109,8 +112,8 @@ export function profileTrial(trace, trial, fresh) {
 
   // XML source parsing overlaps renderer startup. The import round trip can
   // itself wait on startup. Keep nested spans separate from elapsed times.
-  const load = renderer.find(e => e.kind === 'loadData' && e.at >= sent - 0.25 && e.end <= received + 0.25);
-  const mei = renderer.find(e => e.kind === 'getMEI' && e.at >= sent - 0.25 && e.end <= received + 0.25);
+  const load = calls.find(e => e.kind === 'loadData');
+  const mei = calls.find(e => e.kind === 'getMEI');
   stages.conversion = load && mei ? span(load.at, mei.end) : null;
   if (fresh) {
     const [[configured, worker]] = configure;
