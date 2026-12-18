@@ -11,7 +11,7 @@ Next ID: 0041
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0040 | Release pepperscore 0.7.0 | planned | child 0036-t7-calibration-r2 releases exclusive slot, then release first | codex/gpt-6.2-sol | orch/0040-release-0-7-0 | — | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
+| 0040 | Release pepperscore 0.7.0 | dispatched | child 0040-impl-r1 | claudeAgent/claude-sonnet-5-5 | orch/0040-release-0-7-0 | — | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
 | 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r2 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
@@ -141,6 +141,8 @@ Next ID: 0041
 Last health scan: never
 
 ## Log
+
+2026-12-18 0040 dispatched — Human approved: "Approve the 0.7.0 metadata and internal pin merge". Merge allowed after independent approval, green CI and t3box's verified combined tree. Doesn't cover #108 or the 0036 experiment. Publication and the First Songs production deploy stay with t3box. Codex is at its usage limit until 2026-12-22, so the implementer is Anthropic claude-sonnet-5-5 high (0040-impl-r1) and review will be non-Anthropic. Local verification is check, build, manifest and pack inspection only, to spare R2. Browser suites run in CI and on t3box.
 
 2026-12-18 0040 planned — User requests stable pepperscore 0.7.0 including #107. Follow 0033 metadata precedent. No #108 or experiment changes. First Songs owns publication and consumer work on t3box. Its preflight verified npm latest 0.6.0 and no 0.7.0, clean install and Chromium at 7b38dce. Prepare while R2 holds the exclusive slot, prioritise release before further local timing. Conditional approval requested for exact internal reader dependency pin under §5a.
 

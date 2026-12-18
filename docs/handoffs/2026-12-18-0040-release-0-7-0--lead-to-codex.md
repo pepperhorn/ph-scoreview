@@ -23,10 +23,17 @@ Prepare a draft metadata PR for the stable minor release requested for First Son
 
 Run npm ci, npm run check, npm run build, npm run test:manifest, npm run test:harmony, npm run test:api, npm run test:clock-embed, npm run test:playback-follow and npm run test:pack. Preserve original limits. Run orch-deslop within scope. After build, use npm pack -w pepperscore --ignore-scripts --json --pack-destination with a fresh directory outside the repo. Inspect its actual contents. Recheck four version values and diff scope. Full test:validation runs in CI and on t3box against the clean combined tree. Notify lead with draft PR URL and final SHA as soon as available. No merge, publication, PR watching or delegation.
 
+## Dispatch update (2026-12-18, lead on Claude Opus 5.5)
+
+- **Route**: Codex is at its usage limit until 2026-12-22, so this task goes to Anthropic claude-sonnet-5-5 (AGENTS.md §2 alt). Review will be non-Anthropic. Use the filename as is and name your return handoff `…-0040-release-0-7-0--claude-to-lead.md`.
+- **Base**: current main (the commit this handoff was dispatched from). It descends from 887c337. Branch from it, not from 7b38dce.
+- **Local load**: 0036 A/A calibration R2 may still be running on this machine. The release has priority, but keep local work light. Run locally only `npm ci`, `npm run check`, `npm run build`, `npm run test:manifest` and the `npm pack` inspection above. Don't run the browser suites (`test:harmony`, `test:api`, `test:clock-embed`, `test:playback-follow`, `test:pack`, `test:validation`) locally. CI runs them on the PR, and t3box runs the full set on the exact combined tree. Record them as "not run locally: CI and t3box" in your return handoff.
+- **Merge authority**: the human approved merging this metadata PR, including the reader's exact pin, after independent approval, green CI and t3box's verified combined tree. Publication stays with t3box.
+
 ## Release gates and known gotchas
 
 Independent cross-vendor approval, all three green checks on the final head, conditional human authority for the pin, exact combined-tree validation and lead verification of the merged pack before clearance to t3box. The Webpack pin in #107 is test-only. Read GBrain projects/scoreflow-music-reader/release-0033 and projects/scoreflow-music-reader/timed-harmony-0034. Keep heavy local validation out of the reserved 0036 window.
 
 ## Receiver ack
 
-Pending dispatch after local calibration releases the machine.
+(implementer fills this in)
