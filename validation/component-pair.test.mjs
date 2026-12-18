@@ -125,6 +125,8 @@ test('actual served bytes and rejected attempts are checked on replay', () => {
   first.arms[0].failures.pop();
   report.builds.B.delivered['/reader.js'] = sha('other');
   assert.throws(() => verifiedPairs(report), /build mismatch/);
+  report.mode = 'screen';
+  assert.throws(() => verifiedPairs(report), /served asset mismatch/);
 });
 
 test('T2 runtime and warmup test are allowed together, unrelated inputs are rejected', () => {
@@ -139,6 +141,25 @@ test('T2 runtime and warmup test are allowed together, unrelated inputs are reje
   for (const name of [lib + 'verovio-warmup.ts', lib + 'other.test.ts', 'verovio-warmup.test.ts', 'package-lock.json']) {
     assert.throws(() => changedInputs(base, { ...candidate, [name]: 'new' }));
     assert.throws(() => changedInputs({ ...base, [name]: 'old' }, candidate));
+  }
+});
+
+test('minimal reveal requires both files in either order and no other changes', () => {
+  const src = 'packages/pepperscore/src/';
+  const component = src + 'components/PepperScore.tsx', styles = src + 'styles.css';
+  const candidate = { [component]: 'new component', [styles]: 'new styles' };
+  for (const [first, second] of [[component, styles], [styles, component]]) {
+    const base = { [first]: 'old', [second]: 'old' };
+    assert.deepEqual(changedInputs(base, base), []);
+    assert.deepEqual(changedInputs(base, candidate), [first, second]);
+    assert.throws(() => changedInputs(base, { ...base, [first]: 'new' }));
+    for (const extra of [src + 'lib/verovio-runtime.ts', src + 'lib/verovio-warmup.test.ts',
+      src + 'lib/verovio.worker.ts', src + 'lib/render.ts', src + 'styles.css.bak',
+      src + 'components/Other.tsx', 'styles.css', 'package.json']) {
+      assert.throws(() => changedInputs(base, { ...base, [first]: 'new', [extra]: 'new' }));
+      assert.throws(() => changedInputs(base, { ...candidate, [extra]: 'new' }));
+      assert.throws(() => changedInputs({ ...base, [extra]: 'old' }, candidate));
+    }
   }
 });
 

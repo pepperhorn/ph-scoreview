@@ -7,9 +7,15 @@ import { ceiling, devices, order, validateTrials } from './component-pair-stats.
 const limit = 15 * 60 * 1000;
 const system = { now: () => performance.now(), sleep, load: () => loadavg()[0] / availableParallelism() };
 
+export function isRevealChange(changed) {
+  return changed.length === 2 && changed.includes('packages/pepperscore/src/components/PepperScore.tsx') &&
+    changed.includes('packages/pepperscore/src/styles.css');
+}
+
 export function changedInputs(a, b) {
   const names = new Set([...Object.keys(a), ...Object.keys(b)]);
   const changed = [...names].filter(name => a[name] !== b[name]);
+  if (isRevealChange(changed)) return changed;
   for (const name of changed) {
     if (name === 'packages/pepperscore/src/lib/verovio-warmup.test.ts') continue;
     assert.match(name, /^packages\/pepperscore\/src\/lib\/(verovio-runtime|verovio\.worker|verovio-protocol|render)(\.test)?\.ts$/);
