@@ -4,7 +4,7 @@ import { playbackDuration, playbackEventsFrom, type BaseTimeline } from '../play
 import type { Part, Score } from '../score';
 import type { Accompaniment, PartArrangement, PartMix, PartPlayback, PartTrack, PepperScorePartRoles } from './contract';
 import { resolvePartRoles, type Session } from './resolve';
-import { record, type Diagnostic } from './rules';
+import { record, type Backing, type Diagnostic } from './rules';
 import { rolesFor } from './source';
 
 export function labelledScore(score: Score, picked: ReadonlySet<string>): Score {
@@ -19,14 +19,16 @@ export function labelledScore(score: Score, picked: ReadonlySet<string>): Score 
   }) };
 }
 
-function requestFor(score: Score, input: Accompaniment | undefined, diagnostics: Diagnostic[]) {
+function requestFor(score: Score, input: unknown, diagnostics: Diagnostic[]): Accompaniment | undefined {
   if (input === undefined) return;
   const request = record(input);
+  const { generate, reference, printReference } = request ?? {};
   if (!request || typeof request.staffId !== 'string' || !request.staffId
     || Object.keys(request).some(key => !['staffId', 'generate', 'reference', 'printReference'].includes(key))
-    || (request.generate !== undefined && (!Array.isArray(request.generate)
-      || request.generate.some(fn => fn !== 'chords' && fn !== 'bass')))
-    || [request.reference, request.printReference].some(value => value !== undefined && typeof value !== 'boolean')) {
+    || (generate !== undefined && (!Array.isArray(generate)
+      || !generate.every((fn): fn is Backing => fn === 'chords' || fn === 'bass')))
+    || (reference !== undefined && typeof reference !== 'boolean')
+    || (printReference !== undefined && typeof printReference !== 'boolean')) {
     diagnostics.push({ origin: 'generation', target: 'accompaniment', reason: 'Invalid accompaniment request' });
     return;
   }
@@ -34,26 +36,28 @@ function requestFor(score: Score, input: Accompaniment | undefined, diagnostics:
     diagnostics.push({ origin: 'generation', target: request.staffId, reason: 'Missing harmony on requested staff' });
     return;
   }
-  return input;
+  return { staffId: request.staffId, generate, reference, printReference };
 }
 
 export function readerRoles(score: Score, options: PepperScorePartRoles, session: Session | undefined,
   hiddenIds: string[], trackVolumes: Record<string, number>) {
-  const { arrangement, edition, revision } = options;
+  const input = record(options);
+  const { arrangement, edition, revision } = input ?? {};
   const diagnostics: Diagnostic[] = [];
-  const valid = [arrangement, edition, revision].every(id => typeof id === 'string' && id.trim().length > 0);
+  const validId = (id: unknown): id is string => typeof id === 'string' && id.trim().length > 0;
+  const valid = validId(arrangement) && validId(edition) && validId(revision);
   if (!valid) diagnostics.push({ origin: 'host', target: 'partRoles', reason: 'Expected arrangement, edition and revision IDs' });
   const identity = valid ? { arrangement, edition, revision } : { arrangement: '', edition: '', revision: '' };
-  const request = valid && rolesFor(score) ? requestFor(score, options.accompaniment, diagnostics) : undefined;
+  const request = valid && rolesFor(score) ? requestFor(score, input?.accompaniment, diagnostics) : undefined;
   const result = resolvePartRoles(score, { ...identity, enabled: true, session,
-    host: options.bindings, practice: options.practice, legacy: { hiddenIds, trackVolumes },
+    host: valid ? input?.bindings : undefined, practice: valid ? input?.practice : undefined, legacy: { hiddenIds, trackVolumes },
     harmonyStaffId: request?.staffId, generate: request?.generate, reference: request?.reference || request?.printReference });
   const tracks = new Map(result.tracks.map(track => [track.id, track]));
   const projected = !!result.session && (result.practicing || result.tracks.some(track =>
     track.bound || !track.audible || track.role === 'reference'));
   const reference = result.reference && request?.reference === true && result.screen.includes(request.staffId);
   const printReference = result.reference && !!request && (request.printReference ??
-    (result.practicing ? options.practice?.printReferences === true : !!request.reference)) && result.print.includes(request.staffId);
+    (result.practicing ? result.printReferences : !!request.reference)) && result.print.includes(request.staffId);
   return { ...result, identity, tracks, projected, reference, printReference,
     diagnostics: [...result.diagnostics, ...diagnostics], staffId: result.harmonyStaffId };
 }
@@ -89,7 +93,7 @@ export function partPlayback(identity: PartArrangement, keys: ReadonlyMap<string
   timeline: BaseTimeline, bpm: number, semitones: number, changes: Changes): PartPlayback {
   const audio = new Set(keys.keys());
   const events = performanceEvents(score, timeline, bpm, semitones, changes, audio, 0).map(event => ({
-    id: event.partId, key: keys.get(event.partId), noteId: 'noteId' in event ? String(event.noteId) : undefined,
+    id: event.partId, key: keys.get(event.partId), noteId: event.noteId,
     startSeconds: event.startSeconds, soundEndSeconds: event.soundEndSeconds, midi: event.midi, velocity: event.velocity,
   }));
   const harmony = changes.length ? harmonyVisits(changes, score, timeline, bpm).flatMap(({ change, occurrence, startSeconds }) =>

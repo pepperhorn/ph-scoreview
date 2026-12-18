@@ -201,13 +201,17 @@ export default defineConfig({
 | `height` | `string` | natural | `"fill"`: the parent's height. Any CSS length (`"420px"`, `"60vh"`, `"100dvh"`) fixes it. Omitted: `full` fills its parent with a 480px floor, and `minimal`/`none` take the height of their score. |
 | `className` | `string` | | Extra classes on the `.pepperscore` root. |
 | `ariaLabel` | `string` | `"Score: <title>"`, or `"Score reader"` | Accessible name of the reader's landmark region. By default it is `Score: ` and the loaded score's title, or `Score reader` while there is no titled score. Give each snippet on a page a distinct name when titles repeat. |
+| `partRoles` | `PepperScorePartRoles \| false` | off | [Part roles and ensemble practice](#part-roles-and-ensemble-practice), including optional backing. |
+| `onPartChange` | `(request: PartChange) => void` | | Reader edit with track ID, key and requested changes. |
+| `onMixChange` | `(mix: PartMix \| null) => void` | | Effective tracks, diagnostics and cursor. |
+| `onPlaybackEvents` | `(schedule: PartPlayback \| null) => void` | | Performed events for eligible tracks. |
 | `settings` | `PepperScoreSettings` | | **Initial** reader settings: `noteNames`, `chordSymbols`, `inferChords`, `beatCounts`, `subdivisions`, `pitchColours` (booleans; pitch colours need a skin palette); `musicFont` (`'Bravura' \| 'Petaluma'`); `staveFont` (`'Sans' \| 'Serif' \| 'Mono'`); `barsPerLine` (`'auto' \| 1–8`, Vertical view; without a `zoom`, an explicit count also sets the on-load size: that many bars fill the width, see below); `zoom` (stave scale, `null` = device default; with a `zoom`, `barsPerLine` only sets the line breaks); `semitones` (−12…12); `concert` (concert vs written pitch); `keyFlip` (spell a transposed view in the enharmonic key, for example Gb major for F# major); `bpm` (initial tempo, 30–240; the score's own tempo otherwise); `overlap` (0–3 lines kept on a page turn); `tabView`, `tabInstruments`, `tabTuning`, `capo` (see [String TAB](#string-tab)); `annotationSizes` (text size per add-on, see below); `instrument`, `instruments`, `rangeLevel`, `autoRange` (the instrument switch, see below). Changing a key in the prop re-applies that key. Drawer edits still work in between. With `persist` on, **a saved per-score record overrides `settings` and `view`** when that score is opened again. The record holds the settings, view, zoom, transposition, part sounds, hidden staves and instrument switches the reader stored for that exact file. Host-only `tabInstruments` is not saved per score. The instrument-switch settings are the other exception: when they differ from the ones the record was saved under, they apply again (see [Instrument switch](#instrument-switch)). |
 | `persist` | `string \| false` | `'pepperscore'` for `full`, `false` for `minimal`/`none` | Storage namespace, see below. `false` reads and writes nothing. |
 | `assetBaseUrl` | `string` | jsDelivr copy of `pepperscore-sounds-<soundPack>` | Root of a sounds-package layout. Relative values resolve against the page, and a missing trailing slash is added. |
 | `verovioBaseUrl` | `string` | the copy in `dist/verovio/` | A directory with an interface-compatible Verovio build to engrave with, laid out like the `verovio` npm package's `dist/` (`verovio-module.mjs`, `verovio.mjs`), e.g. `https://cdn.jsdelivr.net/npm/verovio@6.3.0/dist/`. Shared by every reader on the page: set it before the first score engraves (a reader applies it before it warms Verovio up on mount; with `preloadVerovio`, pass it the same value). See [Verovio](#verovio). |
 | `soundPack` | `'core' \| 'complete'` | `'core'` | Picks the default `assetBaseUrl`. With your own `assetBaseUrl`, the `pack.json` found there decides which FluidR3 sounds exist. |
 | `soundSources` | `SoundSource[]` | `[]` | Your own sounds for specific programs or the drum kit, see below. |
-| `onReady` | `(info: { title, composer?, parts: { id, name, sourcePart, switchable }[], measures }) => void` | | Once per loaded score, after it is drawn. `parts` lists every staff (a grand staff's staves share one `sourcePart` number); `switchable` says whether the instrument switch applies. |
+| `onReady` | `(info: { title, composer?, parts: { id, name, sourcePart, switchable, partId?, staff? }[], measures }) => void` | | After the score is drawn and when switching between raw and mapped parts. `parts` lists every staff (a grand staff's staves share one `sourcePart` number); `switchable` says whether the instrument switch applies. |
 | `onPlay` / `onStop` | `() => void` | | Playback starts or stops, including when another instance takes over playback. |
 | `onError` | `(error: Error) => void` | | Each error the reader shows: an unreadable file, a failed download or a renderer failure. |
 | `clock` | `ExternalClock` | | A host clock that drives the playhead, see "Driving the playhead from your own clock". |
@@ -231,6 +235,63 @@ When more than one source prop is set, the first present wins, in this order: `m
 The component never reads `window.location`. To open `?score=…` links, read the query string yourself and pass it as `scoreUrl`.
 
 `Reader` and `ReaderProps` are still exported as deprecated aliases of `PepperScore` and `PepperScoreProps` for one release. The package also exports the types `PepperScoreProps`, `PepperScoreHandle`, `PepperScoreReadyInfo`, `PepperScoreSettings`, `PepperScoreControls`, `ChromePreset`, `SoundSource`, `SoundPackName`, `ExternalClock`, `ClockEvent`, `PepperScoreClickInfo` and `PepperScoreHighlight`, plus `SOUNDS_VERSION` and `defaultAssetBaseUrl(pack)`.
+
+### Part roles and ensemble practice
+
+This proposed API is opt-in. Omit `partRoles` or pass `false` to keep the original labels, sounds, hiding and saved settings. MusicXML and MXL support roles. Other formats keep their usual behaviour and report an unsupported-format diagnostic.
+
+This duet has an authored left hand playing chords. The student reads that staff, hears both hands and gets one extra bass track. Take `staffId` and TAB keys from `onReady` on the actual edition.
+
+```tsx
+import type { PepperScorePartRoles } from 'pepperscore';
+
+const partRoles: PepperScorePartRoles = {
+  arrangement: 'duet', edition: 'concert', revision: '1',
+  bindings: {
+    version: 1,
+    parts: { P1: { role: 'melody', staves: { 2: { role: 'accompaniment', function: 'chords' } } } },
+    generated: { bass: { role: 'accompaniment', function: 'bass', gain: 75 } },
+  },
+  practice: { targets: [{ partId: 'P1', staff: 2 }] },
+  accompaniment: { staffId: 'P1-1', generate: ['chords', 'bass'] },
+};
+
+<PepperScore musicXml={xml} partRoles={partRoles} />
+```
+
+Use three nonblank stable IDs. The reader clears session edits when the document, arrangement, edition or revision changes, or roles turn off. To bind an authored staff, match the exact MusicXML `score-part/@id` and one-based staff number. A mapped `onReady` entry includes both `partId` and `staff` alongside its reader `id`. For example, source `A-B`, staff 1 can have reader ID `A-B-1`. Keep `sourcePart` as the ordinal. Never parse a reader ID or match a display name. A mirrored TAB staff follows its owner and has no second voice.
+
+An author can put one case-sensitive field under each `part-list/score-part`. Merge into existing containers before `part-name`. XML-escape UTF-8 JSON once. Use the same rule fields as a host part, plus `version: 1`. Only a host can request generated tracks.
+
+```xml
+<score-part id="P1">
+  <identification>
+    <miscellaneous>
+      <miscellaneous-field name="pepperscore.partRoles">{"version":1,"role":"melody","staves":{"2":{"role":"accompaniment","function":"chords"}}}</miscellaneous-field>
+    </miscellaneous>
+  </identification>
+  <part-name>Piano</part-name>
+</score-part>
+```
+
+| Role or final label token | Visible | Audible | Mixer | Print | Mute |
+|---|---|---|---|---|---|
+| `melody` | yes | yes | yes | yes | off |
+| `accompaniment` or `[ACC]` | no | yes | yes | no | off |
+| `guide` or `[GUIDE]` | no | yes | yes | no | on |
+| `reference` or `[REF]` | yes | no | no | yes | on |
+
+The reader strips one recognised, space-separated final token case-insensitively from display labels. The source stays intact. A rule can set `role`, `function` (melody, chords, bass, percussion or other), `visible`, `audible`, `mixer`, `print`, `mute` and finite `gain` from 0 to 100 (default 100). A reference always stays silent and out of the mixer. Each eligible voice sounds at its gain when unmuted, even when hidden or absent from the mixer.
+
+After safety constraints, resolve each field in order from host staff, host part, practice view and print preset, session edit, embedded staff, embedded part, final token, then role defaults. Explicit false and zero count. `role`, `function` and `audible` are configuration. A reader edit to a host-controlled field sends a request and waits for updated bindings. Invalid rules fall through as a unit. A rejected reference stays silent until a valid explicit role replaces it. A rejected non-reference rule's `audible: false` survives only if there is no valid binding underneath or above it. Inspect `diagnostics` for origin, target and reason.
+
+Practice takes a nonempty set of parts or individual staves. Overlapping, missing, guide-only and reference-only targets reject the preset. The student sees and prints the selected music. Other players keep their mix. References retain their screen settings. `practice.printReferences: true` includes authored references in practice print, even a rejected reference hidden by saved settings, subject to explicit host print controls. The cursor follows the visible student, then visible melody, then other visible music. It follows time through rests and disappears when only references remain.
+
+Remove `practice` to restore the previous view and keep the session mix. Bound staves ignore saved visibility and volume. Unbound staves use normal hide-and-mute outside practice. Their practice gain starts from the saved value. Session edits never replace saved settings. An explicit sound pick persists. A saved sound identical to raw import inference counts as unchosen, so a cleaned name can change the sound while enabled.
+
+`bindings.generated` only configures tracks. To request backing, give `accompaniment` a mapped melody staff carrying harmony and list `generate` functions. The reader adds at most one held piano and one acoustic bass. Authored owners keep their rhythms and reserve their function even when silent. Unclassified backing, guides without a function and ambiguous ownership suppress generation. Classify a melody double as `function: 'melody'`. `reference: true` adds a silent chord stack with the melody if there is no authored reference. `printReference` overrides its print choice separately. The melody must be present in the respective layout.
+
+With either clock, use `onPlaybackEvents` for the complete schedule and `onMixChange` for independent track updates. Join by track `id` within the current score and keep preferences by the opaque scoped `key` when present. Apply mute and gain to voices already playing. A view change alone needs no new attacks. Event times are performed seconds, with transposed MIDI and source harmony symbols. A null callback value retires the previous data. With `clock`, the host alone schedules audio and owns seeking.
 
 ### Driving the playhead from your own clock
 

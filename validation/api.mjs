@@ -141,8 +141,7 @@ for (const name of ['PepperScoreProps', 'PepperScoreHandle', 'PepperScoreReadyIn
   assert.equal(nearestNote([v1, v2], 106, 75)?.id, 'v2', 'nearest splits same-x noteheads by y');
   assert.equal(nearestNote([], 0, 0), undefined);
 }
-console.log('API: chrome presets, control overrides, settings mapping, exported host-hook types, click hit testing and no page URL reads passed');
-
 for (const name of ['PepperScorePartRoles', 'PartRoleRule', 'PartRoleBindings', 'PartTrack', 'PartChange', 'PartMix', 'PartPlayback']) {
   assert.match(entry, new RegExp('export type \\{[^}]*\\b' + name + "\\b[^}]*\\} from './lib/part-roles/contract'"));
 }
+console.log('API: chrome presets, control overrides, settings mapping, exported host-hook types, click hit testing and no page URL reads passed');

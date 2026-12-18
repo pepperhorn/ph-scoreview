@@ -369,15 +369,6 @@ export async function checkBindings(browser, port) {
   console.log('Controlled and clamped mix, changed key and edition, missing and ambiguous bindings and two authored chord parts passed.');
 }
 
-export async function checkReaderRoles(browser, port) {
-  await checkMirror(browser, port);
-  await checkPrint(browser, port);
-  await checkPractice(browser, port);
-  await checkBindings(browser, port);
-  await checkPersistence(browser, port);
-  await checkFallback(browser, port);
-}
-
 export async function checkFallback(browser, port) {
   const musicXml = (await ensemble()).replace('"role":"reference"', '"role":"reference","gain":200')
     .replace('Chord Reference [REF]', 'Chart');
@@ -429,4 +420,51 @@ export async function checkFallback(browser, port) {
     assert.equal(await page.evaluate(() => reader.schedules.length), 1);
   });
   console.log('Untagged parity, legacy hide and mute, rejected reference printed only on request and excluded guide passed.');
+}
+
+export async function checkReference(browser, port) {
+  const musicXml = await readFile(new URL('./harmony.musicxml', import.meta.url), 'utf8');
+  const bindings = bind({ P1: { role: 'melody', audible: false } });
+  const partRoles = { ...combined, bindings };
+  const both = Array(5).fill([1, 2]).flat();
+  await readerPage(browser, port, { musicXml, partRoles, clock: true }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    assert.deepEqual(await page.evaluate(() => [...new Set(reader.schedule.events.map(e => e.id))]), ['backing:chords', 'backing:bass']);
+    await page.evaluate(() => { reader.play(); reader.handle.seek(3); });
+    await view(page, both, 'P1-1-1-0');
+    await page.evaluate(() => reader.handle.seek(5));
+    await page.waitForFunction(() => document.querySelector('.playback-line') && !document.querySelector('.reader-note.is-playing'));
+    await print(page, both);
+    await enable(page, { ...partRoles, accompaniment: { ...accompaniment, printReference: false } });
+    await page.waitForFunction(() => !reader.mix.printReference);
+    await print(page, Array(5).fill(1));
+    await view(page, both);
+    assert.equal(await page.evaluate(() => reader.schedules.length), 1);
+    console.log('Silent melody followed through a rest, generated reference printed on request and omitted independently.');
+  });
+}
+
+export async function checkOwnFields(browser, port) {
+  await readerPage(browser, port, { musicXml: await ensemble(), partRoles: identity, clock: true }, async page => {
+    await page.evaluate(identity => {
+      const practice = Object.assign(Object.create({ printReferences: true }), { targets: [{ partId: 'P1', staff: 2 }] });
+      const accompaniment = Object.assign(Object.create({ generate: ['bass'] }), { staffId: 'P1-1' });
+      reader.render({ partRoles: { ...identity, practice, accompaniment } });
+    }, identity);
+    await view(page, [2, 4]);
+    const state = await mix(page);
+    assert.deepEqual(state.tracks.filter(t => t.generated || t.print).map(t => t.id), ['P1-2'],
+      'inherited fields must not add printed references or generated audio');
+  });
+}
+
+export async function checkReaderRoles(browser, port) {
+  await checkMirror(browser, port);
+  await checkPrint(browser, port);
+  await checkPractice(browser, port);
+  await checkBindings(browser, port);
+  await checkReference(browser, port);
+  await checkOwnFields(browser, port);
+  await checkPersistence(browser, port);
+  await checkFallback(browser, port);
 }

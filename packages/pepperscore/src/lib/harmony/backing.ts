@@ -55,7 +55,7 @@ export function referenceLayers(part: Part, changes: Change[]) {
   return measures.map(measure => referenceLayer(measure.notes, measure.beats));
 }
 
-type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'>;
+type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'> & { noteId?: string };
 type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; restart: boolean };
 
 function timeAt(points: PlaybackPosition[], beat: number) {

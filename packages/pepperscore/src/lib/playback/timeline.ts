@@ -573,10 +573,8 @@ export function positionAtSeconds(timeline: PerformanceTimeline, seconds: number
     for (const segment of event.visualSegments) if (segment.startSeconds <= clamped + EPS && segment.endSeconds > clamped + EPS) active.add(segment.noteId);
   }
   // A selected student follows measure time through rests, even if another staff is playing.
-  if (staffId) return { ...current, seconds: clamped, scoreBeat, measureBeat: current.measureBeat + scoreBeat - current.scoreBeat,
-    noteId: active.values().next().value ?? null, activeNoteIds: [...active] };
   let latest: PerformanceEvent | undefined;
-  for (let i = timeline.events.length - 1; i >= 0; i--) {
+  for (let i = timeline.events.length - 1; !staffId && i >= 0; i--) {
     const event = timeline.events[i];
     if (event.startSeconds <= clamped + EPS && event.measureIndex === current.measureIndex && event.occurrence === current.occurrence) { latest = event; break; }
   }

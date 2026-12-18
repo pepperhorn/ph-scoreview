@@ -1,6 +1,6 @@
 import { backingParts, BASS, CHORDS } from '../harmony/backing';
-import type { PartEdit, PartPractice } from './contract';
 import type { Part, Score } from '../score';
+import type { PartEdit } from './contract';
 import { conflictsWithReference, decodeRoles, record, type Backing, type Diagnostic, type GeneratedRules,
   type PartRules, type Role, type RoleRule, type RuleLayer } from './rules';
 import { rolesFor, type RolePart, type RoleStaff } from './source';
@@ -19,7 +19,7 @@ type Options = {
   generate?: readonly Backing[];
   reference?: boolean;
   harmonyStaffId?: string;
-  practice?: PartPractice;
+  practice?: unknown;
   session?: Session;
   legacy?: { hiddenIds?: readonly string[]; trackVolumes?: Record<string, number> };
 };
@@ -77,8 +77,8 @@ function bind(target: RoleStaff, source: RolePart, hostRules: PartRules | undefi
 
 type Binding = ReturnType<typeof bind>;
 
-function selectPractice(practice: PartPractice | undefined, bindings: Binding[], diagnostics: Diagnostic[]) {
-  if (!practice) return;
+function selectPractice(practice: unknown, bindings: Binding[], diagnostics: Diagnostic[]) {
+  if (practice === undefined) return;
   const reject = (target: string, reason: string) => {
     diagnostics.push({ origin: 'practice', target, reason });
     return undefined;
@@ -102,11 +102,13 @@ function selectPractice(practice: PartPractice | undefined, bindings: Binding[],
       ids.add(target.id);
     }
   }
-  return ids;
+  return { ids, printReferences: preset.printReferences === true };
 }
 
+type Selection = ReturnType<typeof selectPractice>;
+
 function authored(part: Part, binding: Binding | undefined, options: Options, session: Session | undefined,
-  selected: Set<string> | undefined) {
+  selected: Selection) {
   const { target, host, embedded, bound, role } = binding ?? {};
   const key = JSON.stringify([options.arrangement, options.edition, options.revision, 'authored', target?.partId, target?.staff]);
   const edit = target && session?.edits.get(key);
@@ -114,8 +116,8 @@ function authored(part: Part, binding: Binding | undefined, options: Options, se
   const hidden = !bound && !practiceVoice && options.legacy?.hiddenIds?.includes(part.id);
   const legacy = { ...melody, visible: !hidden, print: !hidden, mute: !!hidden, gain: options.legacy?.trackVolumes?.[part.id] ?? 100 };
   const preset = selected && (role === 'reference'
-    ? { print: options.practice?.printReferences === true }
-    : { visible: selected.has(part.id), print: selected.has(part.id) });
+    ? { print: selected.printReferences }
+    : { visible: selected.ids.has(part.id), print: selected.ids.has(part.id) });
   const controls = {
     ...(bound ? defaults[role ?? 'melody'] : legacy),
     ...embedded, ...edit, ...preset, ...host,
@@ -166,7 +168,7 @@ export function resolvePartRoles(score: Score, options: Options) {
   const diagnostics = source?.diagnostics.slice() ?? [];
   const bindings = new Map<string, Binding>();
   let session: Session | undefined;
-  let selected: Set<string> | undefined;
+  let selected: Selection;
   let generated: GeneratedRules | undefined;
   if (options.enabled && !source) {
     diagnostics.push({ origin: 'source', target: format ?? score.source, reason: supported ? 'Missing import mapping' : 'Unsupported format' });
@@ -194,18 +196,19 @@ export function resolvePartRoles(score: Score, options: Options) {
     selected = selectPractice(options.practice, [...bindings.values()], diagnostics);
   }
   const staves = score.parts.filter(part => !part.tabOf).map(part => authored(part, bindings.get(part.id), options, session, selected));
-  const harmony = staves.find(track => track.id === options.harmonyStaffId && track.key && track.role === 'melody');
-  const missing = options.harmonyStaffId !== undefined && !harmony;
-  if (missing) diagnostics.push({ origin: 'generation', target: options.harmonyStaffId!, reason: 'Expected a mapped melody staff' });
+  const { harmonyStaffId } = options;
+  const harmony = staves.find(track => track.id === harmonyStaffId && track.key && track.role === 'melody');
+  const missing = !harmony && harmonyStaffId !== undefined;
+  if (missing) diagnostics.push({ origin: 'generation', target: harmonyStaffId, reason: 'Expected a mapped melody staff' });
   const extra = session && !missing ? backing(staves, options, session, generated, diagnostics) : [];
   const tracks = [...staves, ...extra];
   const screen = staves.filter(track => track.visible);
   const print = staves.filter(track => track.print);
   const music = screen.filter(track => track.role !== 'reference');
-  const cursor = music.find(track => selected?.has(track.id)) ?? music.find(track => track.role === 'melody') ?? music[0];
+  const cursor = music.find(track => selected?.ids.has(track.id)) ?? music.find(track => track.role === 'melody') ?? music[0];
   if (source && !print.length) diagnostics.push({ origin: 'source', target: 'print', reason: 'No printable staff' });
   return {
-    tracks, session, diagnostics, practicing: !!selected, cursor: cursor?.id,
+    tracks, session, diagnostics, practicing: !!selected, printReferences: selected?.printReferences === true, cursor: cursor?.id,
     screen: screen.map(track => track.id), print: print.map(track => track.id),
     mixer: tracks.filter(track => track.mixer).map(track => track.id),
     audio: tracks.filter(track => track.audible).map(track => track.id),

@@ -6,28 +6,29 @@ import { labelledScore, readerRoles } from './reader';
 import { editSession, type Session } from './resolve';
 import { registerRoles, rolesFor } from './source';
 
-export function useReaderRoles(file: Score, options: PepperScorePartRoles | false | undefined,
+export function useReaderRoles(file: Score, revision: number, options: PepperScorePartRoles | false | undefined,
   picked: ReadonlySet<string>, hidden: string[], volumes: Record<string, number>, channel: React.RefObject<number>,
   onChange?: (change: PartChange) => void) {
   const [session, setSession] = useState<Session>();
-  const [collected, setCollected] = useState<object>();
+  const [collected, setCollected] = useState<number>();
   const document = file.document;
   const pending = !!options && !!document && (document.format === 'musicxml' || document.format === 'mxl')
-    && !rolesFor(file) && collected !== document;
+    && !rolesFor(file) && collected !== revision;
 
   // Opting in after import must keep unsaved choices, the document identity and the reader's import channel.
   useEffect(() => {
     if (!pending) return;
+    if (document.originalText === undefined) { setCollected(revision); return; }
     let cancelled = false;
     const id = -channel.current;
-    const job = importMusicXmlText(document.originalText!, 'MusicXML', id, true);
+    const job = importMusicXmlText(document.originalText, 'MusicXML', id, true);
     void job.score.then(score => {
       if (!cancelled) registerRoles(document, rolesFor(score));
     }, () => { /* The resolver reports a missing mapping and leaves the legacy reader usable. */ }).then(() => {
-      if (!cancelled) setCollected(document);
+      if (!cancelled) setCollected(revision);
     });
     return () => { cancelled = true; cancelImports(id); };
-  }, [pending, document, channel]);
+  }, [pending, document, revision, channel]);
 
   const enabled = !!options && !pending;
   const score = useMemo(() => enabled ? labelledScore(file, picked) : file, [file, picked, enabled]);

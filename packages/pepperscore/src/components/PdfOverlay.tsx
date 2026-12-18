@@ -3,18 +3,22 @@ import type { ExportProgress, ExportRequest } from '../lib/pdf/export';
 import type { Score } from '../lib/score';
 import type { PitchColourPaint } from '../lib/pitch-colours';
 import { verovioBaseline } from '../lib/verovio-runtime';
-import { annotationLayout, planStaves } from '../lib/render';
+import { annotationLayout, planStaves, staffNumbers } from '../lib/render';
 import { ANNOTATION_SCALE, BARS_PER_LINE_MAX, clampBarsPerLine, type Prefs } from '../lib/prefs';
 
 type Snapshot = Omit<ExportRequest, 'options'>;
 export type PdfCapture = { score: Score; prefs: Prefs; hiddenPartIds: string[]; referenceLayers?: string[]; projected?: boolean; channel: number; pitchColours?: PitchColourPaint };
-async function prepareSnapshot({ score, prefs: saved, hiddenPartIds, referenceLayers, projected, channel, pitchColours }: PdfCapture): Promise<Snapshot> {
+async function prepareSnapshot({ score, prefs: saved, hiddenPartIds, referenceLayers, projected, channel, pitchColours }: PdfCapture): Promise<Snapshot | undefined> {
   if (!score.document) throw new Error('This score has no engraving document.');
   const hidden = new Set(hiddenPartIds);
-  if (projected && !score.parts.some(part => !part.tabOf && !hidden.has(part.id))) throw new Error('No printable staff');
+  const printable = projected && score.parts.filter(part => !part.tabOf && !hidden.has(part.id));
+  if (printable && !printable.length) return;
   const info = await verovioBaseline(score.document, channel);
+  if (printable) {
+    const { byPart } = staffNumbers(info, score);
+    if (!printable.some(part => byPart.has(part.id))) return;
+  }
   const planned = planStaves(info, score, hidden, { view: saved.tabView, tuning: saved.tabTuning, capo: saved.capo });
-  if (projected && (!planned.visibleParts.length || planned.visibleParts.some(part => hidden.has(part.id)))) throw new Error('No printable staff');
   const reference = referenceLayers && { staff: Math.max(...info.staffDefs.map(def => Number(def.n))) + 1, layers: referenceLayers };
   return { score, input: { data: score.document.engravingText, view: { breakEvery: 0, hiddenStaves: planned.hiddenStaves,
     spelling: planned.spelling, reference, chordSymbols: saved.chordSymbols, ...(planned.tabPlan.spec ? { tab: planned.tabPlan.spec } : {}) } },
@@ -37,7 +41,7 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
     setBars(next); setBarsDraft(String(next));
     return next;
   };
-  const [fit, setFit] = useState('Checking fit…'), [error, setError] = useState(''), [progress, setProgress] = useState<ExportProgress | null>(null);
+  const [fit, setFit] = useState<string | null>('Checking fit…'), [error, setError] = useState(''), [progress, setProgress] = useState<ExportProgress | null>(null);
   const panel = useRef<HTMLElement>(null), measure = useRef<AbortController | null>(null), save = useRef<AbortController | null>(null);
   const snapshotRef = useRef(snapshot); snapshotRef.current = snapshot;
   const closeRef = useRef(onClose); closeRef.current = onClose;
@@ -69,6 +73,7 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
       try {
         const request = await prepareSnapshot(snapshotRef.current());
         controller.signal.throwIfAborted();
+        if (!request) { setFit(null); return; }
         const { engravePages } = await import('../lib/pdf/engrave');
         const visible = request.score.parts.filter(part => !request.visiblePartIds || request.visiblePartIds.includes(part.id));
         const layout = annotationLayout(visible, request.annotations ?? {});
@@ -79,9 +84,8 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
         const reduced = result.lines.filter(line => line.count < bars).length;
         setFit(`${reduced} ${reduced === 1 ? 'line will' : 'lines will'} have fewer than ${bars} bars on ${paper.toUpperCase()}.${result.shrunk ? ' A tall system is reduced to fit the page.' : ''}`);
       } catch (failure) {
-        if (controller.signal.aborted) return;
-        if (failure instanceof Error && failure.message === 'No printable staff') setFit(failure.message);
-        else setFit(`Fit check unavailable: ${failure instanceof Error ? failure.message : String(failure)}. You can still Save.`); }
+        if (!controller.signal.aborted) setFit(`Fit check unavailable: ${failure instanceof Error ? failure.message : String(failure)}. You can still Save.`);
+      }
     })();
     return () => controller.abort();
   }, [paper, bars, font, verovioBaseUrl, revision, busy]);
@@ -98,6 +102,7 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
       if (frame?.hasAttribute('sandbox') && !frame.sandbox.contains('allow-downloads')) throw new Error('Downloads are blocked by this embed. Open the score outside the embed or enable downloads.');
       const request = await prepareSnapshot(snapshotRef.current());
       controller.signal.throwIfAborted();
+      if (!request) { setFit(null); return; }
       const { exportScore } = await import('../lib/pdf/export');
       const blob = await exportScore({ ...request, options: { paper, maxBars, font, files }, onProgress: update => { if (!controller.signal.aborted) setProgress(update); } }, controller.signal);
       controller.signal.throwIfAborted();
@@ -117,9 +122,9 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
         <option value="a4">A4</option><option value="a3">A3</option><option value="letter">Letter</option><option value="legal">Legal</option>
       </select></label>
       <label className="pdf-field">Bars per line<input className="pdf-bars" type="number" min={1} max={BARS_PER_LINE_MAX} value={barsDraft} disabled={busy} onChange={event => setBarsDraft(event.target.value)} onBlur={commitBars}/></label>
-      <p className="pdf-fit" role="status">{busy ? buildingText(progress) : fit}</p>
+      <p className="pdf-fit" role="status">{busy ? buildingText(progress) : fit ?? 'No printable staff'}</p>
       {error && <p className="pdf-error" role="alert">{error}</p>}
-      <div className="pdf-actions"><button type="button" className="pdf-cancel" onClick={onClose}>Cancel</button>{error && <button type="button" className="pdf-reload" onClick={() => window.history.go(0)}>Reload page</button>}<button type="button" className="pdf-save" disabled={busy || fit === 'No printable staff'} onClick={() => void download()}>Save</button></div>
+      <div className="pdf-actions"><button type="button" className="pdf-cancel" onClick={onClose}>Cancel</button>{error && <button type="button" className="pdf-reload" onClick={() => window.history.go(0)}>Reload page</button>}<button type="button" className="pdf-save" disabled={busy || fit === null} onClick={() => void download()}>Save</button></div>
     </section>
   </div>;
 }
