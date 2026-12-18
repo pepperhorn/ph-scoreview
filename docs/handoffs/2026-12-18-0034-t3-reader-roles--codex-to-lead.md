@@ -4,7 +4,7 @@
 - [Plan T3](../plans/0034-timed-harmony.md) · [AC3 and AC9](../specs/0034-timed-harmony.md) · [R1–R4](../specs/0034-part-roles.md) · [T8](2026-12-18-0034-t8-part-roles--codex-to-lead.md) · [First Songs](2026-12-17-0034-first-songs--firstsongs-to-lead.md)
 - Branch `orch/0034-t3-reader-roles` · T3 checkout `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-56ba14fd-d62ee67bf9b0190b` · Port 5543 unused. Validation owns ephemeral ports.
 - Dispatch base `cf962d1c846fd0b0b62a579d208cd699283390df` contains #106 merge `5af217a7542d3787d747b18cffb58e7c1f6059e3`. Approved plan blob `a6956b4b88fe2d38e12ef570f0299b7386cc5798`.
-- [Draft PR #107](https://github.com/pepperhorn/ph-scoreview/pull/107) against main from `orch/0034-t3-reader-roles` · Open for independent review and human API and merge decisions
+- [Merged PR #107](https://github.com/pepperhorn/ph-scoreview/pull/107) against main from `orch/0034-t3-reader-roles` · Closed at 887c337 after independent approval, green CI and post-merge verification
 
 ## Goal and scope
 
@@ -135,7 +135,7 @@ JS
 
 Compiled declarations from the archived dispatch base and compared them with each candidate via TypeScript's module exports and strict mutual assignability, using `typeof` for values. Checked 39 prior root, 23 audio and 28 instruments exports. All 90 passed. Root now has 52, with 13 type additions and no runtime export additions. The strict consumer covers omitted, false, roles alone and combined, plus expected errors for a mismatched generated key and a printable generated track. T7 still owns the fresh packed host check.
 
-## Return and open questions
+## Return and open questions at handback
 
 - Outcome done · Ack `42ff172e227733991a49c0c6ef2ce21a15ef4f93` · Tested code `d58a326ae1f17debeceafa35ab8a1f0fb17651f9` (tree `b5757626e3a275ff6f67fe2ff9ef8ded9d4f5ca9`). Later handoff changes are documentation only.
 - GBrain pages consulted were `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/timed-harmony-0034`. For the lead to promote, keep the raw import baseline separate from cleaned labels and inference. Rebuild the demo before testing an overlay change.
@@ -161,3 +161,7 @@ Native and external clocks, host and internal scrolling, manual overrides, cance
 PDF large score (chromium, 30 parts x 12 bars): export 23315 ms, 3 pages, longest timer gap 340 ms {"engraving":21,"annotating":229,"composing":340}, longest long task 199 ms; cancel latency startup 0 / mid-page 23 / between pages 18 ms
 Done Fri Dec 18 00:34:22 UTC 2026
 ```
+
+## Lead closure · 2026-12-18
+
+[PR #107](https://github.com/pepperhorn/ph-scoreview/pull/107) merged at 887c337 with human approval for the T3 contract. Independent post-merge validation passed all 31 suites. The [ledger](../wip/LEDGER.md#log) records the remote evidence and local timing misses. T4–T6 extension proposals remain separate.

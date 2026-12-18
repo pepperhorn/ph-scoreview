@@ -1,6 +1,6 @@
 # 0034-t3 — Part Roles in the reader, mixer, print and host clock
 
-- 2026-12-18 · Dispatch open · Kind arch · Risk high
+- 2026-12-18 · Dispatch closed · merged 887c337 · Kind arch · Risk high
 - [Ledger 0034](../wip/LEDGER.md) · [AC3 and AC9](../specs/0034-timed-harmony.md) · [Part Roles R1–R4](../specs/0034-part-roles.md) · [Plan T3](../plans/0034-timed-harmony.md) approved blob a6956b4b88fe2d38e12ef570f0299b7386cc5798
 - Verified base 5af217a7542d3787d747b18cffb58e7c1f6059e3 includes [#106](https://github.com/pepperhorn/ph-scoreview/pull/106) on main. Use the confirmed dispatch commit for the implementation base.
 - Branch orch/0034-t3-reader-roles · T3 isolated worktree · port 5543 · draft PR against main
@@ -35,3 +35,7 @@ Commit acknowledgement first. Surface contract choices in the return, link teste
 I verified dispatch `cf962d1c846fd0b0b62a579d208cd699283390df`, its #106 ancestor and the approved plan blob. On `orch/0034-t3-reader-roles` I will integrate T8 once for opt-in authored and generated tracks, isolate the saved baseline, and test both clocks, practice, mixer, TAB, print and empty views. I will record both negative controls and repeat verification after cleanup. I will leave 0036, 0031, downstream work and consumers alone. The draft and return will present the full proposed contract for human review. API and merge approval remain open.
 
 GBrain consulted at `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/timed-harmony-0034`.
+
+## Lead closure · 2026-12-18
+
+[PR #107](https://github.com/pepperhorn/ph-scoreview/pull/107) merged at 887c337 with human approval for the T3 contract. Independent post-merge validation passed all 31 suites. The [ledger](../wip/LEDGER.md#log) records the remote evidence and local timing misses. T4–T6 extension proposals remain separate.
