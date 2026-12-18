@@ -123,7 +123,10 @@ async function webpackHost(work, tarball) {
     "module.exports = { mode: 'production', entry: './src/main.js', output: { path: __dirname + '/dist', filename: 'main.js', publicPath: '/', clean: false },",
     "  performance: { hints: false } };",
   ].join('\n'));
-  install(app, tarball, [...react, 'webpack@^5.100.0', 'webpack-cli@^6.0.1']);
+  // Webpack 5.114.0 production bundles failed to mount even a plain React app.
+  install(app, tarball, [...react, 'webpack@5.113.0', 'webpack-cli@^6.0.1']);
+  const { version } = JSON.parse(readFileSync(join(app, 'node_modules/webpack/package.json'), 'utf8'));
+  console.log(`Pack smoke: temporary Webpack host resolved webpack@${version}`);
   run(['exec', '--', 'webpack', '--config', 'webpack.config.cjs'], app);
   console.log('Pack smoke: a fresh Webpack + React host build passed');
   await lazyChunkCheck('Webpack', join(app, 'dist'), { recovers: false });
