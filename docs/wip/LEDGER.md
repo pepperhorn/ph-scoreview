@@ -11,10 +11,9 @@ Next ID: 0040
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0039 | Webpack smoke host pin S55 | dispatched | child 0039-t2-local-validation-r1 | codex/gpt-6.2-sol | orch/0034-t3-reader-roles | https://github.com/pepperhorn/ph-scoreview/pull/107 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-9ca92f84-a2d7bef8c7ac4728 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0039-t1-impl-r1-resolved | specs/0039-webpack-smoke.md | plans/0039-webpack-smoke.md | handoffs/2026-12-18-0039-t1-webpack-smoke--lead-to-codex.md | 2026-12-18 |
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
-| 0036 | Halve PepperScore component load time | in-review | child 0039-t2-local-validation-r1 before T7 heavy validation | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
+| 0036 | Halve PepperScore component load time | in-review | child 0036-t7-heavy-r1 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
 | 0034 | Timed harmony, backing and chord references | planned | human: T4 profile limits and API extension beyond approved T3 | lead | — | — | — | — | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-18-0034-t3-reader-roles--codex-to-lead.md | 2026-12-18 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
@@ -26,6 +25,7 @@ Next ID: 0040
 | K | Title | PR | Merged | Notes |
 |---|---|---|---|---|
 | 0035 | Post-merge browser timing investigation | — | 2026-12-17 | Strict reruns passed after load fell. No code or budget change. S48 remains open. |
+| 0039 | Webpack smoke host pin S55 | [#107](https://github.com/pepperhorn/ph-scoreview/pull/107) and [#108](https://github.com/pepperhorn/ph-scoreview/pull/108) | 2026-12-18 (#107 only) | Closed. Both checked and approved. #108 remains unmerged. |
 | 0034-t3 | Reader Part Roles, practice, mixer, print and playback events | https://github.com/pepperhorn/ph-scoreview/pull/107 | 2026-12-18 | 887c337 · Closed after independent post-merge validation passed 31/31. Local timing misses retained below. |
 | 0034-t8 | Part Roles private import and resolution | https://github.com/pepperhorn/ph-scoreview/pull/106 | 2026-12-18 | 5af217a, full verified tree 55e4f599, R3 approved and green |
 | 0033 | Release pepperscore 0.6.0 | https://github.com/pepperhorn/ph-scoreview/pull/101 | 2026-12-18 | t3box published latest and verified approved tarball |
@@ -140,6 +140,9 @@ Next ID: 0040
 Last health scan: never
 
 ## Log
+
+2026-12-18 0039 closed — T2 returned at 8e7b5a2. Check, build, manifest, all 31 validation scripts and full pack passed uninterrupted. 716 reader and 295 editor tests. PDF gap 430 ms against 500 ms. Temporary Webpack 5.113.0 mounted the reader and showed Reload after the injected failure. Verified all 18 checksums at ~/.cache/pepperscore/0039/t2-local-20261218T032911Z-D2Eq6GCO. S55 limited to smoke host. Both PRs approved and green, only #107 merged.
+2026-12-18 0036 T7 — Local heavy verification released to node:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Athread-send%3A0036-t7-heavy-r1 on ddb217c. Separate A/A reservation required after verification.
 
 2026-12-18 0034 T3 closed — Independent post-merge verification on t3box confirmed 887c337c530195801cbfb9cb686da5e64554c1d3, tree 568dfb42ee29a74f992c353e43f186e43fe1c546 and both parents. All 909 regular files and executable bits matched the archive. npm run test:validation passed 31/31 uninterrupted on the first run at original thresholds, 03:19:10–03:39:56 UTC. Starting load 0.12/0.33/0.82. Reader 755, editor 295. toggleDuringHold kept cursor P1-1-1-0 at 1.10, 1.48, 1.67 and 2.00 s. Large-score highlight 66 ms. Chromium PDF 30 parts × 12 bars, three pages in 19,544 ms. Longest timer gap 325 ms against 500 ms. Remote log /home/t3box/tmp/ps107-main.wEBqtu.log SHA256 425d139f15903e2eac50cf630ed504341c0445abc60ea5da5a10d1d3c280caee.
 
