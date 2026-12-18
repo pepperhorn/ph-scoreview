@@ -65,7 +65,7 @@ assert.equal(resolveChrome('full', { tabToggle: false }).tabToggle, false, 'full
   assert.match(modelSource, /export const EMBED_INSTRUMENTS: readonly InstrumentId\[\]/, 'EMBED_INSTRUMENTS is typed read-only');
   assert.match(modelSource, /export type SwitchInstrumentId = Exclude<InstrumentId, 'drum-kit'>;/, 'SwitchInstrumentId excludes the drum kit');
   const readyType = readFileSync(new URL('../packages/pepperscore/src/components/PepperScore.tsx', import.meta.url), 'utf8');
-  assert.match(readyType, /parts: Array<\{ id: string; name: string; sourcePart: number; switchable: boolean \}>/, 'onReady parts carry sourcePart and switchable');
+  assert.match(readyType, /parts: Array<\{ id: string; name: string; sourcePart: number; switchable: boolean; partId\?: string; staff\?: number \}>/, 'onReady parts carry sourcePart and switchable');
 }
 
 assert.deepEqual(settingsToPrefs({ noteNames: true, chordSymbols: true, inferChords: true, beatCounts: true, subdivisions: false, musicFont: 'Petaluma', staveFont: 'Serif', barsPerLine: 3, zoom: 1.5, semitones: 2, concert: true, overlap: 2 }),
@@ -140,5 +140,8 @@ for (const name of ['PepperScoreProps', 'PepperScoreHandle', 'PepperScoreReadyIn
   assert.equal(nearestNote([a, b], 300, 50)?.id, 'b', 'the nearest notehead across the bar');
   assert.equal(nearestNote([v1, v2], 106, 75)?.id, 'v2', 'nearest splits same-x noteheads by y');
   assert.equal(nearestNote([], 0, 0), undefined);
+}
+for (const name of ['PepperScorePartRoles', 'PartRoleRule', 'PartRoleBindings', 'PartTrack', 'PartChange', 'PartMix', 'PartPlayback']) {
+  assert.match(entry, new RegExp('export type \\{[^}]*\\b' + name + "\\b[^}]*\\} from './lib/part-roles/contract'"));
 }
 console.log('API: chrome presets, control overrides, settings mapping, exported host-hook types, click hit testing and no page URL reads passed');

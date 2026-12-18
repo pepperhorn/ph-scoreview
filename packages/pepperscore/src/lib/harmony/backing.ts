@@ -1,4 +1,3 @@
-import { createContext } from 'react';
 import type { Part, Score, ScoreNote } from '../score';
 import { referenceLayer } from '../notation/document';
 import { parseInterval } from '../notation/respell';
@@ -9,10 +8,6 @@ import { generatedSegments, measureLengths, roadmapSlices } from '../playback/ro
 import { playbackScale, type BaseTimeline, type PerformanceEvent, type PlaybackPosition } from '../playback/timeline';
 import { pianoVoicing } from './piano';
 import { harmonyFor } from './source';
-
-export const HarmonyContext = createContext<{
-  staffId: string; reference: boolean; muteMelody?: boolean; muteChords?: boolean; muteBass?: boolean;
-} | null>(null);
 
 export const CHORDS = 'backing:chords', BASS = 'backing:bass';
 export type SoundPart = Pick<Part, 'id' | 'instrument' | 'gmSoundfont'> & { held?: boolean };
@@ -60,7 +55,7 @@ export function referenceLayers(part: Part, changes: Change[]) {
   return measures.map(measure => referenceLayer(measure.notes, measure.beats));
 }
 
-type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'>;
+type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'> & { noteId?: string };
 type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; restart: boolean };
 
 function timeAt(points: PlaybackPosition[], beat: number) {

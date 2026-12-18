@@ -517,3 +517,5 @@
 /* PDF remains a secondary action; its compact icon leaves slack above the More breakpoint. */
 @container pepperscore (min-width:761px) and (max-width:900px){.pepperscore .topbar:not(.skin-topbar):has(.header-control-pdf) .transport{gap:3px}.pepperscore .topbar:not(.skin-topbar) .pdf-trigger{width:24px}.pepperscore .topbar:not(.skin-topbar) .pdf-trigger-icon{display:block}.pepperscore .topbar:not(.skin-topbar) .pdf-trigger-label{display:none}}
 .pepperscore .pdf-actions .pdf-save{background:var(--ps-accent,#345642);color:var(--ps-on-accent,#fff);border-color:var(--ps-accent,#345642)}
+.pepperscore .mixer-mute{border:1px solid var(--ps-border,#dfe6dc);border-radius:7px;padding:5px 8px;color:var(--ps-accent,#345642);background:var(--ps-surface,#fff);font-size:11px}
+.pepperscore .mixer-mute[aria-pressed=true]{background:var(--ps-accent-wash,#f2f7f1);font-weight:600}
