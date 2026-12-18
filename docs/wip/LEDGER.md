@@ -11,7 +11,7 @@ Next ID: 0041
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0040 | Release pepperscore 0.7.0 | closed | human: npm publication of 0.7.0 on hold (t3box) | claudeAgent/claude-sonnet-5-5 | orch/0040-release-0-7-0 | [#109](https://github.com/pepperhorn/ph-scoreview/pull/109) | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
+| 0040 | Release pepperscore 0.7.0 | closed |  | claudeAgent/claude-sonnet-5-5 | orch/0040-release-0-7-0 | [#109](https://github.com/pepperhorn/ph-scoreview/pull/109) | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
 | 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r2 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
@@ -141,6 +141,8 @@ Next ID: 0041
 Last health scan: never
 
 ## Log
+
+2026-12-18 0040 published — t3box published pepperscore@0.7.0 with dist-tag latest, from a clean-archive rebuild of 97f7f5c. Lead verified the registry: integrity sha512-nDSF6xgobzbnyYd9SsJOw763dNSHXOvn0oCDYnAZQMYgGc18OK/2Uc/2QAB5axWzfnG+LWBixZstrydEi2rujQ==, shasum 0cc79d73cabc666ad5933efb55e6019130679b42, 134 files, latest = 0.7.0. All match the merged pack. Token: the human supplied a granular token, now stored in Infisical platform[prod]:/pepperscore NPM_TOKEN. The old platform:/config/pepperhorn/npm-stamp-schema token returns 401 and is dead. First Songs: pepperscore ^0.7.0 installed from the registry with matching lockfile integrity, and the production build is byte-identical to the tested build. Deployed to firstsongs.creativeranges.org (Coolify krc8my8jctdkejigohjixkjn) with 235 files and 101 MusicXML. index.html sha256 de670a9d…a813 is in the running container and basic auth is still enforced. Pre-0.7.0 backup /home/t3box/backups/firstsongs-20261218-091448-pre070.tgz. Rollout complete.
 
 2026-12-18 0040 rollout — t3box reports pepperscore 0.7.0 is NOT published. The human declined the npm token prompt, so publication is on hold until they decide, and npm latest is still 0.6.0. t3box checked that 97f7f5c differs from the verified 313337ed only in this ledger. Its tarball, rebuilt from a clean archive, matches sha256 85129fec…db78. First Songs builds and passes order, audio, harmony, score-scroll, review and the 100-song load test against that tarball (log /home/t3box/tmp/fs070rel.4iBu9f.log). There was no First Songs deploy. The code merge is complete. Publication and the deploy are pending the human.
 
