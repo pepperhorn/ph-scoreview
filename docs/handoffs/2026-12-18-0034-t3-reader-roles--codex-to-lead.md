@@ -4,7 +4,7 @@
 - [Plan T3](../plans/0034-timed-harmony.md) · [AC3 and AC9](../specs/0034-timed-harmony.md) · [R1–R4](../specs/0034-part-roles.md) · [T8](2026-12-18-0034-t8-part-roles--codex-to-lead.md) · [First Songs](2026-12-17-0034-first-songs--firstsongs-to-lead.md)
 - Branch `orch/0034-t3-reader-roles` · T3 checkout `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-56ba14fd-d62ee67bf9b0190b` · Port 5543 unused. Validation owns ephemeral ports.
 - Dispatch base `cf962d1c846fd0b0b62a579d208cd699283390df` contains #106 merge `5af217a7542d3787d747b18cffb58e7c1f6059e3`. Approved plan blob `a6956b4b88fe2d38e12ef570f0299b7386cc5798`.
-- Draft PR against main from `orch/0034-t3-reader-roles` · Open for independent review and human API and merge decisions
+- [Draft PR #107](https://github.com/pepperhorn/ph-scoreview/pull/107) against main from `orch/0034-t3-reader-roles` · Open for independent review and human API and merge decisions
 
 ## Goal and scope
 
