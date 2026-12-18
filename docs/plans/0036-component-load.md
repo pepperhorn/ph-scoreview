@@ -70,12 +70,24 @@ For T2 and T3 screen five paired desktop rounds per path against the immediate p
 
 **Human decision before T3.** Present T2 results and profile. Keep reveal and report partial progress, authorise a shorter reveal, or explicitly revise the metric. Pending decision preserve the current endpoint and motion. A motion or metric change needs a revised spec, owned files and fresh plan review before implementation. Keep reduced motion and correct settled interaction. Never silently move AC2.
 
-### T3 — Remove measured redundant work
+### Decision and scope amendment — 2026-12-18
 
-- **Kind** perf · **Risk** high · **Depends on** T6 evidence, decision above and active reservation.
-- **Owns** packages/pepperscore/src/lib/{verovio-runtime,verovio.worker,verovio-protocol,render}.ts and adjacent tests, validation/component-render*. No component, CSS, upstream asset, import, dependency or public API edits.
-- **Acceptance** Apply screening to time before visibility separately for each targeted path. Only share identical revision, options, view, scale and system within a generation. Bound retention and invalidate on changes, failure or teardown. Preserve uncertain wrapping and custom-option fallbacks, asset replacement and reader isolation. No preload or clock shift.
-- **Verify** whole-item checks plus npm run test:layout, npm run test:chunks, npm run test:clock-embed, npm run test:harmony, npm run test:pack. Compare breaks, glyphs, annotations, TAB, ties, spelling, repeat labels, fonts, cursor and hit regions around wrap thresholds. Force incompatible reuse and require parity failure. Repeat T2 lifecycle tests and both controls.
+T2 deferred. T6 R2 (30 matched pairs) found no identical repeated probe or defensible 5% pre-visible saving. Skip the render shortcut. All 80 observed cold and keyed cases completed the 500 ms scale transition. Desktop stock cold visibility alone took 809 ms median against a 671 ms half-time budget. The human approved only a minimal-reader immediate reveal experiment. No metric, threshold, worker, scheduling, cache or public API changes. Preserve all timing and correctness gates above. No shipping or merge.
+
+For this experiment only use local commits in dedicated T3 worktrees after fresh plan review. Order T6 → T7 measurement tooling → T3 experiment → T4 offline reporting. Require S55-corrected #108 with fresh review and green checks first. Pin that exact SHA and verify profiler and production inputs unchanged from 6ff00d9 and stock T5 30d8008 respectively. S55 affects only scripts/pack-smoke.mjs outside measured inputs. Each downstream task starts from the previous independently reviewed local commit. Use local git objects in the shared repository, never publish experiment branches, never merge. Replace stacked PR gates for these local-only steps with independent cross-vendor SHA review and local whole-item verification. No concurrent 0034 edits or timings. The lead reserves isolated windows and handles rescheduling.
+
+### T7 — Permit the exact experiment inputs
+
+- **Kind** perf · **Risk** low · **Depends on** corrected T6 head above. **Owns** validation/component-pair-window.mjs, validation/component-pair.test.mjs only.
+- **Acceptance** Add one exact allowed change set to changedInputs, consisting of packages/pepperscore/src/components/PepperScore.tsx and packages/pepperscore/src/styles.css together. Reject partial, extra and mixed worker changes. Existing allowed comparisons stay valid. No other runner edits. Use this reviewed harness unchanged in both arms.
+- **Verify** Whole-item checks, allowance and refusal tests, all existing controls including opacity, cover, stale and preload cases. Run fresh ten-round A/A on the stock inputs with the new harness after independent review. Archive hashes, environment, failures and all attempts. No reuse of earlier calibration. Only advance on calibrated result.
+
+### T3 — Immediate minimal-reader reveal experiment
+
+- **Kind** perf · **Risk** high · **Depends on** reviewed T7 with calibrated run. **Owns** packages/pepperscore/src/components/PepperScore.tsx, packages/pepperscore/src/styles.css and validation/component-reveal* only. No changes to the 0034 branch. Replay separately on current main in scratch for integration proof.
+- **Acceptance** Add a private conditional class on score-content when resolved preset is minimal. Disable its scale and transition in both painting and revealed states. Keep painting opacity zero, loaded guards, input handling, overlays and all other animation intact. Scope to that element, including nested mixed readers. Do not use a timer, skip a readiness check, adjust a benchmark clock or touch worker lifetime. Restore base by discarding the local treatment commit.
+- **Verify** Whole-item checks plus layout, chunks, clock-embed, harmony, pack, TAB, PDF and playback-follow. Prove old zoom on base and absence in minimal candidate using computed transforms and animation events. Test full and none unchanged, reduced motion, controls overrides, native and external, multiple readers, cold, keyed and same-instance, invalid input, rapid navigation and interrupted loads. Check no flash of stale or unpainted systems, clipping, font shift, cursor drift, missing click, stale audio or printing change. Repeat all negative controls on both arms.
+- **Measurement** The target is the existing end metric. Use unchanged T5 keyed end screening including desktop guards and phone investigations under the original five/ten rules. Report all paths even on defer. No visibility-stage claim. After independent code review, use unchanged final mode for ten matched rounds per path/device, stock T7 vs candidate, even for a diagnostic miss if correctness and calibration pass. Report any screen deferral separately and never advance a rejected change. No repeated attempts to fish for a passing result. T4 reports these data without applying the treatment to production.
 
 ### T4 — Final comparison
 

@@ -21,7 +21,11 @@ A small MusicXML score in minimal chrome with an external clock opens directly t
 
 ## Constraints
 
-Use the same production build procedure, standalone browser harness, assets, viewport, default transition, motion policy, device and transport across revisions. Start with XML in memory and the host ready, before React mounts the component or supplies the next XML. Include any PepperScore-specific preload or import moved ahead of mount in a separate end-to-end clock starting before that work. Never hide preparation outside the measured interval. Report the component-only and end-to-end clocks. No host fetch, catalogue, routing or analytics in the component clock. No preloaded Verovio in cold samples. A diagnostic preload experiment cannot substitute for cold evidence.
+Use the same production build procedure, standalone browser harness, assets, viewport, browser motion preference, device and transport across revisions. Start with XML in memory and the host ready, before React mounts the component or supplies the next XML. Include any PepperScore-specific preload or import moved ahead of mount in a separate end-to-end clock starting before that work. Never hide preparation outside the measured interval. Report the component-only and end-to-end clocks. No host fetch, catalogue, routing or analytics in the component clock. No preloaded Verovio in cold samples. A diagnostic preload experiment cannot substitute for cold evidence.
+
+## Approved experiment only — 2026-12-18
+
+Test immediate display once painting finishes in minimal chrome. Remove the scale and fade on this path only. Keep the existing guard against showing unfinished notation. Full chrome, engraving-only readers and reduced-motion accessibility must retain their behaviour. No new option. This is the only permitted treatment difference. Do not override CSS in the harness or change the readiness endpoint. The original AC1–AC5, visibility and interaction checks, load limits, thresholds and controls apply. No shipping, merge, release or deployment of this experiment.
 
 ## Acceptance criteria
 
