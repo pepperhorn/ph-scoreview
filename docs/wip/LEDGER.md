@@ -13,7 +13,7 @@ Next ID: 0040
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
-| 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r1 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
+| 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r2 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
 | 0034 | Timed harmony, backing and chord references | planned | human: T4 profile limits and API extension beyond approved T3 | lead | — | — | — | — | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-18-0034-t3-reader-roles--codex-to-lead.md | 2026-12-18 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
@@ -140,6 +140,9 @@ Next ID: 0040
 Last health scan: never
 
 ## Log
+
+2026-12-18 0036 T7 — Release A/A R1 as inconclusive. Verified 21 checksums under ~/.cache/pepperscore/0036/t7-aa-r1-20261218T045606Z-wBx73FA5. Phone cold round three exhausted retries at normalized peak loads 0.895, 1.230 and 0.7725. Completed 15/60 pairs, 120 accepted trials, 56 excluded, zero correctness failures. No estimates or pooling.
+2026-12-18 0036 T7 — Reserve exclusive A/A R2, 0036-t7-calibration-r2, after local one-minute load fell to 5.81 on 12 CPUs. Allow sustained quiet before launch within the 15-minute preflight. One new full ten-round window from zero at reviewed ddb217c. Unchanged 0.75 ceiling, retry policy and gates. No competing local agents, candidate timing or production changes.
 
 2026-12-18 0036 T7 — Reserve exclusive A/A window 0036-t7-calibration-r1 on reviewed ddb217c8bca512222fc1dc56e2154c766d6ea73b. Ten paired rounds of identical stock builds. No competing agent runs, no candidate timing. Retain all attempts and original limits. Stop if preflight exceeds 15 minutes. Tag and branch confirmed. Verified all 105 checksums under ~/.cache/pepperscore/0036/t7-verify-20261218T040304Z-8Ans9MdT. Check, build, manifest, pack, 24 smoke trials, lifecycle, short fade and five negative controls passed. All 31 scripts passed across runs only. Combined validation exited 143 during PDF then missed at 505 ms against 500 ms. Isolated PDF passed at 350 ms. Keep S48 open.
 
