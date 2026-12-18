@@ -5,12 +5,13 @@
 > Waiting on: `child <taskId>` · `review <taskId>` · `ci` · `human: <why>` · `lead: <next action>`. Set it on every status change. A row needs the lead when it starts with `lead`, or when it's empty and Status is dispatched, in-review, changes-requested, ready, or merged. The lead's Stop hook won't let the lead end its turn while any row needs it.
 > Type: normal items have a spec and plan. Quick items have the title prefix `[quick]` (no spec or plan, a short handoff). PRs adopted by `orch-sweep` have the prefix `[pr]`.
 
-Next ID: 0040
+Next ID: 0041
 
 ## Active
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0040 | Release pepperscore 0.7.0 | planned | child 0036-t7-calibration-r2 releases exclusive slot, then release first | codex/gpt-6.2-sol | orch/0040-release-0-7-0 | — | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
 | 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r2 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
@@ -140,6 +141,8 @@ Next ID: 0040
 Last health scan: never
 
 ## Log
+
+2026-12-18 0040 planned — User requests stable pepperscore 0.7.0 including #107. Follow 0033 metadata precedent. No #108 or experiment changes. First Songs owns publication and consumer work on t3box. Its preflight verified npm latest 0.6.0 and no 0.7.0, clean install and Chromium at 7b38dce. Prepare while R2 holds the exclusive slot, prioritise release before further local timing. Conditional approval requested for exact internal reader dependency pin under §5a.
 
 2026-12-18 0036 T7 — Release A/A R1 as inconclusive. Verified 21 checksums under ~/.cache/pepperscore/0036/t7-aa-r1-20261218T045606Z-wBx73FA5. Phone cold round three exhausted retries at normalized peak loads 0.895, 1.230 and 0.7725. Completed 15/60 pairs, 120 accepted trials, 56 excluded, zero correctness failures. No estimates or pooling.
 2026-12-18 0036 T7 — Reserve exclusive A/A R2, 0036-t7-calibration-r2, after local one-minute load fell to 5.81 on 12 CPUs. Allow sustained quiet before launch within the 15-minute preflight. One new full ten-round window from zero at reviewed ddb217c. Unchanged 0.75 ceiling, retry policy and gates. No competing local agents, candidate timing or production changes.
