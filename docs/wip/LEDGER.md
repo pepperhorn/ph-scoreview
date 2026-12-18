@@ -11,7 +11,7 @@ Next ID: 0041
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0040 | Release pepperscore 0.7.0 | ready | ci + t3box combined-tree validation | claudeAgent/claude-sonnet-5-5 | orch/0040-release-0-7-0 | [#109](https://github.com/pepperhorn/ph-scoreview/pull/109) | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
+| 0040 | Release pepperscore 0.7.0 | closed |  | claudeAgent/claude-sonnet-5-5 | orch/0040-release-0-7-0 | [#109](https://github.com/pepperhorn/ph-scoreview/pull/109) | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
 | 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r2 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
@@ -141,6 +141,8 @@ Next ID: 0041
 Last health scan: never
 
 ## Log
+
+2026-12-18 0040 closed — Merged [#109](https://github.com/pepperhorn/ph-scoreview/pull/109) at 97f7f5c41821709392e8a96f39a005e0559a5e9d with --match-head-commit e347cb8. Gates: DeepSeek V4 Pro approval, 3/3 CI green on e347cb8, t3box combined-tree PASS on 313337ed. 31/31 validation suites and test:pack passed at original thresholds, log /home/t3box/tmp/ps109.x0aNEX.log sha256 230be771de1d135ebb74b805fdc8e4d6ec03bdcd554d71a54961ab3d4ac60f13. Its first attempt hit EDQUOT on t3box's /tmp tmpfs and was an environment issue. Merged tree b5c1fbe differs from 313337ed only in this ledger. Merged pack, built in a fresh worktree at 97f7f5c, is byte-identical to the candidate: sha256 85129fec0022f3d7902e177596a5f5d48ed4d97cd7aa8471d8ccfcc46fb6db78, 134 files, evidence ~/.cache/ph-scoreview-release/0040-0.7.0-merged-97f7f5c. Sent to t3box, which owns publication and the First Songs production deploy. #108 and 0036 untouched. GBrain projects/scoreflow-music-reader/release-0040. The implementer worktree t3-769f2c90-3dda6327b0f844bc and branch orch/0040-release-0-7-0 are kept pending cleanup approval.
 
 2026-12-18 0040 ready — [DeepSeek V4 Pro approval](https://github.com/pepperhorn/ph-scoreview/pull/109#pullrequestreview-6405731437) at reviewed head e347cb8b2d718d0d88aa450139cf41e98d7c255f. Non-Anthropic and independent of the Claude Sonnet implementer. The reviewer traced every changelog claim to code (seek fix against e6f18db:1747 and a292936, PDF fix 6baea8d), checked the four version values and inspected the tarball. Non-blocking: the return handoff's diff-scope row counted 6 files against the branch base, and the diff against main is 7 (both handoffs). Accepted as a note, no change needed. Marked ready. Merge gates: green CI on e347cb8, a t3box combined-tree pass, and a main tree that differs only in the ledger.
 
