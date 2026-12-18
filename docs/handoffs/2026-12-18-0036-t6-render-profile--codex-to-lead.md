@@ -1,12 +1,12 @@
-# 0036-t6 — Stock reader profile checkpoint
+# 0036-t6 — Stock reader profile, partial return
 
 2026-12-18 · Partial return to lead · [Dispatch and ack](2026-12-18-0036-t6-render-profile--lead-to-codex.md) · [Ledger](https://github.com/pepperhorn/ph-scoreview/blob/153ec746c6cfbd7bad04a955a2036b28f8b967d9/docs/wip/LEDGER.md) · [Spec](https://github.com/pepperhorn/ph-scoreview/blob/153ec746c6cfbd7bad04a955a2036b28f8b967d9/docs/specs/0036-component-load.md) · [Plan T6](https://github.com/pepperhorn/ph-scoreview/blob/153ec746c6cfbd7bad04a955a2036b28f8b967d9/docs/plans/0036-component-load.md) · [T5 return](2026-12-18-0036-t5-paired-load--codex-to-lead.md)
 
-**Ready for a separately reserved timing window.** All 31 validation scripts passed across runs before and after cleanup. Neither full invocation finished uninterrupted. No matched run, performance claim, T3 recommendation, push or PR yet.
+**Inconclusive.** The first exclusive window produced 6 of 30 valid matched pairs. The second desktop cold round stopped after two overloaded attempts and a 15-minute preflight expiry. No correctness failure. Release this window and reserve a fresh one before deciding T3. The stacked draft is for tooling review only.
 
 - Dispatch `153ec746c6cfbd7bad04a955a2036b28f8b967d9` · approved plan blob `d98108e7f670d24ea73eec667cdf0bd9ec599a41`
 - Branch `orch/0036-t6-render-profile` in `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-c40d4b16-3909e206c0344503`
-- Base and eventual draft target `orch/0036-t5-paired-load` at `30d8008c9149fa49d85b59e982689cb202d6e27e`, matching local tracking and origin at dispatch. Deferred T2 excluded.
+- Base and draft target `orch/0036-t5-paired-load` at `30d8008c9149fa49d85b59e982689cb202d6e27e`, matching local tracking and origin at dispatch. Deferred T2 excluded.
 - Ack `d7a668f23c518443b95beb8c4e828aa72c88c8c5` · profiler `6de70427f1c0487c5eb728c9bef287b1dfe4e12d`
 - Scope limited to validation/component-profile*.mjs and both T6 handoffs. No production, dependency, harness, consumer, motion, metric, API, ledger, ABC, release or deployment changes. The unchanged T5 runner used loopback 5565. No separate dev server on 5566.
 
@@ -14,7 +14,7 @@
 
 Measure how much work before visibility can be avoided on stock cold, keyed and same-reader loads. Record stages, frequency, overlap, instrumentation effect and evidence against any saving. Require a credible 5% reduction on a targeted path across fixtures before proposing a specific mechanism. Keep settled interaction as the endpoint. Leave motion and metric decisions to the human. Changes to retention, worker lifetime, queueing or concurrency need fresh plan review.
 
-## Offline evidence
+## Historical stock evidence, separate from timing R1
 
 I verified all 30 checksums under `~/.cache/pepperscore/0036/t2-timing-r1-20261217T215631Z-erR1YlfZ/` and replayed the saved reports through T5 verifiedPairs. This table describes the two **stock** A/A arms together for each device and path, 80 accepted trials per row. All times are milliseconds, median / nearest-rank p95. The phone is a Chromium viewport.
 
@@ -97,16 +97,42 @@ node validation/component-load.mjs covered
 node validation/component-load.mjs preload
 ```
 
-## Remaining acceptance criteria and next decision
+## Exclusive profiling window R1
 
-The five paired rounds per device and path, instrumentation cost, stage distributions, tail attribution and T3 recommendation are pending. The lead cleared only non-timed work. No baseline or candidate was collected in this checkpoint.
+[Reservation](https://github.com/pepperhorn/ph-scoreview/blob/fb1f2c102800ae7f15e9bf3425a89bce18843713/docs/wip/LEDGER.md) · clean measured head `6bb6213c3bd4c4f4c304f9980dd752086c568f31` · Node 26.12.0 · Chromium 153.0.8010.12 · WSL2, 12 available CPUs · 18 December 2026, 00:37:26–01:09:34 UTC.
 
-Only after separate exclusive clearance, recheck the remote T5 SHA, run the following commands with a new external evidence directory and preserve any partial report. Analyse only a complete run.
+One run of `node validation/component-profile.mjs collect` exited 2. A temporary local systemd user service kept the runner independent of the shell session timeout seen during verification. Both builds used the pinned T5 sources. I checked the remote base before and after the run. It remained unchanged. The stock production inputs, harness files, library dist, host bundle, served JS, delivered assets, environment and fixtures match the saved T5 stock calibration. The observer runs only in B. Each cold song uses a fresh Chromium process. Each warm sequence starts with Primer.
+
+| Round, one-based | Path and device | Order | Peak load per CPU | Disposition |
+|---|---|---|---:|---|
+| 1 | Desktop keyed, initial | AB | 0.811 | Pair excluded, retry passed after 510 s of preflight |
+| 1 | All six completed pairs | AB | 0.740 | 48 accepted trials |
+| 2 | Desktop cold, initial | BA | 1.000 | Pair excluded |
+| 2 | Desktop cold, retry 1 | BA | 0.991 | Pair excluded after 285 s of preflight |
+| 2 | Desktop cold, retry 2 preflight | — | 4.717 | Minimum 0.854 across 62 readings in 900.002 s. Neither arm started |
+
+I checked all 72 completed trials, including the 24 excluded solely for load. Rotation, order, retries, assets, milestones, ink and all 36 instrumented traces passed the audit. Minimum ink was 0.512. Every accepted pair used AB. There is no accepted BA observation to separate order effects. No selective rerun, threshold change or pooling with another window.
+
+### Evidence and reproduction
+
+All attempts and preflight readings are in `/home/shaun/.cache/pepperscore/0036/t6-timing-r1-20261218T003707Z-AjV61sUI/profile.json`. The same directory contains the command, logs, status, audit and 12 verified SHA256SUMS entries. These commands verify the incomplete data without timing or calculating a five-round estimate.
 
 ```sh
-node validation/component-profile.mjs collect > "$OUT/profile.json" 2> "$OUT/profile.log"
-node validation/component-profile.mjs analyse "$OUT/profile.json" > "$OUT/replay.json"
-(cd "$OUT" && sha256sum profile.json profile.log replay.json > SHA256SUMS)
+OUT=/home/shaun/.cache/pepperscore/0036/t6-timing-r1-20261218T003707Z-AjV61sUI
+(cd "$OUT" && sha256sum --check SHA256SUMS)
+node "$OUT/audit.mjs"
 ```
 
-No open product question for this checkpoint. After proof, update this return with limitations and the T3 decision, then open a draft against T5 for independent review. No merge authority.
+```text
+9c5379dcd36f1e044263e5322f255c572dc976a0f65aec7019cb2af33d2af407  profile.json
+c9ab0a1b95d79b67e4966f51a8ffc115b6573b8dc1ba20c0b31d200aa2a13513  profile.log
+c8c9c591771db8989f5f5cb6072eed30fe4c099489ba5dd294d3d6701bf602d0  SHA256SUMS
+a36b99c2ec2f0867dab035eb691a49e8102286d28da6789ddca99c56a6cd8920  harness archive
+54f2849ca8a58c68e87e09104b1f1e4460c29a2e95299f5916eae86a3af20427  profiler files
+```
+
+## Remaining acceptance criteria and next decision
+
+The lead can release R1. Request one fresh exclusive five-round run with unchanged limits on a quieter host. Do not resume at round two or combine windows. Only after clearance, recheck the base, use a new persistent directory and run `node validation/component-profile.mjs collect`. Retain every attempt. On complete success replay with `node validation/component-profile.mjs analyse REPORT`.
+
+Stage distributions, instrumentation overhead, reveal and tail attribution, conservative savings and the T3 decision remain open. The smoke evidence argues against assuming identical layouts from matching measure counts and options. It cannot establish a 5% gain across fixtures. Do not start T3 on this evidence. No motion or metric change, merge, release or deployment authorised.
