@@ -238,7 +238,7 @@ The component never reads `window.location`. To open `?score=…` links, read th
 
 ### Part roles and ensemble practice
 
-This proposed API is opt-in. Omit `partRoles` or pass `false` to keep the original labels, sounds, hiding and saved settings. MusicXML and MXL support roles. Other formats keep their usual behaviour and report an unsupported-format diagnostic.
+This API is opt-in. Omit `partRoles` or pass `false` to keep the original labels, sounds, hiding and saved settings. MusicXML and MXL support roles. Other formats keep their usual behaviour and report an unsupported-format diagnostic.
 
 This duet has an authored left hand playing chords. The student reads that staff, hears both hands and gets one extra bass track. Take `staffId` and TAB keys from `onReady` on the actual edition.
 

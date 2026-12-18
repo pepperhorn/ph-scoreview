@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0 - 2026-12-18
+
+### Added
+
+- Opt-in part roles for MusicXML and MXL (#106, #107): the `partRoles` prop (`PepperScorePartRoles`) gives a part or staff the role melody, accompaniment, guide or reference, with a function (melody, chords, bass, percussion or other) and separate visibility, sound, mixer, print, mute and gain (0–100) fields. A host binds an authored part by its exact MusicXML `score-part` id and one-based staff number. A file can carry its own rule in a `pepperscore.partRoles` miscellaneous field, and a final `[ACC]`, `[GUIDE]` or `[REF]` label token supplies a role and is stripped from the display label (the source is untouched). Fields resolve in a fixed order, explicit false and zero win, and an invalid rule falls through as a unit with a diagnostic. Other formats ignore the prop and report an unsupported-format diagnostic.
+- Practice, print and mix are independent. `practice.targets` selects whole parts or single staves; the student sees, hears and prints that music while other players keep their mix, and the cursor follows the visible student. `practice.printReferences` includes authored references in the practice print. Print follows its own fields rather than the screen's, and an empty print selection disables Save.
+- Generated backing: `accompaniment` (`staffId`, `generate`, optional `reference` and `printReference`) adds at most one held piano chord track and one held acoustic bass track from the harmony on a melody staff. Authored staves that already play chords or bass keep their rhythm and are never doubled, and unclear ownership suppresses generation. Generated tracks never print and never appear as a staff. With `reference`, a silent chord stack is drawn with the melody when the score has no authored reference.
+- Host events and identities (`onPartChange`, `onMixChange`, `onPlaybackEvents`; types `PartChange`, `PartMix`, `PartPlayback`, `PartTrack`, `PartPlaybackEvent`, `PartRoleRule`, `PartRoleBindings`, `PartRoleDiagnostic`, `PartPractice`, `Accompaniment`, `PartEdit` and `PartArrangement`). `onPartChange` reports a reader edit as a request; fields the host controls change only when the host sends updated bindings. `onMixChange` reports effective tracks, controls, cursor and diagnostics. `onPlaybackEvents` reports performed seconds, transposed MIDI and source harmony symbols for every eligible track, and with either clock the host applies mute and gain to voices already sounding. `onReady` parts carry optional `partId` and `staff` next to the unchanged reader `id`, `sourcePart` and `switchable`. Track keys are opaque and scoped to the arrangement, edition and revision.
+- Timed held harmony for generated backing (#102, #103): chords and bass sustain through the whole chord span, including across silent pickups and rests. Authored harmony offsets move a chord across bar lines, including into a pickup and through rests; bar lengths, tempo changes, repeats and volta endings follow the performed order. After a seek, stop, repeat or clock change the active pitches restore once and old voices are released. A late sample load never plays after stop, pause, reload or a switch to an external clock. A failed bass or piano pack drops only the affected backing role, with a warning, and leaves the melody audible. Piano voicings cover major, minor, diminished and dominant chords, suspensions, added degrees, slash chords and spelled alterations. A shape the reader does not support ends the previous span and reports a diagnostic.
+
+### Fixed
+
+- `ref.seekToMeasure(n)` immediately followed by `play()` (or the reverse) now starts at that measure; before, playback could start from the first bar. Stop discards a pending seek.
+- A PDF export error stays visible while the fit check runs again instead of being cleared when the check starts.
+
+### Behaviour
+
+- Defaults are unchanged. Without `partRoles`, or with `partRoles={false}`, labels, sounds, hiding, saved settings, the mixer and print stay as in 0.6.0. A scored MusicXML file with no accompaniment request gets no generated backing and no silent reference staff.
+
 ## 0.6.0 - 2026-12-17
 
 ### Added
