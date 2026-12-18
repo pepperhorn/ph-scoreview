@@ -36,4 +36,4 @@ Independent cross-vendor approval, all three green checks on the final head, con
 
 ## Receiver ack
 
-(implementer fills this in)
+Claude Sonnet 5.5 (implementer) acknowledges, 2026-12-18. Branch orch/0040-release-0-7-0 created from 1fbc32a; 887c337 is an ancestor. I will change only the files I own: the pepperscore version (0.7.0), the reader's exact pin and their two package-lock.json entries, the dated 0.7.0 CHANGELOG entry, the one README word "proposed", and my own handoffs. The CHANGELOG entry will describe only behaviour shipped in #102, #103, #106 and #107 (timed held harmony, opt-in MusicXML/MXL part roles, practice, print and mix, generated backing, host events), with defaults unchanged and the PDF error handling checked. Locally I run only npm ci, check, build, test:manifest and the npm pack inspection; the browser suites are "not run locally: CI and t3box". The packed tarball is kept in a persistent cache outside git. No publish, tags, credentials or deployment, no PR watching, no delegation.
