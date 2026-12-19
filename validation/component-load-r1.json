@@ -1,0 +1,2091 @@
+{
+  "purpose": "R1 diagnostics only. No candidate or acceptance result. Original component-load-baseline.json is historical only.",
+  "trialColumns": ["device","path","song","mount","ready","svg","visible","stable","seek","end","component","ink"],
+  "one": {
+    "baseline": {
+      "mode": "baseline",
+      "vite": "8.3.1",
+      "react": "19.3.0",
+      "head": "68ef81c47a48ef1c23780ce9aca5059c94c6b274",
+      "dirty": "",
+      "rebuilt": false,
+      "hashes": {
+        "harness": "1bd82e4bc98f8cfacfe16706e284776fe85e19ce7b65b6a015743f9d5fe34cb8",
+        "dist": "4a6e34763852f281b19de7e76670dbea77df644d19e3cb83490442bd68b93756",
+        "bundle": "4aeb5642f2ed58d8317dd86df45cded1e41c6c7808ed137e3b538319851d3366",
+        "servedJS": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430"
+      },
+      "available": 12,
+      "profile": "ephemeral",
+      "transport": "loopback HTTP uncompressed max-age=3600",
+      "hostAssets": ["/component-load.html","/assets/component-load-BAsGROCp.js","/assets/rolldown-runtime-B0Z9INg1.js"],
+      "started": "2026-12-17T12:07:29.119Z",
+      "node": "v26.12.0",
+      "kernel": "6.6.87.2-microsoft-standard-WSL2",
+      "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+      "cores": 12,
+      "load": [12.9,15.67,16.68],
+      "viewports": {"desktop":{"width":1280,"height":820},"phone":{"width":390,"height":844}},
+      "timeout": 15000,
+      "fixtures": [
+        ["Short","ed56e54ac3536c4a8ff157431442f8eda56baf01518987849954c9dcb1b2a923"],
+        ["Triplets","cf0ed27e387e4e5221bf86ef3e734a3b05ca2f89ade82ca36ee4c4be71fe2b69"],
+        ["Compound","10f913d252fa65d2cb9330c6b7cde7d9cb6aad0474122ed5ec6a7d76aba00780"],
+        ["Long","ab76570c4dd7bc7d1921ec7b449f14b49b50861b753e1d9c86649dbfe1ff8e82"],
+        ["Primer","3c97c85965f18e4a38af2767bb51fd03e53f060d8406ed2ef6ead43ed18b3fcc"]
+      ],
+      "loads": [
+        ["desktop",0,"cold",13.08],
+        ["desktop",0,"keyed",12.67],
+        ["desktop",0,"same",12.3],
+        ["desktop",1,"cold",11.74],
+        ["desktop",1,"keyed",11.62],
+        ["desktop",1,"same",12.13],
+        ["desktop",2,"cold",13.18],
+        ["desktop",2,"keyed",13.59],
+        ["desktop",2,"same",13.07],
+        ["desktop",3,"cold",13.03],
+        ["desktop",3,"keyed",12.3],
+        ["desktop",3,"same",12.3],
+        ["desktop",4,"cold",12.53],
+        ["desktop",4,"keyed",11.6],
+        ["desktop",4,"same",11.07],
+        ["phone",0,"cold",10.98],
+        ["phone",0,"keyed",11.04],
+        ["phone",0,"same",10.24]
+      ],
+      "trials": [
+        ["desktop","cold","Short",34.2,1157,1161.7,1233.5,1735.9,1747.7,1766.3,1732.1,0.802],
+        ["desktop","cold","Triplets",30.8,1019.3,1020.7,1051,1581,1596.2,1618.2,1587.4,0.799],
+        ["desktop","cold","Compound",54.1,1050.6,1053,1110.8,1611.5,1622.5,1644.3,1590.2,0.512],
+        ["desktop","cold","Long",37.7,1086.1,1088.4,1116.6,1634.2,1643.1,1666.8,1629.1,0.788],
+        ["desktop","keyed","Short",0,689.7,691.9,731,1247.4,1253.3,1280.7,1280.7,0.802],
+        ["desktop","keyed","Triplets",0.1,734.8,736.3,759.8,1282.9,1289.4,1310,1309.9,0.799],
+        ["desktop","keyed","Compound",0,810.4,812.4,846.9,1359.9,1366.5,1392.7,1392.7,0.512],
+        ["desktop","keyed","Long",0,882.9,884.5,918.5,1428,1434.4,1461,1461,0.788],
+        ["desktop","same","Short",0,183.7,184.9,219.3,736.6,741.8,769.5,769.5,0.802],
+        ["desktop","same","Triplets",0,169.9,171.7,177,366.7,371.5,399.2,399.2,0.799],
+        ["desktop","same","Compound",0,119.7,121.2,127.3,231.8,237.9,262.4,262.4,0.512],
+        ["desktop","same","Long",0,188.4,189.9,195.7,486.2,490.8,519.4,519.4,0.788],
+        ["desktop","cold","Triplets",31.1,880.1,881.6,913.8,1430.6,1437.6,1463.7,1432.6,0.799],
+        ["desktop","cold","Compound",33.5,901.6,903.9,946.9,1464.5,1476.1,1497.2,1463.7,0.512],
+        ["desktop","cold","Long",47,1505.4,1507.6,1572.3,2090.2,2100.9,2121,2074,0.788],
+        ["desktop","cold","Short",39.1,1154.9,1156.8,1220.8,1742,1751.9,1771.1,1732,0.802],
+        ["desktop","keyed","Triplets",0,1002.3,1004.1,1041.9,1538.7,1545.2,1571.8,1571.8,0.799],
+        ["desktop","keyed","Compound",0,1014.5,1016.6,1054.3,1571.8,1578,1611.3,1611.3,0.512],
+        ["desktop","keyed","Long",0,1211.9,1221.5,1272.1,1787.2,1794.1,1819.9,1819.9,0.788],
+        ["desktop","keyed","Short",0,1039.1,1040.4,1077.3,1589.2,1603.3,1622.7,1622.7,0.802],
+        ["desktop","same","Triplets",0,297,299,338.4,874.8,886.9,906.9,906.9,0.799],
+        ["desktop","same","Compound",0,162.9,164.6,169.7,365.6,371.6,398.7,398.7,0.512],
+        ["desktop","same","Long",0,247,248.5,283.8,801.5,807.4,834.1,834.1,0.788],
+        ["desktop","same","Short",0,173,174.3,187.2,499.1,512.6,532.8,532.8,0.802],
+        ["desktop","cold","Compound",46.2,1170.1,1171.5,1237.1,1737.4,1747,1770.2,1724,0.512],
+        ["desktop","cold","Long",60.1,1374.3,1376.2,1424.7,1941.1,1950.8,1973.9,1913.8,0.788],
+        ["desktop","cold","Short",44.8,1100.8,1102.4,1155.5,1672.1,1679.1,1705.4,1660.6,0.802],
+        ["desktop","cold","Triplets",42.2,972.4,978.3,1018.7,1536.2,1544.4,1569,1526.8,0.799],
+        ["desktop","keyed","Compound",0,997.5,999.5,1035.5,1550.6,1557.8,1583.6,1583.6,0.512],
+        ["desktop","keyed","Long",0,997.4,999.1,1063.7,1564.1,1569,1597.1,1597.1,0.788],
+        ["desktop","keyed","Short",0,733.2,734.2,768.1,1285.3,1292.6,1319.5,1319.5,0.802],
+        ["desktop","keyed","Triplets",0,778.7,780.3,819.3,1336.7,1343.4,1369.4,1369.4,0.799],
+        ["desktop","same","Compound",0,267.1,268.6,299.8,824.8,831.4,849.6,849.6,0.512],
+        ["desktop","same","Long",0,252.1,254.3,283.7,784.8,791.8,817.4,817.4,0.788],
+        ["desktop","same","Short",0,190.7,192.1,225.3,742.5,747.9,775.4,775.4,0.802],
+        ["desktop","same","Triplets",0,142.5,143.7,147.1,354.8,359.8,388.2,388.2,0.799],
+        ["desktop","cold","Long",33.3,1255.4,1257.6,1304.7,1821.8,1830.3,1854.7,1821.4,0.788],
+        ["desktop","cold","Short",52.2,1192.3,1193.5,1229.9,1730.7,1740.2,1763.3,1711.1,0.802],
+        ["desktop","cold","Triplets",51,1086.4,1088,1127.2,1649.6,1659.8,1677.5,1626.5,0.799],
+        ["desktop","cold","Compound",43.4,1293.3,1294.7,1363.8,1886.3,1900.4,1930.6,1887.2,0.512],
+        ["desktop","keyed","Long",0,1453.8,1456.2,1484.3,1985,1991.2,2017.8,2017.8,0.788],
+        ["desktop","keyed","Short",0,900.2,902.1,943.8,1457,1462.8,1490,1490,0.802],
+        ["desktop","keyed","Triplets",0,764.8,766,795.8,1298.6,1309.9,1328.9,1328.9,0.799],
+        ["desktop","keyed","Compound",0,579.8,580.9,615,1131.8,1136.6,1165.2,1165.2,0.512],
+        ["desktop","same","Long",0,289.4,291.8,331.9,848.7,853.9,881.9,881.9,0.788],
+        ["desktop","same","Short",0,129,131,148.4,364.7,369.4,397.8,397.8,0.802],
+        ["desktop","same","Triplets",0,127.1,128.2,131.4,294.5,298.6,327.5,327.5,0.799],
+        ["desktop","same","Compound",0,149.9,150.9,155.1,418.8,422.9,452,452,0.512],
+        ["desktop","cold","Short",31.8,885.8,886.8,924.8,1441.3,1448.4,1474.3,1442.5,0.802],
+        ["desktop","cold","Triplets",30.7,731,732.4,761.1,1278.2,1285.5,1311.2,1280.5,0.799],
+        ["desktop","cold","Compound",30.7,816.5,818.3,876.9,1394.4,1404.5,1427,1396.3,0.512],
+        ["desktop","cold","Long",28.6,1042,1043.3,1067.5,1568.5,1577,1600.8,1572.2,0.788],
+        ["desktop","keyed","Short",0.1,729.4,731,757.8,1274.6,1281.6,1307.6,1307.5,0.802],
+        ["desktop","keyed","Triplets",0,819.5,821,854.4,1371.8,1378.5,1404.4,1404.4,0.799],
+        ["desktop","keyed","Compound",0,820,821.8,848.6,1348.8,1355.3,1382,1382,0.512],
+        ["desktop","keyed","Long",0,968.3,969.9,1013.1,1530.3,1535.6,1563.5,1563.5,0.788],
+        ["desktop","same","Short",0,162.1,163.3,171.3,485.8,490.4,519.3,519.3,0.802],
+        ["desktop","same","Triplets",0,154.1,156,166.9,360.7,366.2,393.6,393.6,0.799],
+        ["desktop","same","Compound",0,157.5,158.5,162.2,421.8,426.8,455.2,455.2,0.512],
+        ["desktop","same","Long",0,237.4,238.7,270.6,771.1,775.6,804.3,804.3,0.788],
+        ["phone","cold","Short",35.6,861.7,863.5,913.1,1425.8,1441,1459.1,1423.5,0.838],
+        ["phone","cold","Triplets",35.3,790.6,791.7,824.2,1341.1,1348.2,1374.7,1339.4,0.848],
+        ["phone","cold","Compound",30.8,1073.3,1074.5,1112.3,1629.4,1636.2,1662.5,1631.7,0.596],
+        ["phone","cold","Long",31.2,1358.7,1360.9,1397.1,1914.8,1923.3,1947.5,1916.3,0.838],
+        ["phone","keyed","Short",0,598.3,599.5,622.9,1139.2,1143.5,1172.6,1172.6,0.838],
+        ["phone","keyed","Triplets",0,836.8,838.7,870.8,1388.2,1393.6,1421,1421,0.848],
+        ["phone","keyed","Compound",0,818.7,820.9,860.3,1377.2,1385.6,1410.2,1410.2,0.596],
+        ["phone","keyed","Long",0,1252,1254.9,1289.4,1807.2,1814.1,1839.5,1839.5,0.838],
+        ["phone","same","Short",0,75,75.6,88.5,171.4,175.8,204.6,204.6,0.848],
+        ["phone","same","Triplets",0,156,157.5,161.9,420.2,425.3,453.5,453.5,0.848],
+        ["phone","same","Compound",0,173.3,174.6,178.3,486.9,490.8,520,520,0.596],
+        ["phone","same","Long",0,156.4,157.7,161.2,367.4,371.1,400.6,400.6,0.838]
+      ],
+      "failures": [],
+      "traces": [],
+      "chromium": "153.0.8010.12",
+      "endLoad": [10.24,13.92,15.91],
+      "served": {
+        "/assets/component-load-BAsGROCp.js": "a8a6f6dda5528b2028e503379dbecf7f74945848414ca7c15c4ac82a63b074e6",
+        "/assets/rolldown-runtime-B0Z9INg1.js": "5e9b0d884d2ebb14e241ab38b43e41efb61bce2e74d71507b0b95b264fba4047",
+        "/assets/dist-BjfPk6_I.js": "da2775b0aeab3c052aabab8ff27bcc1b942e3829f6033b8cecce99db42dee854",
+        "/assets/browser-DQtCVEvJ.js": "0efd1a4d4658d17b3e0a4255213cd517c12d36189956ba886f1bb25bc6dabae8",
+        "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js": "a6f7c0766a5f104c43e77f2a09f2023bf69ff22a2a88735b3895c138664a5a2e",
+        "/assets/import.worker-BgqWyVSp-BvL1mpxM.js": "f1a532478f31eb5ac3306dac82dc551a4d54f41a90c7f17b0687552d9e574860",
+        "/assets/verovio-module-DItxDTmW.mjs": "4a6a26e739397b764aab0f242883776134a6b651c3d7fe8096a69f83f01eacc8",
+        "/assets/verovio-Ch_EuVmg.mjs": "cebca11bb94e25d64a6bb309b9e2600311b5562590fc5c87db33d22a60426ebb"
+      },
+      "counts": {"planned":72,"completed":72,"failed":0},
+      "summary": {
+        "desktop-cold": {
+          "n": 20,
+          "median": 1672.15,
+          "p95": 1973.9,
+          "component": {"n":20,"median":1627.8,"p95":1913.8},
+          "bySong": {"Short":{"n":5,"median":1763.3,"p95":1771.1},"Triplets":{"n":5,"median":1569,"p95":1677.5},"Compound":{"n":5,"median":1644.3,"p95":1930.6},"Long":{"n":5,"median":1854.7,"p95":2121}}
+        },
+        "desktop-keyed": {
+          "n": 20,
+          "median": 1432.7,
+          "p95": 1819.9,
+          "component": {"n":20,"median":1432.7,"p95":1819.9},
+          "bySong": {"Short":{"n":5,"median":1319.5,"p95":1622.7},"Triplets":{"n":5,"median":1369.4,"p95":1571.8},"Compound":{"n":5,"median":1392.7,"p95":1611.3},"Long":{"n":5,"median":1597.1,"p95":2017.8}}
+        },
+        "desktop-same": {
+          "n": 20,
+          "median": 519.3499999999999,
+          "p95": 881.9,
+          "component": {"n":20,"median":519.3499999999999,"p95":881.9},
+          "bySong": {"Short":{"n":5,"median":532.8,"p95":775.4},"Triplets":{"n":5,"median":393.6,"p95":906.9},"Compound":{"n":5,"median":452,"p95":849.6},"Long":{"n":5,"median":817.4,"p95":881.9}}
+        },
+        "phone-cold": {
+          "n": 4,
+          "median": 1560.8,
+          "p95": 1947.5,
+          "component": {"n":4,"median":1527.6,"p95":1916.3},
+          "bySong": {"Short":{"n":1,"median":1459.1,"p95":1459.1},"Triplets":{"n":1,"median":1374.7,"p95":1374.7},"Compound":{"n":1,"median":1662.5,"p95":1662.5},"Long":{"n":1,"median":1947.5,"p95":1947.5}}
+        },
+        "phone-keyed": {
+          "n": 4,
+          "median": 1415.6,
+          "p95": 1839.5,
+          "component": {"n":4,"median":1415.6,"p95":1839.5},
+          "bySong": {"Short":{"n":1,"median":1172.6,"p95":1172.6},"Triplets":{"n":1,"median":1421,"p95":1421},"Compound":{"n":1,"median":1410.2,"p95":1410.2},"Long":{"n":1,"median":1839.5,"p95":1839.5}}
+        },
+        "phone-same": {
+          "n": 4,
+          "median": 427.05,
+          "p95": 520,
+          "component": {"n":4,"median":427.05,"p95":520},
+          "bySong": {"Short":{"n":1,"median":204.6,"p95":204.6},"Triplets":{"n":1,"median":453.5,"p95":453.5},"Compound":{"n":1,"median":520,"p95":520},"Long":{"n":1,"median":400.6,"p95":400.6}}
+        }
+      }
+    },
+    "aa": {
+      "mode": "aa",
+      "vite": "8.3.1",
+      "react": "19.3.0",
+      "head": "b1575e75c5f6bbc1686af5902caa320aa42b5e3e",
+      "dirty": "",
+      "rebuilt": true,
+      "hashes": {
+        "harness": "50c4cd7877c08d71745ef213c9aaec70e43e6629f14ed1236980bb14a7ad1993",
+        "dist": "4a6e34763852f281b19de7e76670dbea77df644d19e3cb83490442bd68b93756",
+        "bundle": "4aeb5642f2ed58d8317dd86df45cded1e41c6c7808ed137e3b538319851d3366",
+        "servedJS": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430"
+      },
+      "available": 12,
+      "profile": "ephemeral",
+      "transport": "loopback HTTP uncompressed max-age=3600",
+      "hostAssets": ["/component-load.html","/assets/component-load-BAsGROCp.js","/assets/rolldown-runtime-B0Z9INg1.js"],
+      "started": "2026-12-17T12:09:49.786Z",
+      "node": "v26.12.0",
+      "kernel": "6.6.87.2-microsoft-standard-WSL2",
+      "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+      "cores": 12,
+      "load": [9.74,13.76,15.85],
+      "viewports": {"desktop":{"width":1280,"height":820},"phone":{"width":390,"height":844}},
+      "timeout": 15000,
+      "fixtures": [
+        ["Short","ed56e54ac3536c4a8ff157431442f8eda56baf01518987849954c9dcb1b2a923"],
+        ["Triplets","cf0ed27e387e4e5221bf86ef3e734a3b05ca2f89ade82ca36ee4c4be71fe2b69"],
+        ["Compound","10f913d252fa65d2cb9330c6b7cde7d9cb6aad0474122ed5ec6a7d76aba00780"],
+        ["Long","ab76570c4dd7bc7d1921ec7b449f14b49b50861b753e1d9c86649dbfe1ff8e82"],
+        ["Primer","3c97c85965f18e4a38af2767bb51fd03e53f060d8406ed2ef6ead43ed18b3fcc"]
+      ],
+      "loads": [],
+      "trials": [],
+      "failures": [],
+      "traces": [],
+      "arms": [
+        {
+          "round": 0,
+          "label": "A",
+          "path": "cold",
+          "before": 0.8116666666666666,
+          "after": 0.7050000000000001,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Short",33.3,741.8,742.8,782.9,1283.3,1292.5,1316.4,1283.1,0.802],
+            ["desktop","cold","Triplets",30.8,742.2,743.3,786,1303.3,1311.1,1336.1,1305.3,0.799],
+            ["desktop","cold","Compound",25.1,725.5,727.8,784,1284.6,1291.7,1317.5,1292.4,0.512],
+            ["desktop","cold","Long",45.5,1100.7,1102.3,1130.5,1647.9,1654.1,1680.7,1635.2,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "B",
+          "path": "cold",
+          "before": 0.7050000000000001,
+          "after": 0.6683333333333333,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Short",23.6,622.7,623.5,648.4,1165.3,1172.4,1198.4,1174.8,0.802],
+            ["desktop","cold","Triplets",22.8,607.6,608.6,654.9,1171.9,1177.9,1205,1182.2,0.799],
+            ["desktop","cold","Compound",30.3,754.5,755.6,799.6,1316.6,1323.6,1349.8,1319.5,0.512],
+            ["desktop","cold","Long",22.2,740.5,741.6,776.8,1277.7,1284.2,1310.5,1288.3,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.6683333333333333,
+          "after": 0.635,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Short",0,616.2,617.2,642.5,1159.3,1172.8,1192.9,1192.9,0.802],
+            ["desktop","keyed","Triplets",0,515.7,516.7,544.2,1061.7,1066.2,1094.4,1094.4,0.799],
+            ["desktop","keyed","Compound",0,536.4,537.6,574.9,1075.4,1080.8,1108.4,1108.4,0.512],
+            ["desktop","keyed","Long",0,684.7,686.8,733.7,1251,1258,1284.3,1284.3,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.635,
+          "after": 0.5941666666666666,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Short",0,880.4,881.2,906.7,1423.8,1430.9,1456.8,1456.8,0.802],
+            ["desktop","keyed","Triplets",0,613.3,615,638.3,1155.6,1160.6,1188.3,1188.3,0.799],
+            ["desktop","keyed","Compound",0,699,700.2,722.4,1239,1243.7,1272.4,1272.4,0.512],
+            ["desktop","keyed","Long",0,843.3,844.9,891,1408.9,1415.1,1441,1441,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "A",
+          "path": "same",
+          "before": 0.5941666666666666,
+          "after": 0.5599999999999999,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Short",0,174.1,175.6,182.6,494.3,500.4,527.3,527.3,0.802],
+            ["desktop","same","Triplets",0,142.2,143.2,149.9,296.6,301.1,329.8,329.8,0.799],
+            ["desktop","same","Compound",0,111.3,112.1,115.2,225.6,229.5,258.4,258.4,0.512],
+            ["desktop","same","Long",0,160.3,161.5,165.2,366,370.1,398.9,398.9,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "B",
+          "path": "same",
+          "before": 0.5599999999999999,
+          "after": 0.5599999999999999,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Short",0,176.8,177.8,185.4,497.4,502.5,530.3,530.3,0.802],
+            ["desktop","same","Triplets",0,122.1,123,128.7,291.3,295.8,324.3,324.3,0.799],
+            ["desktop","same","Compound",0,117.2,118.2,126.8,290,293.8,323,323,0.512],
+            ["desktop","same","Long",0,150.4,151.6,156.9,353.8,360,386.7,386.7,0.788]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "B",
+          "path": "cold",
+          "before": 0.5599999999999999,
+          "after": 0.5183333333333333,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Triplets",29.4,681.6,683.9,721.6,1238.3,1247.5,1280.2,1250.8,0.799],
+            ["desktop","cold","Compound",40.2,785.3,786.6,830.5,1330.8,1336.8,1364,1323.8,0.512],
+            ["desktop","cold","Long",27.7,745,747.6,780,1280.8,1287.1,1313.6,1285.9,0.788],
+            ["desktop","cold","Short",24.6,652.5,653.2,694.9,1212,1218.3,1245.1,1220.5,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "A",
+          "path": "cold",
+          "before": 0.5183333333333333,
+          "after": 0.51,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Triplets",22.8,616.9,618.1,648.8,1149.3,1155.9,1182.8,1160,0.799],
+            ["desktop","cold","Compound",26.6,766.2,767.4,809.3,1326.2,1332.5,1359.3,1332.7,0.512],
+            ["desktop","cold","Long",22.3,728.9,730.2,755.6,1272.4,1278.9,1305.6,1283.3,0.788],
+            ["desktop","cold","Short",22.6,642.1,642.9,675.7,1176.1,1182.7,1209.2,1186.6,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.51,
+          "after": 0.4825,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Triplets",0,505.2,506.1,542.2,1042.6,1048.1,1075.5,1075.5,0.799],
+            ["desktop","keyed","Compound",0,527.6,529,556.5,1073.7,1081,1106.7,1106.7,0.512],
+            ["desktop","keyed","Long",0,682.4,684,723.6,1240.5,1244.7,1273.7,1273.7,0.788],
+            ["desktop","keyed","Short",0,715.3,716,750.7,1267.7,1272.5,1300.8,1300.8,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.4825,
+          "after": 0.4608333333333334,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Triplets",0.1,500.6,501.6,526.6,1043.8,1049.8,1076.9,1076.8,0.799],
+            ["desktop","keyed","Compound",0,621.8,623.2,654.9,1171.9,1177,1204.9,1204.9,0.512],
+            ["desktop","keyed","Long",0,634,635.4,672.7,1173.2,1177.8,1206.2,1206.2,0.788],
+            ["desktop","keyed","Short",0,529.1,530.3,564.8,1081.6,1086.2,1114.9,1114.9,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "B",
+          "path": "same",
+          "before": 0.4608333333333334,
+          "after": 0.4608333333333334,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Triplets",0,134.3,135.7,139.7,290,295.6,323,323,0.799],
+            ["desktop","same","Compound",0,107.6,108.5,112.1,223.8,227.9,257,257,0.512],
+            ["desktop","same","Long",0,169.2,170.5,176.2,424.3,430.4,456.8,456.8,0.788],
+            ["desktop","same","Short",0,130.9,131.7,147,363.2,367.3,396.7,396.7,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "A",
+          "path": "same",
+          "before": 0.4608333333333334,
+          "after": 0.5108333333333334,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Triplets",0,136.6,137.9,143.8,290.1,294.6,323.1,323.1,0.799],
+            ["desktop","same","Compound",0,114.6,115.9,119.5,222.8,227,255.8,255.8,0.512],
+            ["desktop","same","Long",0,140.8,142,145.6,301,304.9,334.1,334.1,0.788],
+            ["desktop","same","Short",0,152.1,153,162.9,427.1,431.1,460.4,460.4,0.802]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "A",
+          "path": "cold",
+          "before": 0.5108333333333334,
+          "after": 0.5499999999999999,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Compound",23.8,781,782.8,832.9,1350,1358.5,1383,1359.2,0.512],
+            ["desktop","cold","Long",29.2,929.8,931.3,969.5,1486.6,1492.8,1519.6,1490.4,0.788],
+            ["desktop","cold","Short",27.1,717.9,718.9,773.7,1273.8,1280,1307.1,1280,0.802],
+            ["desktop","cold","Triplets",22.9,628.3,629.6,667.2,1184.2,1191.2,1217.5,1194.6,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "B",
+          "path": "cold",
+          "before": 0.5499999999999999,
+          "after": 0.5216666666666666,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Compound",22.2,698.6,699.9,755.6,1272.3,1278.3,1305.5,1283.3,0.512],
+            ["desktop","cold","Long",22.7,721.5,723,748,1265.3,1273.3,1298.2,1275.5,0.788],
+            ["desktop","cold","Short",27.3,661.5,662.3,701.7,1218.8,1225.3,1251.8,1224.5,0.802],
+            ["desktop","cold","Triplets",22.7,611.7,612.8,640.2,1157.5,1165.1,1190.7,1168,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.5216666666666666,
+          "after": 0.5,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Compound",0,547.7,548.8,584.4,1084.8,1089.7,1117.8,1117.8,0.512],
+            ["desktop","keyed","Long",0,618.4,619.7,650.4,1167.8,1172.6,1200.6,1200.6,0.788],
+            ["desktop","keyed","Short",0,516.8,517.4,547.6,1064.6,1068.9,1097.8,1097.8,0.802],
+            ["desktop","keyed","Triplets",0,524.8,525.9,564.3,1081.3,1085.8,1114.5,1114.5,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.5,
+          "after": 0.47333333333333333,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Compound",0.1,616.7,617.7,640.7,1157.4,1162,1190.7,1190.6,0.512],
+            ["desktop","keyed","Long",0,635.9,637.1,666,1166.4,1171.7,1199.4,1199.4,0.788],
+            ["desktop","keyed","Short",0,560.8,561.6,588.1,1105,1109.4,1138.1,1138.1,0.802],
+            ["desktop","keyed","Triplets",0,507.1,508,544.1,1061.1,1066.2,1094.5,1094.5,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "A",
+          "path": "same",
+          "before": 0.47333333333333333,
+          "after": 0.47500000000000003,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Compound",0,235.9,244,254.7,497.4,502,531,531,0.512],
+            ["desktop","same","Long",0,156.7,158.1,161.7,419.8,424.5,452.9,452.9,0.788],
+            ["desktop","same","Short",0,121.4,122.2,129.4,295.7,299.8,329,329,0.802],
+            ["desktop","same","Triplets",0,89.9,90.9,97.9,179.1,182.9,212.6,212.6,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "B",
+          "path": "same",
+          "before": 0.47500000000000003,
+          "after": 0.48416666666666663,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Compound",0,164,165,168.7,425.2,429.7,458.7,458.7,0.512],
+            ["desktop","same","Long",0,156.8,157.9,162.1,366.6,371,399.5,399.5,0.788],
+            ["desktop","same","Short",0,102,102.7,118.5,234.8,240,267.9,267.9,0.802],
+            ["desktop","same","Triplets",0,91.9,92.9,97.9,178.3,182.3,211.6,211.6,0.799]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "B",
+          "path": "cold",
+          "before": 0.48416666666666663,
+          "after": 0.4716666666666667,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Long",22.8,804.1,805.5,838.1,1355.8,1365.8,1388.3,1365.5,0.788],
+            ["desktop","cold","Short",23.1,649.8,651.9,679.3,1195.7,1201.5,1229,1205.9,0.802],
+            ["desktop","cold","Triplets",24.9,730.3,731.7,767.2,1283.7,1290.5,1316.8,1291.9,0.799],
+            ["desktop","cold","Compound",25.3,762.1,764.3,817.7,1317.9,1323.7,1351.2,1325.9,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "A",
+          "path": "cold",
+          "before": 0.4716666666666667,
+          "after": 0.5925,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Long",47.2,1569.7,1572,1628.1,2144.6,2151.6,2177.8,2130.6,0.788],
+            ["desktop","cold","Short",26.8,741.9,742.8,778.2,1295.1,1301.5,1328.3,1301.5,0.802],
+            ["desktop","cold","Triplets",27,878,879.4,923.9,1425,1453.6,1474,1447,0.799],
+            ["desktop","cold","Compound",30.3,932.1,933.6,981.9,1499.3,1508.6,1532.3,1502,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.5925,
+          "after": 0.5716666666666667,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Long",0,687.5,688.9,724.7,1225.1,1230.2,1258.2,1258.2,0.788],
+            ["desktop","keyed","Short",0,586.6,587.3,623.8,1124.2,1129,1157.3,1157.3,0.802],
+            ["desktop","keyed","Triplets",0,577.2,580.4,623.3,1135.1,1141,1168,1168,0.799],
+            ["desktop","keyed","Compound",0,782.6,784.9,812.4,1312.4,1317.9,1345,1345,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.5716666666666667,
+          "after": 0.535,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Long",0,658.2,659.8,703.7,1220.8,1225.3,1253.9,1253.9,0.788],
+            ["desktop","keyed","Short",0,526.1,526.8,558.1,1075.2,1081.3,1108.4,1108.4,0.802],
+            ["desktop","keyed","Triplets",0,549.9,550.7,580.3,1097.3,1101.9,1130.4,1130.4,0.799],
+            ["desktop","keyed","Compound",0,546.9,548,573.6,1090.3,1094.4,1123.6,1123.6,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "B",
+          "path": "same",
+          "before": 0.535,
+          "after": 0.535,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Long",0,171.8,173.4,178.7,420,425.9,452.5,452.5,0.788],
+            ["desktop","same","Short",0,100.1,100.9,111.7,227.7,232.9,260.7,260.7,0.802],
+            ["desktop","same","Triplets",0,94.7,95.7,98.4,175,178.6,208,208,0.799],
+            ["desktop","same","Compound",0,132.5,133.4,142.6,358.9,362.7,392.2,392.2,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "A",
+          "path": "same",
+          "before": 0.535,
+          "after": 0.5325,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Long",0,174.5,175.9,180.1,358.7,365.3,391.5,391.5,0.788],
+            ["desktop","same","Short",0,98.4,99.1,113.7,229.9,235.1,263,263,0.802],
+            ["desktop","same","Triplets",0,111.3,112,119.6,233.2,238.9,266.1,266.1,0.799],
+            ["desktop","same","Compound",0,106.6,107.7,115.1,230.1,236.7,262.7,262.7,0.512]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "A",
+          "path": "cold",
+          "before": 0.5325,
+          "after": 0.5458333333333333,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Short",24.2,634.2,635.2,671.1,1188.2,1194.8,1221.2,1197,0.802],
+            ["desktop","cold","Triplets",29.3,686.5,687.4,730.5,1247.5,1254.9,1280.8,1251.5,0.799],
+            ["desktop","cold","Compound",25.6,839.3,841.1,907.8,1424.9,1432,1457.8,1432.2,0.512],
+            ["desktop","cold","Long",30.4,857.3,858.9,897.8,1398.2,1404.4,1431.2,1400.8,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "B",
+          "path": "cold",
+          "before": 0.5458333333333333,
+          "after": 0.5416666666666666,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","cold","Short",22.8,619.5,620.4,648.6,1165.5,1171.6,1198.6,1175.8,0.802],
+            ["desktop","cold","Triplets",23.3,597.4,598.3,626,1143.2,1149.2,1176.4,1153.1,0.799],
+            ["desktop","cold","Compound",22.2,626.8,628.1,670.4,1169.1,1176.7,1202,1179.8,0.512],
+            ["desktop","cold","Long",21.3,720.5,721.7,750.8,1268.1,1274.3,1301,1279.7,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.5416666666666666,
+          "after": 0.5533333333333333,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Short",0,1167.5,1170.8,1205,1700.1,1706.7,1733.4,1733.4,0.802],
+            ["desktop","keyed","Triplets",0,875.5,877.5,901.1,1400.9,1406.2,1433.9,1433.9,0.799],
+            ["desktop","keyed","Compound",0,835,837.1,862.5,1379.5,1385.8,1412.4,1412.4,0.512],
+            ["desktop","keyed","Long",0,904.4,906.6,944.6,1461.5,1467.1,1494.8,1494.8,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.5533333333333333,
+          "after": 0.5483333333333333,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","keyed","Short",0,661.1,662.3,689.2,1189.5,1195.3,1223.1,1223.1,0.802],
+            ["desktop","keyed","Triplets",0,775.1,776.4,814.7,1332.1,1338.7,1364.8,1364.8,0.799],
+            ["desktop","keyed","Compound",0,774.7,776.2,812.7,1329.3,1334.3,1362.4,1362.4,0.512],
+            ["desktop","keyed","Long",0,843.2,845.7,881.7,1381.8,1387.3,1414.9,1414.9,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "A",
+          "path": "same",
+          "before": 0.5483333333333333,
+          "after": 0.545,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Short",0,118,118.8,129.6,293.4,297.3,326.7,326.7,0.802],
+            ["desktop","same","Triplets",0,115.8,116.7,124,290.4,294.5,323.5,323.5,0.799],
+            ["desktop","same","Compound",0,99.3,100.3,109,225.3,229,258.5,258.5,0.512],
+            ["desktop","same","Long",0,153.2,154.5,158,366.5,370.7,399.7,399.7,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "B",
+          "path": "same",
+          "before": 0.545,
+          "after": 0.545,
+          "js": "5a6589612a6f5a2e73ccdea70c835610c48be98f8ade7834600175c39f405430",
+          "trials": [
+            ["desktop","same","Short",0,116.9,117.5,128.5,295,299.2,328,328,0.802],
+            ["desktop","same","Triplets",0,128.4,129.4,135.8,301.7,316.6,333.1,333.1,0.799],
+            ["desktop","same","Compound",0,132.1,133,136.9,295,299.6,328.2,328.2,0.512],
+            ["desktop","same","Long",0,165.1,166.6,170.5,422.1,426.4,455.4,455.4,0.788]
+          ]
+        }
+      ],
+      "chromium": "153.0.8010.12",
+      "calibration": {
+        "status": "invalid",
+        "reasons": ["load above ceiling","cold A/A drift","same A/A drift"],
+        "ratios": {
+          "cold": {"a":{"n":20,"median":1332.1999999999998,"p95":1680.7},"b":{"n":20,"median":1289.2,"p95":1364},"median":0.9677225641795528,"p95":0.811566609150949},
+          "keyed": {"a":{"n":20,"median":1161.65,"p95":1494.8},"b":{"n":20,"median":1240.65,"p95":1441},"median":1.0680067145870098,"p95":0.964008563018464},
+          "same": {"a":{"n":20,"median":327.85,"p95":527.3},"b":{"n":20,"median":330.65,"p95":458.7},"median":1.008540491078237,"p95":0.8699032808647829}
+        }
+      },
+      "endLoad": [6.54,10.21,14.08],
+      "served": {
+        "/assets/component-load-BAsGROCp.js": "a8a6f6dda5528b2028e503379dbecf7f74945848414ca7c15c4ac82a63b074e6",
+        "/assets/rolldown-runtime-B0Z9INg1.js": "5e9b0d884d2ebb14e241ab38b43e41efb61bce2e74d71507b0b95b264fba4047",
+        "/assets/dist-BjfPk6_I.js": "da2775b0aeab3c052aabab8ff27bcc1b942e3829f6033b8cecce99db42dee854",
+        "/assets/browser-DQtCVEvJ.js": "0efd1a4d4658d17b3e0a4255213cd517c12d36189956ba886f1bb25bc6dabae8",
+        "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js": "a6f7c0766a5f104c43e77f2a09f2023bf69ff22a2a88735b3895c138664a5a2e",
+        "/assets/import.worker-BgqWyVSp-BvL1mpxM.js": "f1a532478f31eb5ac3306dac82dc551a4d54f41a90c7f17b0687552d9e574860",
+        "/assets/verovio-module-DItxDTmW.mjs": "4a6a26e739397b764aab0f242883776134a6b651c3d7fe8096a69f83f01eacc8",
+        "/assets/verovio-Ch_EuVmg.mjs": "cebca11bb94e25d64a6bb309b9e2600311b5562590fc5c87db33d22a60426ebb"
+      },
+      "summary": {}
+    },
+    "controls": {
+      "stale": {"reason":"page.evaluate: Error: no stable requested notation, expected C, saw B","state":{"start":1797509187236.1,"marks":{"mount":0,"ready":0},"seeks":[],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}},
+      "seek": {
+        "reason": "page.evaluate: Error: missing, duplicate or wrong seek: []",
+        "state": {"start":1797509194137.9001,"marks":{"mount":0,"ready":236.6,"svg":239,"visible":279.4,"stable":790.9},"seeks":[],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}
+      },
+      "preload": {"reason":"unexpected pre-clock asset: /assets/dist-BjfPk6_I.js, /assets/browser-DQtCVEvJ.js","state":null},
+      "faint": {
+        "reason": "page.evaluate: Error: notation opacity or animation prevented stability",
+        "state": {"start":1797509197477.5999,"marks":{"mount":32.5,"ready":934.7,"svg":935.9,"visible":984.6},"seeks":[],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}
+      },
+      "covered": {
+        "reason": "page.evaluate: Error: insufficient notehead ink: 0",
+        "state": {"start":1797509215197.2,"marks":{"mount":29.6,"ready":817,"svg":819.1,"visible":863.6,"stable":1364.8,"seek":1375.5,"end":1397.2,"component":1367.6},"seeks":[0.5],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}
+      }
+    },
+    "profileHead": "b1575e75c5f6bbc1686af5902caa320aa42b5e3e",
+    "profiles": [
+      {
+        "profile": "ephemeral",
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-BAsGROCp.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-BjfPk6_I.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-module-DItxDTmW.mjs"
+        ],
+        "workers": [
+          [1797510308029,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797510308032.3,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797510308089.7,2,"stop",null,null],
+          [1797510309842.7,1,"stop",null,null],
+          [1797510309843.8,3,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797510309845.2,4,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797510309898.6,4,"stop",null,null],
+          [1797510311507.3,3,"stop",null,null],
+          [1797510311508,5,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797510311509.6,6,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797510311594.1,6,"stop",null,null],
+          [1797510313154.1,5,"stop",null,null]
+        ],
+        "active": 0,
+        "channels": 0,
+        "audio": 0
+      },
+      {
+        "profile": "temporary on-disk",
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-BAsGROCp.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-BjfPk6_I.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2"
+        ],
+        "workers": [
+          [1797510313651.6,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797510313657.3,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797510313726.2,2,"stop",null,null],
+          [1797510315227.8,1,"stop",null,null],
+          [1797510315228.9,3,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797510315229.9,4,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797510315297.5,4,"stop",null,null],
+          [1797510316877.6,3,"stop",null,null],
+          [1797510316878,5,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797510316878.5,6,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797510316938.7,6,"stop",null,null],
+          [1797510318491.6,5,"stop",null,null]
+        ],
+        "active": 0,
+        "channels": 0,
+        "audio": 0
+      }
+    ],
+    "lifecycle": {
+      "heaps": [{"usedSize":3940188,"wasmPeak":134217728},{"usedSize":4216720,"wasmPeak":134217728},{"usedSize":4256628,"wasmPeak":134217728},{"usedSize":4273948,"wasmPeak":134217728}],
+      "callbacks": ["Compound","Long","Short0","Triplets0","Compound0","Long0","Short1","Triplets1","Compound1","Long1","Short2","Triplets2","Compound2","Long2","Short3","Triplets3","Compound3","Long3"],
+      "invalidErrors": 1,
+      "system": "3",
+      "channels": 0,
+      "audio": 0,
+      "assets": ["/custom/verovio-module.mjs","/custom/verovio.mjs"]
+    },
+    "traces": [
+      {
+        "path": "cold",
+        "profile": "ephemeral",
+        "phases": [
+          {
+            "start": 1797509228831.4,
+            "marks": {"mount":40.9,"ready":1186.5,"svg":1187.9,"visible":1245.8,"stable":1745.9,"seek":1758.2,"end":1778.7,"component":1737.8},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Short"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797509228952.3,48.600000001490116,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797509228953.3,10.600000001490116,15301,15001]]
+          }
+        ],
+        "events": [
+          [1797509228907.1,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797509228907.2,1,"send","configure",null],
+          [1797509228912.9,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797509228913.1,2,"send","text",null],
+          [1797509229008.3,2,"receive","source",null],
+          [1797509229024.6,2,"receive","head",null],
+          [1797509229025.3,2,"receive","measures",null],
+          [1797509229025.9,2,"receive","harmony",null],
+          [1797509229026.2,2,"receive","done",null],
+          [1797509229026.7,1,"send","import",1],
+          [1797509229032.8,2,"receive","timeline",null],
+          [1797509229032.8,2,"receive","timeline-events",null],
+          [1797509229032.9,2,"receive","timeline-end",null],
+          [1797509229033,2,"stop",null,null],
+          [1797509229616.7,1,"receive",1,134217728],
+          [1797509229641.1,1,"send","probe",2],
+          [1797509229845.3,1,"receive",2,134217728],
+          [1797509229845.4,1,"send","probe",3],
+          [1797509229896.5,1,"receive",3,134217728],
+          [1797509229897.1,1,"send","render",4],
+          [1797509229937.1,1,"receive",4,134217728],
+          [1797509230821.8,1,"stop",null,null]
+        ],
+        "active": 0,
+        "audio": 0,
+        "channels": 0,
+        "page": [
+          ["component-load-BAsGROCp.js",1797509228761.3,16.30000000447035,227034,226734],
+          ["rolldown-runtime-B0Z9INg1.js",1797509228761.6,14.100000001490116,1201,901],
+          ["dist-BjfPk6_I.js",1797509228832.7,11.599999994039536,440679,440379],
+          ["browser-DQtCVEvJ.js",1797509228833,10.600000001490116,10609,10309],
+          ["style-DG_dP2lj.css",1797509228833.4,9,82477,82177],
+          ["Bravura.woff2",1797509228909,22,247500,247200],
+          ["poppins-latin-400-normal-cpxAROuN.woff2",1797509228935.1,27.799999997019768,8184,7884],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797509228939.4,-26.899999998509884,57699,57399],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797509228965.8,-38,240902,240602],
+          ["poppins-latin-700-normal-Qrb0O0WB.woff2",1797509229975.3,46.70000000298023,8116,7816]
+        ],
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-BAsGROCp.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-BjfPk6_I.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2"
+        ]
+      },
+      {
+        "path": "keyed",
+        "profile": "ephemeral",
+        "phases": [
+          {
+            "start": 1797509231251.6,
+            "marks": {"mount":45.8,"ready":954,"svg":955.4,"visible":1008.2,"stable":1525.6,"seek":1534.2,"end":1558.5,"component":1512.7},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Primer"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797509231377.9,47.30000000447035,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797509231378.7,5.199999995529652,15301,15001]]
+          },
+          {
+            "start": 1797509232995.2002,
+            "marks": {"mount":0,"ready":984.4,"svg":985.7,"visible":1016.9,"stable":1520.1,"seek":1533.1,"end":1550.4,"component":1550.4},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Short"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797509233041.5,60.899999998509884,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797509233042.4,1.7000000029802322,0,15001]]
+          }
+        ],
+        "events": [
+          [1797509231334.2002,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797509231334.4001,1,"send","configure",null],
+          [1797509231338,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797509231338.1,2,"send","text",null],
+          [1797509231395.8,2,"receive","source",null],
+          [1797509231409.6,2,"receive","head",null],
+          [1797509231410,2,"receive","measures",null],
+          [1797509231410.2002,2,"receive","harmony",null],
+          [1797509231410.4001,2,"receive","done",null],
+          [1797509231410.9001,1,"send","import",1],
+          [1797509231417.5,2,"receive","timeline",null],
+          [1797509231417.8,2,"receive","timeline-events",null],
+          [1797509231417.9001,2,"receive","timeline-end",null],
+          [1797509231418,2,"stop",null,null],
+          [1797509231899,1,"receive",1,134217728],
+          [1797509231924,1,"send","probe",2],
+          [1797509232048.1,1,"receive",2,134217728],
+          [1797509232048.7002,1,"send","render",3],
+          [1797509232096.2002,1,"receive",3,134217728],
+          [1797509233007.7002,1,"stop",null,null],
+          [1797509233012.1,3,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797509233012.1,3,"send","configure",null],
+          [1797509233016.2002,4,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797509233016.2002,4,"send","text",null],
+          [1797509233070.2002,4,"receive","source",null],
+          [1797509233088.5,4,"receive","head",null],
+          [1797509233088.7002,4,"receive","measures",null],
+          [1797509233089,4,"receive","harmony",null],
+          [1797509233089,4,"receive","done",null],
+          [1797509233089.2002,3,"send","import",4],
+          [1797509233096.9001,4,"receive","timeline",null],
+          [1797509233097,4,"receive","timeline-events",null],
+          [1797509233097,4,"receive","timeline-end",null],
+          [1797509233097,4,"stop",null,null],
+          [1797509233640.4001,3,"receive",4,134217728],
+          [1797509233643.2002,3,"send","probe",5],
+          [1797509233827.2002,3,"receive",5,134217728],
+          [1797509233834.8,3,"send","probe",6],
+          [1797509233899.1,3,"receive",6,134217728],
+          [1797509233899.3,3,"send","render",7],
+          [1797509233940.6,3,"receive",7,134217728],
+          [1797509234715.5,3,"stop",null,null]
+        ],
+        "active": 0,
+        "audio": 0,
+        "channels": 0,
+        "page": [
+          ["component-load-BAsGROCp.js",1797509231183.6,25,227034,226734],
+          ["rolldown-runtime-B0Z9INg1.js",1797509231184.1,16.799999997019768,1201,901],
+          ["dist-BjfPk6_I.js",1797509231252.6,15.600000001490116,440679,440379],
+          ["browser-DQtCVEvJ.js",1797509231253,9.399999998509884,10609,10309],
+          ["style-DG_dP2lj.css",1797509231253.3,8.400000005960464,82477,82177],
+          ["Bravura.woff2",1797509231336,19.600000001490116,247500,247200],
+          ["poppins-latin-400-normal-cpxAROuN.woff2",1797509231357.2002,14,8184,7884],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797509231362.1,-6.200000002980232,240902,240602],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797509231365,-20.5,57699,57399],
+          ["poppins-latin-700-normal-Qrb0O0WB.woff2",1797509232145.7002,66.19999999552965,8116,7816],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797509233030.3,-13.899999998509884,0,57399],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797509233039.3,-19.599999994039536,0,240602]
+        ],
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-BAsGROCp.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-BjfPk6_I.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs"
+        ]
+      },
+      {
+        "path": "same",
+        "profile": "ephemeral",
+        "phases": [
+          {
+            "start": 1797509235056.2002,
+            "marks": {"mount":61.8,"ready":1091.5,"svg":1092.8,"visible":1139.2,"stable":1654.6,"seek":1667,"end":1687.3,"component":1625.5},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Primer"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797509235220.2,51.19999999552965,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797509235221.2,11.599999994039536,15301,15001]]
+          },
+          {
+            "start": 1797509236923.5,
+            "marks": {"mount":0,"ready":228.3,"svg":229.4,"visible":259,"stable":753.6,"seek":758.7,"end":786.4,"component":786.4},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Short"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797509235220.2,51.19999999552965,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797509235221.2,11.599999994039536,15301,15001]]
+          }
+        ],
+        "events": [
+          [1797509235168.8,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797509235168.9001,1,"send","configure",null],
+          [1797509235175.2002,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797509235175.3,2,"send","text",null],
+          [1797509235260.8,2,"receive","source",null],
+          [1797509235281.2002,2,"receive","head",null],
+          [1797509235281.4001,2,"receive","measures",null],
+          [1797509235281.6,2,"receive","harmony",null],
+          [1797509235281.7002,2,"receive","done",null],
+          [1797509235282.4001,1,"send","import",1],
+          [1797509235287.5,2,"receive","timeline",null],
+          [1797509235287.7002,2,"receive","timeline-events",null],
+          [1797509235288,2,"receive","timeline-end",null],
+          [1797509235288.1,2,"stop",null,null],
+          [1797509235766.7002,1,"receive",1,134217728],
+          [1797509235791.3,1,"send","probe",2],
+          [1797509235978.1,1,"receive",2,134217728],
+          [1797509235978.7002,1,"send","render",3],
+          [1797509236029.8,1,"receive",3,134217728],
+          [1797509236931.4001,3,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797509236931.4001,3,"send","text",null],
+          [1797509236959.4001,3,"receive","source",null],
+          [1797509236970.9001,3,"receive","head",null],
+          [1797509236971.2002,3,"receive","measures",null],
+          [1797509236971.3,3,"receive","harmony",null],
+          [1797509236971.4001,3,"receive","done",null],
+          [1797509236971.4001,1,"send","import",4],
+          [1797509236976.2002,3,"receive","timeline",null],
+          [1797509236976.3,3,"receive","timeline-events",null],
+          [1797509236976.4001,3,"receive","timeline-end",null],
+          [1797509236976.4001,3,"stop",null,null],
+          [1797509236990.1,1,"receive",4,134217728],
+          [1797509236993.4001,1,"send","probe",5],
+          [1797509237050.3,1,"receive",5,134217728],
+          [1797509237050.5,1,"send","probe",6],
+          [1797509237095.3,1,"receive",6,134217728],
+          [1797509237095.5,1,"send","render",7],
+          [1797509237124.1,1,"receive",7,134217728],
+          [1797509237857.7002,1,"stop",null,null]
+        ],
+        "active": 0,
+        "audio": 0,
+        "channels": 0,
+        "page": [
+          ["component-load-BAsGROCp.js",1797509234990.1,17,227034,226734],
+          ["rolldown-runtime-B0Z9INg1.js",1797509234991.2002,15.5,1201,901],
+          ["dist-BjfPk6_I.js",1797509235057.8,20.5,440679,440379],
+          ["browser-DQtCVEvJ.js",1797509235058.1,17.200000002980232,10609,10309],
+          ["style-DG_dP2lj.css",1797509235058.5,15.600000001490116,82477,82177],
+          ["Bravura.woff2",1797509235172.1,51.70000000298023,247500,247200],
+          ["poppins-latin-400-normal-cpxAROuN.woff2",1797509235199.1,26.399999998509884,8184,7884],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797509235205.7002,-1.8999999985098839,57699,57399],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797509235227.6,-13.899999998509884,240902,240602],
+          ["poppins-latin-700-normal-Qrb0O0WB.woff2",1797509236081.5,82.60000000149012,8116,7816],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797509236940.2002,-7.5,0,240602]
+        ],
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-BAsGROCp.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-BjfPk6_I.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2"
+        ]
+      }
+    ],
+    "replay": {"imports":135.70000000298023,"factory":259.6000000014901,"resources":[["verovio-module-DItxDTmW.mjs",1797509238245.0999,46.099999994039536,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797509238245.4,6.799999997019768,15301,15001]]}
+  },
+  "two": {
+    "baseline": {
+      "mode": "baseline",
+      "vite": "8.3.1",
+      "react": "19.3.0",
+      "head": "b1575e75c5f6bbc1686af5902caa320aa42b5e3e",
+      "dirty": " M validation/component-load-calibration.mjs\n M validation/component-load-host.js\n M validation/component-load.mjs",
+      "rebuilt": false,
+      "hashes": {
+        "harness": "2bf3b9d70dbfa8341d4e90e56f817feda70f6313a06383ff6146bee1c6e187fc",
+        "dist": "4a6e34763852f281b19de7e76670dbea77df644d19e3cb83490442bd68b93756",
+        "bundle": "8b20f6b8d3d3eaf4b3a611d84d5bff321f7c2127b645cb99470cf0c29defbe12",
+        "servedJS": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275"
+      },
+      "available": 12,
+      "profile": "ephemeral",
+      "transport": "loopback HTTP uncompressed max-age=3600",
+      "hostAssets": ["/component-load.html","/assets/component-load-D6Aedqg9.js","/assets/rolldown-runtime-B0Z9INg1.js"],
+      "started": "2026-12-17T12:45:59.432Z",
+      "node": "v26.12.0",
+      "kernel": "6.6.87.2-microsoft-standard-WSL2",
+      "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+      "cores": 12,
+      "load": [7.93,9.12,12.48],
+      "viewports": {"desktop":{"width":1280,"height":820},"phone":{"width":390,"height":844}},
+      "timeout": 15000,
+      "fixtures": [
+        ["Short","ed56e54ac3536c4a8ff157431442f8eda56baf01518987849954c9dcb1b2a923"],
+        ["Triplets","cf0ed27e387e4e5221bf86ef3e734a3b05ca2f89ade82ca36ee4c4be71fe2b69"],
+        ["Compound","10f913d252fa65d2cb9330c6b7cde7d9cb6aad0474122ed5ec6a7d76aba00780"],
+        ["Long","ab76570c4dd7bc7d1921ec7b449f14b49b50861b753e1d9c86649dbfe1ff8e82"],
+        ["Primer","3c97c85965f18e4a38af2767bb51fd03e53f060d8406ed2ef6ead43ed18b3fcc"]
+      ],
+      "loads": [
+        ["desktop",0,"cold",7.53],
+        ["desktop",0,"keyed",7.81],
+        ["desktop",0,"same",7.51],
+        ["desktop",1,"cold",7.15],
+        ["desktop",1,"keyed",6.66],
+        ["desktop",1,"same",6.66],
+        ["desktop",2,"cold",6.55],
+        ["desktop",2,"keyed",6.27],
+        ["desktop",2,"same",6.97],
+        ["desktop",3,"cold",7.82],
+        ["desktop",3,"keyed",7.91],
+        ["desktop",3,"same",8],
+        ["desktop",4,"cold",7.45],
+        ["desktop",4,"keyed",7.18],
+        ["desktop",4,"same",7.16],
+        ["phone",0,"cold",7.78],
+        ["phone",0,"keyed",7.32],
+        ["phone",0,"same",7.29]
+      ],
+      "trials": [
+        ["desktop","cold","Short",31.9,773.5,774.3,813.3,1330.3,1338.5,1363.6,1331.7,0.802],
+        ["desktop","cold","Triplets",30,1083.8,1085.4,1133.5,1638.3,1647.9,1667.3,1637.3,0.799],
+        ["desktop","cold","Compound",37.1,985.8,987.6,1042.6,1559.4,1566.5,1592.7,1555.6,0.512],
+        ["desktop","cold","Long",51.8,1185.7,1188.2,1229.9,1747.3,1754.6,1780,1728.2,0.788],
+        ["desktop","keyed","Short",0,769.3,770.3,807.6,1308.1,1314.6,1341.3,1341.3,0.802],
+        ["desktop","keyed","Triplets",0,858.8,860.5,895.7,1412.3,1418.5,1445.5,1445.5,0.799],
+        ["desktop","keyed","Compound",0,790.6,792.5,826.5,1343.4,1349.4,1376.2,1376.2,0.512],
+        ["desktop","keyed","Long",0,942.2,945,989.8,1507.4,1514.2,1540.2,1540.2,0.788],
+        ["desktop","same","Short",0,127.6,128.5,142.1,358.2,363.4,391.5,391.5,0.802],
+        ["desktop","same","Triplets",0,138.7,140.1,149.2,293.5,298.9,326.3,326.3,0.799],
+        ["desktop","same","Compound",0,176,177.2,181.5,431.6,437.4,464.7,464.7,0.512],
+        ["desktop","same","Long",0,214.6,216.8,242.2,759.8,766.8,792.4,792.4,0.788],
+        ["desktop","cold","Triplets",30.8,814.7,816.2,859.1,1359.8,1366.4,1392.6,1361.8,0.799],
+        ["desktop","cold","Compound",32,860.3,862.3,921.9,1438.6,1447,1471.8,1439.8,0.512],
+        ["desktop","cold","Long",28.3,819,820.7,844.9,1345.3,1353,1378.5,1350.2,0.788],
+        ["desktop","cold","Short",24.2,668.1,669.3,704.4,1221.3,1229.1,1254.6,1230.4,0.802],
+        ["desktop","keyed","Triplets",0,580.3,581.4,604.4,1121.4,1125.9,1154.5,1154.5,0.799],
+        ["desktop","keyed","Compound",0,627.1,628.7,657.8,1174.5,1179.8,1207.6,1207.6,0.512],
+        ["desktop","keyed","Long",0,702.8,704.5,734.6,1235,1240.9,1268,1268,0.788],
+        ["desktop","keyed","Short",0,568.3,569.3,592.4,1109.2,1114.2,1142.6,1142.6,0.802],
+        ["desktop","same","Triplets",0,140.5,144.4,149,355.9,360.3,388.4,388.4,0.799],
+        ["desktop","same","Compound",0,114.1,115,118.5,223.3,227.4,256.5,256.5,0.512],
+        ["desktop","same","Long",0,162.3,163.6,167.7,421.5,425.5,454.2,454.2,0.788],
+        ["desktop","same","Short",0,108.3,109.5,124,290.4,295.1,323.9,323.9,0.802],
+        ["desktop","cold","Compound",27.5,862.2,864.1,927.7,1444.7,1450.8,1477.9,1450.4,0.512],
+        ["desktop","cold","Long",24.4,932.7,934.8,963.3,1464,1471.7,1496.7,1472.3,0.788],
+        ["desktop","cold","Short",37.6,957.1,958.2,992.4,1492.8,1500.9,1525.9,1488.3,0.802],
+        ["desktop","cold","Triplets",25.2,692.3,693.7,730.4,1247.7,1254.2,1280.7,1255.5,0.799],
+        ["desktop","keyed","Compound",0,757.2,759.2,792.1,1292.7,1301.3,1325.9,1325.9,0.512],
+        ["desktop","keyed","Long",0,908.5,911.6,967.9,1485.9,1491.6,1518.2,1518.2,0.788],
+        ["desktop","keyed","Short",0,692.5,693.5,723.5,1225.1,1232,1257.1,1257.1,0.802],
+        ["desktop","keyed","Triplets",0,907.7,910.5,963.1,1480.4,1486.8,1513.9,1513.9,0.799],
+        ["desktop","same","Compound",0,205.1,206.7,212.2,490.9,496.8,523.9,523.9,0.512],
+        ["desktop","same","Long",0,258,259.6,287.5,787.9,792.9,821.1,821.1,0.788],
+        ["desktop","same","Short",0,143.8,144.9,154.1,363.6,369.1,396.7,396.7,0.802],
+        ["desktop","same","Triplets",0,122.3,123.7,128.7,229.2,234.6,262.2,262.2,0.799],
+        ["desktop","cold","Long",39.8,1204.1,1207,1238.8,1756,1763.8,1789.3,1749.5,0.788],
+        ["desktop","cold","Short",30.6,789,790.2,849.4,1366.3,1373.8,1399.4,1368.8,0.802],
+        ["desktop","cold","Triplets",38.4,923.2,924.5,972.9,1490.1,1499,1523.4,1485,0.799],
+        ["desktop","cold","Compound",24.8,829.6,831.1,888.1,1405.1,1411.8,1438.7,1413.9,0.512],
+        ["desktop","keyed","Long",0,776.2,779.3,813.1,1330.5,1337.4,1363.4,1363.4,0.788],
+        ["desktop","keyed","Short",0,768.2,769.9,794.1,1311,1316.3,1344.3,1344.3,0.802],
+        ["desktop","keyed","Triplets",0,655.3,656.8,681.4,1198.6,1203.5,1231.3,1231.3,0.799],
+        ["desktop","keyed","Compound",0,635.5,637.2,673.6,1174,1179.1,1207.4,1207.4,0.512],
+        ["desktop","same","Long",0,221.5,223.7,254.4,771.5,775.8,804.4,804.4,0.788],
+        ["desktop","same","Short",0,123.3,124,132.7,298.9,303.1,332.4,332.4,0.802],
+        ["desktop","same","Triplets",0,120.8,122.2,126,233.4,237.4,266.5,266.5,0.799],
+        ["desktop","same","Compound",0,144,145.2,148.5,356.5,362.5,389.7,389.7,0.512],
+        ["desktop","cold","Short",25.1,750.1,751.2,792.9,1309.9,1316.4,1343,1317.9,0.802],
+        ["desktop","cold","Triplets",26.6,749.2,750.5,779.4,1279.9,1288.4,1313,1286.4,0.799],
+        ["desktop","cold","Compound",33.6,862.7,870.4,913.1,1430.2,1436.5,1463.3,1429.7,0.512],
+        ["desktop","cold","Long",29,942.2,943.8,968.7,1470,1480.6,1502.7,1473.7,0.788],
+        ["desktop","keyed","Short",0,726.5,727.6,767.6,1284.1,1288.9,1317.4,1317.4,0.802],
+        ["desktop","keyed","Triplets",0,729.8,731.1,761.8,1262.7,1267.4,1295.3,1295.3,0.799],
+        ["desktop","keyed","Compound",0,721.8,723.4,758.4,1275.5,1282.6,1308.7,1308.7,0.512],
+        ["desktop","keyed","Long",0,1082.2,1084.8,1120.8,1621.7,1629.6,1654.3,1654.3,0.788],
+        ["desktop","same","Short",0,167.1,168.3,174,435.3,442.2,468.3,468.3,0.802],
+        ["desktop","same","Triplets",0,182.1,183.7,188.4,430.1,434.9,463.2,463.2,0.799],
+        ["desktop","same","Compound",0,141.3,143.1,150.5,296.7,301.9,329.5,329.5,0.512],
+        ["desktop","same","Long",0,198.6,200.1,204.7,492.5,497.7,525.7,525.7,0.788],
+        ["phone","cold","Short",34.2,834.1,835,869,1369.1,1375.5,1402.2,1368,0.838],
+        ["phone","cold","Triplets",31.9,1184.2,1187.6,1222.3,1739.9,1749.6,1772.7,1740.8,0.848],
+        ["phone","cold","Compound",69.9,1091.1,1093.1,1135.3,1658,1667.7,1685.7,1615.8,0.596],
+        ["phone","cold","Long",28.4,1192,1194.3,1226.9,1743.9,1750,1776.9,1748.5,0.838],
+        ["phone","keyed","Short",0,618.1,619.7,657,1173.9,1178.2,1206.9,1206.9,0.848],
+        ["phone","keyed","Triplets",0,1036.5,1038.6,1074.4,1591.9,1597.5,1624.4,1624.4,0.848],
+        ["phone","keyed","Compound",0,600.6,602.5,628.1,1145.1,1149.6,1178.2,1178.2,0.596],
+        ["phone","keyed","Long",0,739.1,740.7,779.3,1296.7,1302.9,1329.7,1329.7,0.838],
+        ["phone","same","Short",0,95.9,96.8,105.1,220.2,224.9,253.5,253.5,0.838],
+        ["phone","same","Triplets",0,129.5,130.4,133.8,290.7,295.1,324.1,324.1,0.848],
+        ["phone","same","Compound",0,120.8,121.7,125.1,233.6,237.9,267.1,267.1,0.596],
+        ["phone","same","Long",0,179.5,181.1,185.7,366.6,371.2,399.3,399.3,0.838]
+      ],
+      "failures": [],
+      "traces": [],
+      "chromium": "153.0.8010.12",
+      "endLoad": [7.29,8.47,11.84],
+      "served": {
+        "/assets/component-load-D6Aedqg9.js": "888b4484a893816b3186cdb4c19257f852d5b6cca1201e9fc6322acbcfb355e9",
+        "/assets/rolldown-runtime-B0Z9INg1.js": "5e9b0d884d2ebb14e241ab38b43e41efb61bce2e74d71507b0b95b264fba4047",
+        "/assets/dist-DD-Wkp-_.js": "324329fd43fdb1a1cc01284eb2cad71d32e3d210c457226116cdfa47afb8bca7",
+        "/assets/browser-DQtCVEvJ.js": "0efd1a4d4658d17b3e0a4255213cd517c12d36189956ba886f1bb25bc6dabae8",
+        "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js": "a6f7c0766a5f104c43e77f2a09f2023bf69ff22a2a88735b3895c138664a5a2e",
+        "/assets/import.worker-BgqWyVSp-BvL1mpxM.js": "f1a532478f31eb5ac3306dac82dc551a4d54f41a90c7f17b0687552d9e574860",
+        "/assets/verovio-module-DItxDTmW.mjs": "4a6a26e739397b764aab0f242883776134a6b651c3d7fe8096a69f83f01eacc8",
+        "/assets/verovio-Ch_EuVmg.mjs": "cebca11bb94e25d64a6bb309b9e2600311b5562590fc5c87db33d22a60426ebb"
+      },
+      "counts": {"planned":72,"completed":72,"failed":0},
+      "summary": {
+        "desktop-cold": {
+          "n": 20,
+          "median": 1467.55,
+          "p95": 1780,
+          "component": {"n":20,"median":1434.75,"p95":1728.2},
+          "bySong": {"Short":{"n":5,"median":1363.6,"p95":1525.9},"Triplets":{"n":5,"median":1392.6,"p95":1667.3},"Compound":{"n":5,"median":1471.8,"p95":1592.7},"Long":{"n":5,"median":1502.7,"p95":1789.3}}
+        },
+        "desktop-keyed": {
+          "n": 20,
+          "median": 1321.65,
+          "p95": 1540.2,
+          "component": {"n":20,"median":1321.65,"p95":1540.2},
+          "bySong": {"Short":{"n":5,"median":1317.4,"p95":1344.3},"Triplets":{"n":5,"median":1295.3,"p95":1513.9},"Compound":{"n":5,"median":1308.7,"p95":1376.2},"Long":{"n":5,"median":1518.2,"p95":1654.3}}
+        },
+        "desktop-same": {
+          "n": 20,
+          "median": 394.1,
+          "p95": 804.4,
+          "component": {"n":20,"median":394.1,"p95":804.4},
+          "bySong": {"Short":{"n":5,"median":391.5,"p95":468.3},"Triplets":{"n":5,"median":326.3,"p95":463.2},"Compound":{"n":5,"median":389.7,"p95":523.9},"Long":{"n":5,"median":792.4,"p95":821.1}}
+        },
+        "phone-cold": {
+          "n": 4,
+          "median": 1729.2,
+          "p95": 1776.9,
+          "component": {"n":4,"median":1678.3,"p95":1748.5},
+          "bySong": {"Short":{"n":1,"median":1402.2,"p95":1402.2},"Triplets":{"n":1,"median":1772.7,"p95":1772.7},"Compound":{"n":1,"median":1685.7,"p95":1685.7},"Long":{"n":1,"median":1776.9,"p95":1776.9}}
+        },
+        "phone-keyed": {
+          "n": 4,
+          "median": 1268.3000000000002,
+          "p95": 1624.4,
+          "component": {"n":4,"median":1268.3000000000002,"p95":1624.4},
+          "bySong": {"Short":{"n":1,"median":1206.9,"p95":1206.9},"Triplets":{"n":1,"median":1624.4,"p95":1624.4},"Compound":{"n":1,"median":1178.2,"p95":1178.2},"Long":{"n":1,"median":1329.7,"p95":1329.7}}
+        },
+        "phone-same": {
+          "n": 4,
+          "median": 295.6,
+          "p95": 399.3,
+          "component": {"n":4,"median":295.6,"p95":399.3},
+          "bySong": {"Short":{"n":1,"median":253.5,"p95":253.5},"Triplets":{"n":1,"median":324.1,"p95":324.1},"Compound":{"n":1,"median":267.1,"p95":267.1},"Long":{"n":1,"median":399.3,"p95":399.3}}
+        }
+      }
+    },
+    "aa": {
+      "mode": "aa",
+      "vite": "8.3.1",
+      "react": "19.3.0",
+      "head": "39244f91bd5909a4e491b27c8107fd513887af72",
+      "dirty": "",
+      "rebuilt": true,
+      "hashes": {
+        "harness": "2bf3b9d70dbfa8341d4e90e56f817feda70f6313a06383ff6146bee1c6e187fc",
+        "dist": "4a6e34763852f281b19de7e76670dbea77df644d19e3cb83490442bd68b93756",
+        "bundle": "8b20f6b8d3d3eaf4b3a611d84d5bff321f7c2127b645cb99470cf0c29defbe12",
+        "servedJS": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275"
+      },
+      "available": 12,
+      "profile": "ephemeral",
+      "transport": "loopback HTTP uncompressed max-age=3600",
+      "hostAssets": ["/component-load.html","/assets/component-load-D6Aedqg9.js","/assets/rolldown-runtime-B0Z9INg1.js"],
+      "started": "2026-12-17T13:06:16.557Z",
+      "node": "v26.12.0",
+      "kernel": "6.6.87.2-microsoft-standard-WSL2",
+      "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+      "cores": 12,
+      "load": [6.18,6.16,7.66],
+      "viewports": {"desktop":{"width":1280,"height":820},"phone":{"width":390,"height":844}},
+      "timeout": 15000,
+      "fixtures": [
+        ["Short","ed56e54ac3536c4a8ff157431442f8eda56baf01518987849954c9dcb1b2a923"],
+        ["Triplets","cf0ed27e387e4e5221bf86ef3e734a3b05ca2f89ade82ca36ee4c4be71fe2b69"],
+        ["Compound","10f913d252fa65d2cb9330c6b7cde7d9cb6aad0474122ed5ec6a7d76aba00780"],
+        ["Long","ab76570c4dd7bc7d1921ec7b449f14b49b50861b753e1d9c86649dbfe1ff8e82"],
+        ["Primer","3c97c85965f18e4a38af2767bb51fd03e53f060d8406ed2ef6ead43ed18b3fcc"]
+      ],
+      "loads": [],
+      "trials": [],
+      "failures": [],
+      "traces": [],
+      "arms": [
+        {
+          "round": 0,
+          "label": "A",
+          "path": "cold",
+          "before": 0.515,
+          "after": 0.48666666666666664,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Short",31.4,773.7,774.7,804.4,1321,1328,1354.3,1322.9,0.802],
+            ["desktop","cold","Triplets",25.5,752.1,753.1,793.1,1293.7,1302,1326.9,1301.4,0.799],
+            ["desktop","cold","Compound",24.1,682.8,683.8,739.9,1257,1263.8,1290,1265.9,0.512],
+            ["desktop","cold","Long",23.1,812.7,814.2,847.4,1348,1355.1,1381.1,1358,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "B",
+          "path": "cold",
+          "before": 0.48666666666666664,
+          "after": 0.4975,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Short",23.1,707.6,708.3,746.8,1247.1,1253.6,1280.3,1257.2,0.802],
+            ["desktop","cold","Triplets",22.7,793.5,794.8,838.4,1355.6,1362.7,1388.6,1365.9,0.799],
+            ["desktop","cold","Compound",29.9,799.9,802.5,842.1,1359.3,1367.3,1392.3,1362.4,0.512],
+            ["desktop","cold","Long",22.9,768.5,770,795.8,1313.2,1320.1,1346,1323.1,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.4975,
+          "after": 0.5175,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Short",0,613.4,614.2,638.7,1155.6,1160.5,1188.9,1188.9,0.802],
+            ["desktop","keyed","Triplets",0,606.5,607.8,651.8,1169,1174.5,1201.9,1201.9,0.799],
+            ["desktop","keyed","Compound",0,630.3,632.9,672.7,1189.5,1194.8,1222.8,1222.8,0.512],
+            ["desktop","keyed","Long",0,663.3,664.7,688.5,1205.1,1210,1238.2,1238.2,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.5175,
+          "after": 0.49583333333333335,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Short",0,545.2,546,572.2,1072.7,1077.8,1105.6,1105.6,0.802],
+            ["desktop","keyed","Triplets",0,520.7,521.7,545.7,1063,1068.1,1095.8,1095.8,0.799],
+            ["desktop","keyed","Compound",0,604.1,605.2,629.1,1129.4,1134.7,1162.5,1162.5,0.512],
+            ["desktop","keyed","Long",0,682,684,722.4,1239.6,1244.3,1272.6,1272.6,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "A",
+          "path": "same",
+          "before": 0.49583333333333335,
+          "after": 0.4766666666666666,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Short",0,114.2,114.9,125.6,291.8,297.4,325,325,0.802],
+            ["desktop","same","Triplets",0,113.5,114.3,117.8,229.4,233.9,262.4,262.4,0.799],
+            ["desktop","same","Compound",0,99.2,100.2,108,222.5,227.4,255.7,255.7,0.512],
+            ["desktop","same","Long",0,155.9,157.4,161,419.8,424.3,452.7,452.7,0.788]
+          ]
+        },
+        {
+          "round": 0,
+          "label": "B",
+          "path": "same",
+          "before": 0.4766666666666666,
+          "after": 0.4583333333333333,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Short",0.1,145.3,147,152.3,367.1,372.9,400.3,400.2,0.802],
+            ["desktop","same","Triplets",0,142.8,144.3,147.9,361.7,367.8,394.6,394.6,0.799],
+            ["desktop","same","Compound",0,102.6,103.5,106.8,218.3,223.2,251.4,251.4,0.512],
+            ["desktop","same","Long",0,166.9,168.3,171.8,367.3,373.8,399.6,399.6,0.788]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "B",
+          "path": "cold",
+          "before": 0.4583333333333333,
+          "after": 0.49500000000000005,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Triplets",33.7,925.4,926.4,952.6,1471.9,1481.5,1503,1469.3,0.799],
+            ["desktop","cold","Compound",25.9,831.5,833.3,879.6,1380,1387.8,1412.9,1387,0.512],
+            ["desktop","cold","Long",25.2,852.5,854.4,880.9,1397.8,1403.8,1430.9,1405.7,0.788],
+            ["desktop","cold","Short",23.6,715.6,716.5,746.2,1252.8,1267.7,1296.2,1272.6,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "A",
+          "path": "cold",
+          "before": 0.49500000000000005,
+          "after": 0.5491666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Triplets",38.4,935,941.4,971.1,1488.6,1495,1521.5,1483.1,0.799],
+            ["desktop","cold","Compound",22.5,644.5,645.6,678.6,1196.1,1206.5,1229.1,1206.6,0.512],
+            ["desktop","cold","Long",23.5,892.3,895,929.2,1446.4,1452.2,1479.3,1455.8,0.788],
+            ["desktop","cold","Short",22.8,657.8,659.1,692.4,1192.4,1198.4,1225.7,1202.9,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.5491666666666667,
+          "after": 0.5791666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Triplets",0,504.1,505.2,546.6,1063.8,1068.8,1096.8,1096.8,0.799],
+            ["desktop","keyed","Compound",0,618.7,620.2,656.5,1173.9,1179.8,1206.9,1206.9,0.512],
+            ["desktop","keyed","Long",0,1205.4,1208.1,1257.8,1776.3,1785.9,1812.3,1812.3,0.788],
+            ["desktop","keyed","Short",0,970.7,972.5,1008.9,1525.3,1531.5,1558.6,1558.6,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.5791666666666667,
+          "after": 0.6616666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Triplets",0,1093.9,1095.5,1134.9,1648,1654.9,1681.2,1681.2,0.799],
+            ["desktop","keyed","Compound",0,1147.1,1149.3,1197.1,1715.5,1727.1,1747,1747,0.512],
+            ["desktop","keyed","Long",0,1292.8,1295.8,1338.2,1853.8,1864.7,1886.6,1886.6,0.788],
+            ["desktop","keyed","Short",0,1025.5,1028,1060.8,1561,1572.7,1594,1594,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "B",
+          "path": "same",
+          "before": 0.6616666666666667,
+          "after": 0.6958333333333333,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Triplets",0,282.4,284.5,319.9,839.3,849.2,870.2,870.2,0.799],
+            ["desktop","same","Compound",0,169.5,170.5,174.4,485.8,491.4,519,519,0.512],
+            ["desktop","same","Long",0,255.4,258.3,293.4,811.1,818.3,843.3,843.3,0.788],
+            ["desktop","same","Short",0,203.9,206,244.1,760.9,767.4,794.1,794.1,0.802]
+          ]
+        },
+        {
+          "round": 1,
+          "label": "A",
+          "path": "same",
+          "before": 0.6958333333333333,
+          "after": 0.7691666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Triplets",0,219.8,220.9,224.6,501.3,506.6,534.4,534.4,0.799],
+            ["desktop","same","Compound",0,137.3,138.5,142.4,294.6,299.2,327.7,327.7,0.512],
+            ["desktop","same","Long",0,305.3,307.6,334.8,833.3,839.9,866.1,866.1,0.788],
+            ["desktop","same","Short",0,224.6,225.5,251.7,773.8,784.3,802.2,802.2,0.802]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "A",
+          "path": "cold",
+          "before": 0.7691666666666667,
+          "after": 0.9408333333333333,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Compound",76.1,1626.4,1638.8,1712.9,2231.3,2247.3,2276.9,2200.8,0.512],
+            ["desktop","cold","Long",59.4,1904.6,1906.9,1973.3,2507.8,2527.3,2555.7,2496.3,0.788],
+            ["desktop","cold","Short",47.3,1451.1,1452.3,1549.4,2061.6,2075.9,2107,2059.7,0.802],
+            ["desktop","cold","Triplets",72.4,1449.3,1450.3,1506.6,2016.2,2026.6,2057,1984.6,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "B",
+          "path": "cold",
+          "before": 0.9408333333333333,
+          "after": 0.965,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Compound",68,1371.1,1382,1445,1962.6,1971.1,1995,1927,0.512],
+            ["desktop","cold","Long",34.9,1188.1,1191.6,1221.7,1722.3,1752.6,1772,1737.1,0.788],
+            ["desktop","cold","Short",42.8,1241.5,1247.2,1308.9,1826.2,1834.8,1859.2,1816.4,0.802],
+            ["desktop","cold","Triplets",48.1,1142.8,1145.2,1200.5,1704.1,1715.9,1735.4,1687.3,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "A",
+          "path": "keyed",
+          "before": 0.965,
+          "after": 0.9391666666666666,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Compound",0,1144.8,1151.4,1194.7,1711.2,1718.7,1744.1,1744.1,0.512],
+            ["desktop","keyed","Long",0,1088.3,1091.3,1132.8,1631.5,1638.8,1663.5,1663.5,0.788],
+            ["desktop","keyed","Short",0,1066.9,1068,1099.1,1612.9,1620,1645.8,1645.8,0.802],
+            ["desktop","keyed","Triplets",0,971.5,973.9,1011.9,1528.2,1534.7,1560.9,1560.9,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "B",
+          "path": "keyed",
+          "before": 0.9391666666666666,
+          "after": 0.9966666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Compound",0,927.2,929.1,959.6,1476.3,1482.5,1509.4,1509.4,0.512],
+            ["desktop","keyed","Long",0,1106.6,1108.1,1134.7,1652.5,1659,1684.7,1684.7,0.788],
+            ["desktop","keyed","Short",0,1099.2,1100.3,1139.9,1655.7,1662.2,1688.7,1688.7,0.802],
+            ["desktop","keyed","Triplets",0,1051.2,1052.8,1088.5,1589.1,1595.5,1619,1619,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "A",
+          "path": "same",
+          "before": 0.9966666666666667,
+          "after": 0.9900000000000001,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Compound",0,352.5,367.2,401.3,921.6,927.3,950.3,950.3,0.512],
+            ["desktop","same","Long",0,305.2,307.7,350.5,859.4,868.9,898.2,898.2,0.788],
+            ["desktop","same","Short",0,238.4,241.4,286.2,827.4,844,866.6,866.6,0.802],
+            ["desktop","same","Triplets",0,302.9,304.7,353.1,868.3,887.6,918.1,918.1,0.799]
+          ]
+        },
+        {
+          "round": 2,
+          "label": "B",
+          "path": "same",
+          "before": 0.9900000000000001,
+          "after": 1.0308333333333333,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Compound",0,421.4,424.6,474.1,1001.1,1015.5,1027.8,1027.8,0.512],
+            ["desktop","same","Long",0,406,408.7,438.4,955.4,972.7,1003.8,1003.8,0.788],
+            ["desktop","same","Short",0,410.1,411.4,440.1,943.8,949.8,972.4,972.4,0.802],
+            ["desktop","same","Triplets",0,226.8,228.6,269.2,786.9,795.4,819.5,819.5,0.799]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "B",
+          "path": "cold",
+          "before": 1.0308333333333333,
+          "after": 1.0316666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Long",48.8,1499.2,1501.5,1552,2069.5,2078.1,2102,2053.2,0.788],
+            ["desktop","cold","Short",35.3,1008.5,1009.6,1080.1,1602.1,1613.1,1646.5,1611.2,0.802],
+            ["desktop","cold","Triplets",40.5,1147.6,1148.9,1191.5,1693.2,1705,1728.3,1687.8,0.799],
+            ["desktop","cold","Compound",56,1234.9,1237.3,1287.1,1804.3,1814.1,1837.3,1781.3,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "A",
+          "path": "cold",
+          "before": 1.0316666666666667,
+          "after": 1.0941666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Long",34.1,1138.8,1141.1,1184.4,1687.3,1696.2,1717.8,1683.7,0.788],
+            ["desktop","cold","Short",47.9,1195.8,1203.6,1248.8,1765.1,1775.9,1799.8,1751.9,0.802],
+            ["desktop","cold","Triplets",45,1412.6,1414,1474.9,1997.7,2007.7,2024.7,1979.7,0.799],
+            ["desktop","cold","Compound",72.7,1604,1612.8,1714.4,2233.7,2252.4,2281.5,2208.8,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "B",
+          "path": "keyed",
+          "before": 1.0941666666666667,
+          "after": 1.085,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Long",0,1212.1,1214.4,1257,1779.3,1788.5,1806.6,1806.6,0.788],
+            ["desktop","keyed","Short",0,1159.4,1160.5,1207.7,1695.6,1702.8,1731.7,1731.7,0.802],
+            ["desktop","keyed","Triplets",0,1049.8,1051.4,1092.6,1596.8,1604.7,1627,1627,0.799],
+            ["desktop","keyed","Compound",0,1145.2,1146.9,1199.4,1696.7,1704.5,1729.2,1729.2,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "A",
+          "path": "keyed",
+          "before": 1.085,
+          "after": 1.1383333333333334,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Long",0,1780.3,1782.6,1843.9,2358.1,2372.8,2389.1,2389.1,0.788],
+            ["desktop","keyed","Short",0,1920.7,1922.1,1998.8,2515.4,2524.6,2548,2548,0.802],
+            ["desktop","keyed","Triplets",0.1,1447,1449,1493.1,2009.4,2021.6,2043.4,2043.3,0.799],
+            ["desktop","keyed","Compound",0,1380.7,1382.4,1415.4,1922.9,1936.2,1964.4,1964.4,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "B",
+          "path": "same",
+          "before": 1.1383333333333334,
+          "after": 1.1766666666666665,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Long",0,624.9,627.7,665.7,1172.5,1183.4,1215.9,1215.9,0.788],
+            ["desktop","same","Short",0,233.6,236.9,265.4,788,795.6,815.8,815.8,0.802],
+            ["desktop","same","Triplets",0,244.7,246.3,284.8,803.6,810.8,831.3,831.3,0.799],
+            ["desktop","same","Compound",0,239.7,241.4,275.7,793.4,802,825.9,825.9,0.512]
+          ]
+        },
+        {
+          "round": 3,
+          "label": "A",
+          "path": "same",
+          "before": 1.1766666666666665,
+          "after": 1.1358333333333335,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Long",0,342.5,344.4,381,898.3,904.1,930.9,930.9,0.788],
+            ["desktop","same","Short",0,179,180.2,206,706.2,711.5,739.4,739.4,0.802],
+            ["desktop","same","Triplets",0,200.2,202,206.7,487.4,492.7,520.3,520.3,0.799],
+            ["desktop","same","Compound",0,150.3,151.9,157,357.1,361.8,390.5,390.5,0.512]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "A",
+          "path": "cold",
+          "before": 1.1358333333333335,
+          "after": 1.105,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Short",38.8,1002.3,1004.7,1048.2,1565.2,1573.1,1598.5,1559.7,0.802],
+            ["desktop","cold","Triplets",29.7,1083.8,1085.5,1125.1,1643.7,1653,1675.2,1645.5,0.799],
+            ["desktop","cold","Compound",32.6,1061.5,1063.8,1122.9,1627.9,1637.8,1656.3,1623.7,0.512],
+            ["desktop","cold","Long",36.6,1171.2,1173.6,1205.4,1723,1730.5,1755.7,1719.1,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "B",
+          "path": "cold",
+          "before": 1.105,
+          "after": 1.1366666666666667,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","cold","Short",110.5,1358.9,1362.2,1423.4,1940.4,1953,1973.3,1862.8,0.802],
+            ["desktop","cold","Triplets",32.6,1227.7,1229.4,1280.3,1800.5,1817.1,1847.4,1814.8,0.799],
+            ["desktop","cold","Compound",40.4,1163.9,1168.1,1247.1,1760.5,1768.9,1793.7,1753.3,0.512],
+            ["desktop","cold","Long",40.5,1278.3,1285.1,1348.1,1865.5,1875.5,1897.7,1857.2,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "A",
+          "path": "keyed",
+          "before": 1.1366666666666667,
+          "after": 1.09,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Short",0,947.8,949,974.4,1474.4,1480.7,1507.7,1507.7,0.802],
+            ["desktop","keyed","Triplets",0,942.7,944.4,984.1,1484,1490.1,1516.7,1516.7,0.799],
+            ["desktop","keyed","Compound",0,1162.6,1164.8,1224.2,1741.2,1749.1,1772.6,1772.6,0.512],
+            ["desktop","keyed","Long",0,1496.3,1499.1,1539.6,2064.7,2076.2,2106.6,2106.6,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "B",
+          "path": "keyed",
+          "before": 1.09,
+          "after": 1.1408333333333334,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","keyed","Short",0,1232.2,1233.3,1315.3,1800.4,1832.5,1850.9,1850.9,0.802],
+            ["desktop","keyed","Triplets",0,1241.2,1242.7,1279.8,1800,1823.1,1845.9,1845.9,0.799],
+            ["desktop","keyed","Compound",0,1315.3,1317.4,1359.2,1901.3,1926.4,1959.2,1959.2,0.512],
+            ["desktop","keyed","Long",0,1644.5,1659,1693.1,2211.4,2227.3,2242.7,2242.7,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "A",
+          "path": "same",
+          "before": 1.1408333333333334,
+          "after": 1.1300000000000001,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Short",0,308.9,310,347.9,851.4,858.4,880.3,880.3,0.802],
+            ["desktop","same","Triplets",0,221.4,223,248.1,765.2,770.5,798,798,0.799],
+            ["desktop","same","Compound",0,211.5,213.6,239.8,755.5,760.6,788.5,788.5,0.512],
+            ["desktop","same","Long",0,390.9,393,427.8,945.2,950.1,978,978,0.788]
+          ]
+        },
+        {
+          "round": 4,
+          "label": "B",
+          "path": "same",
+          "before": 1.1300000000000001,
+          "after": 1.0858333333333332,
+          "js": "91d7c4a01cde68829eadf30cbdb88eb97d6c0cf6c0b794e4e866530026959275",
+          "trials": [
+            ["desktop","same","Short",0,210.9,212.3,252.6,769.2,774.3,802.3,802.3,0.802],
+            ["desktop","same","Triplets",0,215,217.4,224.8,494.3,500.2,526.9,526.9,0.799],
+            ["desktop","same","Compound",0,196.2,197.8,221.8,722.2,729.7,755.4,755.4,0.512],
+            ["desktop","same","Long",0,281.7,284.1,322.8,840.2,847.6,873.4,873.4,0.788]
+          ]
+        }
+      ],
+      "chromium": "153.0.8010.12",
+      "calibration": {
+        "status": "invalid",
+        "reasons": ["load above ceiling","cold A/A drift","keyed A/A drift"],
+        "ratios": {
+          "cold": {"a":{"n":20,"median":1665.75,"p95":2281.5},"b":{"n":20,"median":1731.85,"p95":1995},"median":1.039681825003752,"p95":0.8744247205785667},
+          "keyed": {"a":{"n":20,"median":1672.35,"p95":2389.1},"b":{"n":20,"median":1655.85,"p95":1959.2},"median":0.990133644273029,"p95":0.8200577623372819},
+          "same": {"a":{"n":20,"median":793.25,"p95":950.3},"b":{"n":20,"median":817.65,"p95":1027.8},"median":1.03075953356445,"p95":1.0815531937282963}
+        }
+      },
+      "endLoad": [13.03,9.8,8.76],
+      "served": {
+        "/assets/component-load-D6Aedqg9.js": "888b4484a893816b3186cdb4c19257f852d5b6cca1201e9fc6322acbcfb355e9",
+        "/assets/rolldown-runtime-B0Z9INg1.js": "5e9b0d884d2ebb14e241ab38b43e41efb61bce2e74d71507b0b95b264fba4047",
+        "/assets/dist-DD-Wkp-_.js": "324329fd43fdb1a1cc01284eb2cad71d32e3d210c457226116cdfa47afb8bca7",
+        "/assets/browser-DQtCVEvJ.js": "0efd1a4d4658d17b3e0a4255213cd517c12d36189956ba886f1bb25bc6dabae8",
+        "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js": "a6f7c0766a5f104c43e77f2a09f2023bf69ff22a2a88735b3895c138664a5a2e",
+        "/assets/import.worker-BgqWyVSp-BvL1mpxM.js": "f1a532478f31eb5ac3306dac82dc551a4d54f41a90c7f17b0687552d9e574860",
+        "/assets/verovio-module-DItxDTmW.mjs": "4a6a26e739397b764aab0f242883776134a6b651c3d7fe8096a69f83f01eacc8",
+        "/assets/verovio-Ch_EuVmg.mjs": "cebca11bb94e25d64a6bb309b9e2600311b5562590fc5c87db33d22a60426ebb"
+      },
+      "counts": {"planned":120,"completed":120,"failed":0},
+      "summary": {}
+    },
+    "controls": {
+      "stale": {"reason":"page.evaluate: Error: no stable requested notation, expected C, saw B","state":{"start":1797511501987.3,"marks":{"mount":0,"ready":0},"seeks":[],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}},
+      "seek": {
+        "reason": "page.evaluate: Error: missing, duplicate or wrong seek: []",
+        "state": {"start":1797511507550.0999,"marks":{"mount":0,"ready":146.1,"svg":147,"visible":157.5,"stable":419.2},"seeks":[],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}
+      },
+      "preload": {"reason":"unexpected pre-clock asset: /assets/dist-DD-Wkp-_.js, /assets/browser-DQtCVEvJ.js","state":null},
+      "faint": {
+        "reason": "page.evaluate: Error: notation opacity or animation prevented stability",
+        "state": {"start":1797511509864.7,"marks":{"mount":28,"ready":819.3,"svg":820.5,"visible":870.9},"seeks":[],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}
+      },
+      "covered": {
+        "reason": "page.evaluate: Error: insufficient notehead ink: 0",
+        "state": {"start":1797511526929.7998,"marks":{"mount":27.3,"ready":1048.8,"svg":1050.4,"visible":1088.6,"stable":1606.2,"seek":1617,"end":1638.6,"component":1611.3},"seeks":[0.5],"errors":[],"ready":["Short"],"channels":1,"subscriptions":1}
+      }
+    },
+    "profileHead": "b1575e75c5f6bbc1686af5902caa320aa42b5e3e",
+    "profiles": [
+      {
+        "profile": "ephemeral",
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-D6Aedqg9.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-DD-Wkp-_.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-module-DItxDTmW.mjs"
+        ],
+        "workers": [
+          [1797511548919.5,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511548922.4,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511548964.2,2,"stop",null,null],
+          [1797511550339.4,1,"stop",null,null],
+          [1797511550340.0999,3,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511550340.7,4,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511550381.5,4,"stop",null,null],
+          [1797511551723.4,3,"stop",null,null],
+          [1797511551723.7998,5,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511551724.2,6,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511551768.9,6,"stop",null,null],
+          [1797511553028.0999,5,"stop",null,null]
+        ],
+        "active": 0,
+        "channels": 0,
+        "audio": 0
+      },
+      {
+        "profile": "temporary on-disk",
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-D6Aedqg9.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-DD-Wkp-_.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2"
+        ],
+        "workers": [
+          [1797511553476.2,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511553481.9,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511553559.1,2,"stop",null,null],
+          [1797511555061.5,1,"stop",null,null],
+          [1797511555063.5,3,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511555065.4,4,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511555130.5,4,"stop",null,null],
+          [1797511556585.9,3,"stop",null,null],
+          [1797511556586.3,5,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511556586.9,6,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511556632.1,6,"stop",null,null],
+          [1797511557869.5,5,"stop",null,null]
+        ],
+        "active": 0,
+        "channels": 0,
+        "audio": 0
+      }
+    ],
+    "lifecycle": {
+      "heaps": [{"usedSize":3943812,"wasmPeak":134217728},{"usedSize":4209092,"wasmPeak":134217728},{"usedSize":4248784,"wasmPeak":134217728},{"usedSize":4263472,"wasmPeak":134217728}],
+      "callbacks": ["Compound","Long","Short0","Triplets0","Compound0","Long0","Short1","Triplets1","Compound1","Long1","Short2","Triplets2","Compound2","Long2","Short3","Triplets3","Compound3","Long3"],
+      "invalidErrors": 1,
+      "system": "3",
+      "channels": 0,
+      "audio": 0,
+      "assets": ["/custom/verovio-module.mjs","/custom/verovio.mjs"]
+    },
+    "traces": [
+      {
+        "path": "cold",
+        "profile": "ephemeral",
+        "phases": [
+          {
+            "start": 1797511539524.7,
+            "marks": {"mount":28.9,"ready":698.1,"svg":699,"visible":726.1,"stable":1243.2,"seek":1253,"end":1276.4,"component":1247.5},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Short"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797511539609,36.30000000447035,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797511539609.4,6.300000004470348,15301,15001]]
+          }
+        ],
+        "events": [
+          [1797511539582.5999,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511539582.7,1,"send","configure",null],
+          [1797511539585.9,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511539586,2,"send","text",null],
+          [1797511539614.0999,2,"receive","source",null],
+          [1797511539626.5,2,"receive","head",null],
+          [1797511539626.8,2,"receive","measures",null],
+          [1797511539627,2,"receive","harmony",null],
+          [1797511539627,2,"receive","done",null],
+          [1797511539627.4,1,"send","import",1],
+          [1797511539631.4,2,"receive","timeline",null],
+          [1797511539631.5,2,"receive","timeline-events",null],
+          [1797511539631.5999,2,"receive","timeline-end",null],
+          [1797511539631.7,2,"stop",null,null],
+          [1797511539989,1,"receive",1,134217728],
+          [1797511540003,1,"send","probe",2],
+          [1797511540095.8,1,"receive",2,134217728],
+          [1797511540095.9,1,"send","probe",3],
+          [1797511540129.3,1,"receive",3,134217728],
+          [1797511540130.9,1,"send","render",4],
+          [1797511540158.9,1,"receive",4,134217728],
+          [1797511540945.0999,1,"stop",null,null]
+        ],
+        "active": 0,
+        "audio": 0,
+        "channels": 0,
+        "page": [
+          ["component-load-D6Aedqg9.js",1797511539470.3,13.400000005960464,227229,226929],
+          ["rolldown-runtime-B0Z9INg1.js",1797511539470.7,11.399999998509884,1201,901],
+          ["dist-DD-Wkp-_.js",1797511539525.8,8.5,440679,440379],
+          ["browser-DQtCVEvJ.js",1797511539526,6.799999997019768,10609,10309],
+          ["style-DG_dP2lj.css",1797511539526.4,5.5,82477,82177],
+          ["Bravura.woff2",1797511539584.0999,8.899999998509884,247500,247200],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797511539598.9,-12.199999995529652,57699,57399],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797511539599.5999,-5.300000004470348,240902,240602],
+          ["poppins-latin-400-normal-cpxAROuN.woff2",1797511539601.3,9.300000004470348,8184,7884],
+          ["poppins-latin-700-normal-Qrb0O0WB.woff2",1797511540188.5999,36.899999998509884,8116,7816]
+        ],
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-D6Aedqg9.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-DD-Wkp-_.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2"
+        ]
+      },
+      {
+        "path": "keyed",
+        "profile": "ephemeral",
+        "phases": [
+          {
+            "start": 1797511541258.4,
+            "marks": {"mount":27.9,"ready":820,"svg":820.9,"visible":876,"stable":1375.9,"seek":1382.9,"end":1409.4,"component":1381.5},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Primer"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797511541344.7998,37.20000000298023,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797511541345.4,7.100000001490116,15301,15001]]
+          },
+          {
+            "start": 1797511542825.7998,
+            "marks": {"mount":0,"ready":710.4,"svg":711.9,"visible":743.3,"stable":1241.9,"seek":1248.3,"end":1275.2,"component":1275.2},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Short"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797511542864.9,33.80000000447035,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797511542865.2,3.0999999940395355,0,15001]]
+          }
+        ],
+        "events": [
+          [1797511541315.7,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511541315.7998,1,"send","configure",null],
+          [1797511541320,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511541320.0999,2,"send","text",null],
+          [1797511541355.2,2,"receive","source",null],
+          [1797511541366.0999,2,"receive","head",null],
+          [1797511541366.4,2,"receive","measures",null],
+          [1797511541366.7998,2,"receive","harmony",null],
+          [1797511541366.9,2,"receive","done",null],
+          [1797511541367.5,1,"send","import",1],
+          [1797511541371.4,2,"receive","timeline",null],
+          [1797511541371.5,2,"receive","timeline-events",null],
+          [1797511541371.5,2,"receive","timeline-end",null],
+          [1797511541371.5999,2,"stop",null,null],
+          [1797511541815.7,1,"receive",1,134217728],
+          [1797511541839.2,1,"send","probe",2],
+          [1797511541959.2,1,"receive",2,134217728],
+          [1797511541959.7998,1,"send","render",3],
+          [1797511541994.2998,1,"receive",3,134217728],
+          [1797511542837.9,1,"stop",null,null],
+          [1797511542841,3,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511542841,3,"send","configure",null],
+          [1797511542841.7,4,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511542841.7,4,"send","text",null],
+          [1797511542880.2998,4,"receive","source",null],
+          [1797511542890.0999,4,"receive","head",null],
+          [1797511542890.2998,4,"receive","measures",null],
+          [1797511542890.5,4,"receive","harmony",null],
+          [1797511542890.5,4,"receive","done",null],
+          [1797511542890.5999,3,"send","import",4],
+          [1797511542893.7998,4,"receive","timeline",null],
+          [1797511542894,4,"receive","timeline-events",null],
+          [1797511542894,4,"receive","timeline-end",null],
+          [1797511542894,4,"stop",null,null],
+          [1797511543246.7,3,"receive",4,134217728],
+          [1797511543250,3,"send","probe",5],
+          [1797511543397.2,3,"receive",5,134217728],
+          [1797511543399.7998,3,"send","probe",6],
+          [1797511543447.2998,3,"receive",6,134217728],
+          [1797511543448.2998,3,"send","render",7],
+          [1797511543500.0999,3,"receive",7,134217728],
+          [1797511544246,3,"stop",null,null]
+        ],
+        "active": 0,
+        "audio": 0,
+        "channels": 0,
+        "page": [
+          ["component-load-D6Aedqg9.js",1797511541210.9,12,227229,226929],
+          ["rolldown-runtime-B0Z9INg1.js",1797511541211.2998,10.200000002980232,1201,901],
+          ["dist-DD-Wkp-_.js",1797511541259.4,8.5,440679,440379],
+          ["browser-DQtCVEvJ.js",1797511541259.7,6.899999998509884,10609,10309],
+          ["style-DG_dP2lj.css",1797511541260,6,82477,82177],
+          ["Bravura.woff2",1797511541318.0999,8,247500,247200],
+          ["poppins-latin-400-normal-cpxAROuN.woff2",1797511541334.5999,11.699999995529652,8184,7884],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797511541336.2,-16.400000005960464,57699,57399],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797511541337.5,-9.899999998509884,240902,240602],
+          ["poppins-latin-700-normal-Qrb0O0WB.woff2",1797511542043.2,38.29999999701977,8116,7816],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797511542853.9,-10.5,0,57399],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797511542855.5999,-9.600000001490116,0,240602]
+        ],
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-D6Aedqg9.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-DD-Wkp-_.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs"
+        ]
+      },
+      {
+        "path": "same",
+        "profile": "ephemeral",
+        "phases": [
+          {
+            "start": 1797511544594.9,
+            "marks": {"mount":42.4,"ready":687.6,"svg":688.5,"visible":722.4,"stable":1239.6,"seek":1245.9,"end":1272.8,"component":1230.4},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Primer"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797511544712.5999,38.69999999552965,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797511544713.7,7,15301,15001]]
+          },
+          {
+            "start": 1797511546005.3,
+            "marks": {"mount":0,"ready":152.7,"svg":153.6,"visible":157.5,"stable":362.7,"seek":369.1,"end":395.6,"component":395.6},
+            "seeks": [0.5],
+            "errors": [],
+            "ready": ["Short"],
+            "channels": 1,
+            "subscriptions": 1,
+            "resources": [["verovio-module-DItxDTmW.mjs",1797511544712.5999,38.69999999552965,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797511544713.7,7,15301,15001]]
+          }
+        ],
+        "events": [
+          [1797511544674.3,1,"start","verovio.worker-CU2XjAaR-DEhi8sgn.js",null],
+          [1797511544674.5,1,"send","configure",null],
+          [1797511544678.9,2,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511544679,2,"send","text",null],
+          [1797511544722.7,2,"receive","source",null],
+          [1797511544733,2,"receive","head",null],
+          [1797511544733.2,2,"receive","measures",null],
+          [1797511544733.4,2,"receive","harmony",null],
+          [1797511544733.4,2,"receive","done",null],
+          [1797511544734.0999,1,"send","import",1],
+          [1797511544737.9,2,"receive","timeline",null],
+          [1797511544738,2,"receive","timeline-events",null],
+          [1797511544738.2,2,"receive","timeline-end",null],
+          [1797511544738.3,2,"stop",null,null],
+          [1797511545100.2,1,"receive",1,134217728],
+          [1797511545114.9,1,"send","probe",2],
+          [1797511545200.4,1,"receive",2,134217728],
+          [1797511545201.0999,1,"send","render",3],
+          [1797511545223.2,1,"receive",3,134217728],
+          [1797511546006.5,3,"start","import.worker-BgqWyVSp-BvL1mpxM.js",null],
+          [1797511546006.5,3,"send","text",null],
+          [1797511546024.0999,3,"receive","source",null],
+          [1797511546032.3,3,"receive","head",null],
+          [1797511546032.5,3,"receive","measures",null],
+          [1797511546032.7,3,"receive","harmony",null],
+          [1797511546032.7,3,"receive","done",null],
+          [1797511546032.9,1,"send","import",4],
+          [1797511546036,3,"receive","timeline",null],
+          [1797511546036.0999,3,"receive","timeline-events",null],
+          [1797511546036.2,3,"receive","timeline-end",null],
+          [1797511546036.2,3,"stop",null,null],
+          [1797511546041.7,1,"receive",4,134217728],
+          [1797511546044.5,1,"send","probe",5],
+          [1797511546080.5999,1,"receive",5,134217728],
+          [1797511546080.8,1,"send","probe",6],
+          [1797511546108.5999,1,"receive",6,134217728],
+          [1797511546108.8,1,"send","render",7],
+          [1797511546132.3,1,"receive",7,134217728],
+          [1797511546545.7,1,"stop",null,null]
+        ],
+        "active": 0,
+        "audio": 0,
+        "channels": 0,
+        "page": [
+          ["component-load-D6Aedqg9.js",1797511544542.4,12.300000004470348,227229,226929],
+          ["rolldown-runtime-B0Z9INg1.js",1797511544542.8,10.599999994039536,1201,901],
+          ["dist-DD-Wkp-_.js",1797511544596,10.800000004470348,440679,440379],
+          ["browser-DQtCVEvJ.js",1797511544596.3,8.899999998509884,10609,10309],
+          ["style-DG_dP2lj.css",1797511544597,7.200000002980232,82477,82177],
+          ["Bravura.woff2",1797511544677,9.5,247500,247200],
+          ["poppins-latin-400-normal-cpxAROuN.woff2",1797511544688.5,10.300000004470348,8184,7884],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797511544702.9,-14.799999997019768,240902,240602],
+          ["verovio.worker-CU2XjAaR-DEhi8sgn.js",1797511544704.3,-25.700000002980232,57699,57399],
+          ["poppins-latin-700-normal-Qrb0O0WB.woff2",1797511545241.2,44.19999999552965,8116,7816],
+          ["import.worker-BgqWyVSp-BvL1mpxM.js",1797511546011.9,-3.5,0,240602]
+        ],
+        "requests": [
+          "/component-load.html",
+          "/assets/component-load-D6Aedqg9.js",
+          "/assets/rolldown-runtime-B0Z9INg1.js",
+          "/assets/dist-DD-Wkp-_.js",
+          "/assets/browser-DQtCVEvJ.js",
+          "/assets/style-DG_dP2lj.css",
+          "/assets/verovio.worker-CU2XjAaR-DEhi8sgn.js",
+          "/assets/import.worker-BgqWyVSp-BvL1mpxM.js",
+          "/local/fonts/Bravura.woff2",
+          "/assets/poppins-latin-400-normal-cpxAROuN.woff2",
+          "/assets/verovio-module-DItxDTmW.mjs",
+          "/assets/verovio-Ch_EuVmg.mjs",
+          "/assets/poppins-latin-700-normal-Qrb0O0WB.woff2"
+        ]
+      }
+    ],
+    "replay": {"imports":103,"factory":156.19999999552965,"resources":[["verovio-module-DItxDTmW.mjs",1797511546818.7,29.799999997019768,7297637,7297337],["verovio-Ch_EuVmg.mjs",1797511546818.9,5.700000002980232,15301,15001]]}
+  }
+}

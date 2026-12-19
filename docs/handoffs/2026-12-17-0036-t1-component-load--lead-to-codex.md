@@ -36,6 +36,8 @@ None for baseline. Flag new dependencies or missing ownership before changing sc
 
 ## Receiver ack
 
+I will measure the built reader from in-memory XML through visible, stable, seekable notation and a host-driven cursor. I will separate cold, keyed and in-place trials, retain failures, test both negative controls, and trace worker costs separately. Only the assigned validation files and two handoffs will change. No production changes or target claim. GBrain context checked at projects/scoreflow-music-reader. No open questions.
+
 ## Return
 
 Commit 2026-12-17-0036-t1-component-load--codex-to-lead.md with evidence per criterion, SHA, controls, limits and next-step proposals. Push only this branch and open a draft PR with links to spec, plan and both handoffs. Never merge or watch.
