@@ -11,10 +11,9 @@ Next ID: 0041
 
 | K | Title | Status | Waiting on | Owner (provider/model) | Branch | PR | Worktree | T3 task/thread | Spec | Plan | Latest handoff | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0040 | Release pepperscore 0.7.0 | closed |  | claudeAgent/claude-sonnet-5-5 | orch/0040-release-0-7-0 | [#109](https://github.com/pepperhorn/ph-scoreview/pull/109) | — | — | — | — | handoffs/2026-12-18-0040-release-0-7-0--lead-to-codex.md | 2026-12-18 |
 | 0038 | MusicXML measure-repeat playback across instruments | specced | human: prioritise placeholder recovery | lead | — | — | — | — | specs/0038-musicxml-measure-repeat.md | — | — | 2026-12-18 |
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
-| 0036 | Halve PepperScore component load time | in-review | child 0036-t7-calibration-r2 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1280305c-76ac923daaaa5c52 | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
+| 0036 | Halve PepperScore component load time | in-review | human: reveal scope (short fade or experiment only) and where to run calibration R3 | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | gone, branch kept at ddb217c | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
 | 0034 | Timed harmony, backing and chord references | planned | human: T4 profile limits and API extension beyond approved T3 | lead | — | — | — | — | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-18-0034-t3-reader-roles--codex-to-lead.md | 2026-12-18 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
@@ -25,6 +24,7 @@ Next ID: 0041
 
 | K | Title | PR | Merged | Notes |
 |---|---|---|---|---|
+| 0040 | Release pepperscore 0.7.0 | https://github.com/pepperhorn/ph-scoreview/pull/109 | 2026-12-18 | 97f7f5c, published to npm as latest, First Songs deployed by t3box |
 | 0035 | Post-merge browser timing investigation | — | 2026-12-17 | Strict reruns passed after load fell. No code or budget change. S48 remains open. |
 | 0039 | Webpack smoke host pin S55 | [#107](https://github.com/pepperhorn/ph-scoreview/pull/107) and [#108](https://github.com/pepperhorn/ph-scoreview/pull/108) | 2026-12-18 (#107 only) | Closed. Both checked and approved. #108 remains unmerged. |
 | 0034-t3 | Reader Part Roles, practice, mixer, print and playback events | https://github.com/pepperhorn/ph-scoreview/pull/107 | 2026-12-18 | 887c337 · Closed after independent post-merge validation passed 31/31. Local timing misses retained below. |
@@ -141,6 +141,9 @@ Next ID: 0041
 Last health scan: never
 
 ## Log
+
+2026-12-19 0036 T7 — A/A R2 ended inconclusive at 2026-12-18T06:19Z (exit 2). It stopped in round seven, desktop cold, with no quiet window in 15 minutes. Zero correctness failures. No estimates or pooling. Evidence ~/.cache/pepperscore/0036/t7-aa-r2-20261218T054443Z-oEdattC1. The Codex child run failed at 06:10Z, so nothing reported this, and the row wrongly showed calibration as running until today. The wait for quiet began about 06:04Z, before 0040 was dispatched at 06:14Z. The cause of the load isn't identified. The implementer worktree is gone. Branch orch/0036-t7-reveal-measurement and tag 0036-t7-calibrated-base remain at ddb217c.
+2026-12-19 0036 — Received "Allow a short fade for small scores and keep the 50% target". It arrived together with the approval for #103, which merged on 2026-12-17, so it may predate the 2026-12-18 "Approve the experiment only" decision. The two differ, so nothing changes until the human confirms which applies.
 
 2026-12-18 0040 cleanup — The human said "Yes to cleanup". Confirmed that orch/0040-release-0-7-0, both local and origin at e347cb8, is an ancestor of 97f7f5c. Deleted the local and remote branch. The implementer worktree t3-769f2c90-3dda6327b0f844bc was already gone, so there was nothing to prune. t3box is deleting the dead npm-stamp-schema token from Infisical. #108 and the 0036 experiment are unchanged.
 
