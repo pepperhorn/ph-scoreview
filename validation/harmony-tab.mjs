@@ -460,14 +460,15 @@ async function narrowRepeat(browser, port) {
         const screenFit = await page.evaluate(() => {
           const viewport = document.querySelector('.score-viewport');
           const measure = viewport.querySelector('.score-system g.measure');
-          const dots = [...measure.querySelectorAll('g.barLine use')]
-            .filter(node => node.getAttribute('xlink:href')?.startsWith('#E044-'));
-          return { overflow: viewport.scrollWidth - viewport.clientWidth,
-            right: viewport.getBoundingClientRect().right,
-            dots: dots.map(dot => {
+          const dotRows = [...measure.querySelectorAll('g.barLine')].map(line => [...line.querySelectorAll('use')]
+            .filter(node => node.getAttribute('xlink:href')?.startsWith('#E044-'))
+            .map(dot => {
               const { left, right } = dot.getBoundingClientRect();
               return { left, right };
-            }),
+            })).filter(row => row.length);
+          return { overflow: viewport.scrollWidth - viewport.clientWidth,
+            right: viewport.getBoundingClientRect().right,
+            dotRows,
           };
         });
         if (output) await page.screenshot({ path: join(output, name + '.png') });
@@ -475,12 +476,12 @@ async function narrowRepeat(browser, port) {
         assert.equal(bar.groups.length, 2, name + ' two fret groups');
         const markerGap = sideGap(bar.marks[0].lines[0], bar.marks[1].lines[0]);
         const fretGap = sideGap(...bar.groups);
-        const leftDots = screenFit.dots.filter(dot => center(dot) < center(bar.measure));
-        const rightDots = screenFit.dots.filter(dot => center(dot) > center(bar.measure));
+        assert.equal(screenFit.dotRows.length, 2, name + ' opening and closing repeat barlines');
+        const [leftDots, rightDots] = screenFit.dotRows;
         const dotGap = Math.min(...leftDots.map(dot => sideGap(dot, bar.groups[0])),
           ...rightDots.map(dot => sideGap(bar.groups[1], dot)));
         console.log(name, 'marker/fret/dot gaps', [markerGap, fretGap, dotGap].map(gap => gap.toFixed(2)).join('/'),
-          'repeat dots', screenFit.dots.length, 'overflow', screenFit.overflow);
+          'repeat dots', leftDots.length + rightDots.length, 'overflow', screenFit.overflow);
         results.push({ name, bar, screenFit, leftDots, rightDots, dotGap });
       });
     }
