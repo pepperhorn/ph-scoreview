@@ -105,7 +105,7 @@ Release the fields with the task that implements them, so the reader never accep
 ### Shapes and frames
 
 - Default chord voice is piano. A card face must be chosen explicitly for fretted backing. `guitar` means the verified introductory six-string choice.
-- Match exact spelling, including slash, key, capo, face and tuning. A changed key or capo needs a new lookup. Resolve a source-event and performed-occurrence override before a song default, before an approved card.
+- Match the exact lookup key: canonical chord including slash, concert key, capo and face. A changed key or capo needs a new lookup. Resolve a source-event and performed-occurrence override before a song default, before an approved card.
 - Number strings from 1 at the treble edge and store them in playing order. Frets are absolute from the capo, zero is open and null is muted. Validate positions, fingers, barres, base fret and realised pitch hash. Reject stale or conflicting entries. Keep the chord text and report missing shapes visibly and to the host. The rules below say how.
 - One resolved record drives pitches, TAB and frame. For the approved F/C override, the F top-three card keeps the F/C label and uses G–B–E frets 2–1–1 (A–C–F) with an independent C bass. There is no general slash stripping.
 - Frame mode defaults to off. Strip uses first-use order, above-chords anchors at changes, and both reserves space for both before pagination. Give accessible fingering descriptions on screen and keep the print layout. Changing frames never retriggers audio.
@@ -118,38 +118,59 @@ Human decisions, 2026-12-20: the bundle's producer vouches for the cards; piano 
 
 **Digests.** All are `sha256:` plus 64 lowercase hex characters over UTF-8 bytes.
 
-- `sourceHash`: the MusicXML text after MXL extraction and decoding, without one leading BOM and with all other characters unchanged. The same score gives the same hash as XML file, MXL or text. The existing saved-file hash is separate and unchanged.
+- `sourceHash`: the original MusicXML text, or the MXL's selected score member, taken before any parser conversion. Decode as UTF-8, remove exactly one leading U+FEFF in total, and hash the result re-encoded as UTF-8. Line endings and every other character stay. The same score gives the same hash as XML file, MXL or text. The existing saved-file hash is separate and unchanged.
 - `shapeHash` and `pitchHash`: Chordl `shape/1` and `pitch/1` at fb1c126, with the face name as the instrument.
-- `cardIndexHash`: compact JSON of `["cards/1", entries]` from `approvedCards`. `overridesHash`: compact JSON of `["overrides/1", songDefaults, overrides]`.
-- An entry is the array `[chord, concertKey, capo, card]`, and an override prepends `eventId, occurrence`. A card is `[cardId, cardRevision, face, cardSymbol, shapeHash, pitchHash, baseFret, strings, barres]`, with strings as `[string, openMidi, fret, finger or null]` in playing order and barres as `[fromString, toString, fret, finger]` sorted by those values. Sort entries by their serialized JSON in code-unit order. This covers fingers and barres, which the Chordl hashes omit.
+- `cardIndexHash`: `JSON.stringify(["cards/1", entries])` from `approvedCards`. `overridesHash`: `JSON.stringify(["overrides/1", songDefaults, overrides])`. ECMAScript `JSON.stringify` with no spacing is the reference serialization, with no trailing newline.
+- An entry is the array `[chord, concertKey, capo, card]`, and an override prepends `eventId, occurrence`. A card is `[cardId, cardRevision, face, cardSymbol, shapeHash, pitchHash, baseFret, strings, barres]`, strings as `[string, openMidi, fret, finger or null]` and barres as `[fromString, toString, fret, finger]`. Sort barres by those values in order, and each list's entries by their own serialized JSON in UTF-16 code-unit order. This covers fingers and barres, which the Chordl hashes omit.
+- Strings are listed in physical playing order. Both guitar faces have six, numbered 6 5 4 3 2 1 with open MIDI 40 45 50 55 59 64. `guitar-top3` needs null frets on strings 6, 5 and 4. Ukulele has four, numbered 4 3 2 1 with open MIDI 67 60 64 69. A barre runs from its higher string number to its lower one. Only `pitchHash` sorts pitches, keeping duplicates; playback and TAB keep physical order.
 - T5 publishes valid and tampered test vectors for each digest, for producers to test against.
 
-**Lookup.** One concert event, transposed once, gives `chord`: the label the reader shows in concert pitch, after transposition and any enharmonic flip, with ASCII `#` and `b`. `concertKey` is the bound staff's concert key at that event, not the opening key, as tonic plus `m` for minor. Capo is the reader's existing capo setting. Tuning is standard guitar, its top three strings, or re-entrant G4 C4 E4 A4 ukulele, whatever the melody's TAB tuning. The profile, level, instrument pick and written or concert view never change the lookup. Transposing by a whole octave keeps the same card, as the piano backing already keeps its register. A sounding pitch is open string plus capo plus fret. `baseFret` only places the diagram.
+**Lookup key.** It comes from the structured harmony event, never from the printed label: authors can write any label text, and added or altered notes don't appear in it.
 
-**Order of checks.** Unknown `chordVoice` makes the request invalid as a unit, as for any other field. Then the bundle as a whole: structure and version, identity, source hash, list digests. Any failure rejects the whole bundle. Then each entry: fields, unique contiguous strings in the face's number and tuning, pitch and fret bounds, fingers, barre ends and contact, shape hash, pitch hash. Keep a pinned fingering even when a solver would choose another, and allow higher frets inside a barre.
+- `chord` is root, quality, changes and slash, for example `F/C`, `Fm6`, `C7(addb9)` or `G7(alter#5)(subtract3)`.
+  - Quality by MusicXML kind: major is empty, minor `m`, augmented `aug`, diminished `dim`, dominant `7`, major-seventh `maj7`, minor-seventh `m7`, major-minor `m(maj7)`, diminished-seventh `dim7`, half-diminished `m7b5`, augmented-seventh `aug7`, major-sixth `6`, minor-sixth `m6`, suspended-second `sus2`, suspended-fourth `sus4`, power `5`. Another kind has no key and is reported as unsupported, as today.
+  - Each degree adds `(<type><accidentals><value>)` with the MusicXML type, sorted by value and then type. Accidentals are repeated ASCII `#` or `b`.
+  - A slash is written only when the event has a bass.
+- Root and bass go from written to concert pitch by the event's own source interval, then move once by the score transposition. That interval runs from the bound staff's opening concert key to the concert key the reader shows for it after transposition and flip. Other notes in the score don't affect the spelling.
+- `concertKey` is the bound staff's concert key at the event's final position, after offsets are applied, moved the same way. Write the tonic with ASCII accidentals, plus `m` for minor. A held chord keeps the key of its onset.
+- A whole-octave transposition counts as no move, so it keeps its card. The piano backing already keeps its register.
+- Capo is the reader's existing capo setting. It changes which card fits, not the chord, its key or the bass.
+- The profile, level, instrument pick and written or concert view never change the lookup. Neither does the melody's TAB tuning.
+- A sounding pitch is open string plus capo plus fret. `baseFret` only places the diagram.
 
-- A tier with no matching entry falls through to the next. An invalid entry, or more than one entry for the same full key in a tier, blocks that slot: the chord counts as missing and no lower tier is tried. Other slots still resolve.
-- An override for an event or performed occurrence that doesn't exist, or whose chord no longer matches the event at the same key and capo, is stale. Report and ignore it. The actual chord can still match a lower tier.
-- Entries for another key, capo, face or tuning don't apply and aren't errors.
+**Order of checks.** An unknown `chordVoice` makes the request invalid as a unit, as for any other field.
 
-**A missing shape.** With a card voice chosen and no usable card, the existing piano voicing plays that visit on the same Chords track, with the same gain and mute. Bass, melody and authored owners don't change. The chord label stays and no other fingering is shown. An accessible status, in minimal and full chrome, names the affected chords as `Shape unavailable`. A rejected bundle gives one status and one reason, not one per chord. Every gap reaches the host once per distinct chord, key, capo, face and reason through `onMixChange` diagnostics. An omitted `chordVoice` is today's piano behaviour with no shape reports.
+1. The bundle: `version` 1, all fields present, every list entry an object that can be serialized as above, then identity, `sourceHash` and the two list digests. IDs, revisions and `libraryVersion` are nonempty strings. `generatorHash` has the digest format. Any failure rejects the whole bundle.
+2. Each entry whose chord, key, capo and face match the active slot, plus event and occurrence for an override: capo 0–12, the face's exact strings and open MIDI, frets 0–24 or null with at least one string sounding, sounding MIDI 0–127, `baseFret` 1–24, fingers 1–4 and only on fretted strings, barres with ends in order, at least two strings, fret 1–24 and every sounding string under them at or above that fret, with at least one at it. Then `shapeHash` and `pitchHash`. Keep a pinned fingering even when a solver would choose another.
 
-**Log or email.** PepperScore reports; it doesn't store or send. The producer's build must also list gaps, which catches them before a student does. Storing reader reports and emailing staff is consumer work, tracked as ledger item 0042.
+- A tier with no matching entry falls through to the next. A matching entry that is invalid, or a second matching entry in the same tier, blocks that slot: the chord counts as missing and no lower tier is tried. Other slots still resolve.
+- An override for an event or performed occurrence that doesn't exist, or whose chord differs from the event's at the same key and capo, is stale. Report and ignore it. The actual chord can still match a lower tier.
+- Entries for another key, capo or face don't apply and aren't errors.
 
-**Proposed additions, human approval pending.** Both are optional, so existing hosts are unaffected. Nothing else public is added.
+**A missing shape.** With a card voice chosen and no usable card, the existing piano voicing plays that visit on the same Chords track, with the same gain and mute. Use its sounding pitches even where the reference can't be spelled. A harmony with no piano voicing stays silent and is reported, as today. Bass, melody and authored owners don't change. The chord label stays and no other fingering is shown.
+
+- An accessible status, in minimal and full chrome, says `Shape unavailable for` and names the affected chords. A rejected bundle shows one status for the song instead.
+- The mix snapshot's diagnostics hold one entry per distinct chord, key, capo, face and reason, including when the whole bundle is rejected. Reasons are fixed strings listed in the README.
+- Explicit silence, and chords played by an authored owner, are not gaps. An omitted `chordVoice` is today's piano behaviour with no shape reports.
+
+**Log or email.** PepperScore reports; it doesn't store or send. The producer's build must also list gaps, which catches them before a student does. The apps save each gap once in CRF Admin and a daily email lists new ones (human decision, 2026-12-20). That is consumer work, tracked as ledger item 0042.
+
+**Additions to the contract.** Approved by the human on 2026-12-20, subject to independent review. Both are optional. Nothing else public is added.
 
 - `PartRoleDiagnostic.missingShape?: { chord: string; concertKey: string; capo: number; face: CardFace }`, so a host can log a gap without parsing the reason text.
 - `PartPlaybackEvent.gmSoundfont?: string`, set only when a generated chord uses a different sound from its track, so an external-clock host plays the piano fallback with a piano.
 
 **Sound.** All three faces use the existing nylon guitar, as ukulele TAB does today. Native audio, `onPlaybackEvents` and the mixer use one resolved result. A change of voice, bundle, key or capo cancels active and pending generated audio when the resulting sound differs. Showing, hiding or printing never retriggers it.
 
-**Repeats.** Resolve each change by source event and zero-based performed occurrence of that event. Harmony carried over a hold, forward skip or seek keeps the visit that supplied it. A backward entry that restores an earlier chord uses that event's latest performed visit. The public `harmony[].occurrence` keeps its present meaning.
+The Chords track can hold two voices. They share its gain and mute and count once in the mix. A pitch held across two spans continues only when the voice is the same too. If one voice fails to load, only the chords that need it are silent, and it is reported.
+
+**Repeats.** Each event has its own zero-based count of performed onsets, separate from the bar's count. Only an explicitly performed onset adds to it. Harmony carried over a hold, forward skip or seek keeps the visit that supplied it. A backward entry that restores an earlier chord uses that event's latest performed visit. If it was never performed, as after a skipped ending, use the song default and approved card tiers only. The public `harmony[].occurrence` keeps its present meaning.
 
 ### Accompaniment TAB
 
 - Off by default. With a card voice, `bindings.generated.chords` accepts `visible: true` and `print: true`, independently. With piano, or on generated bass, the current refusal stays. The `PartTrack` values and reader controls report and follow them like any other track (human decision, 2026-12-20).
-- Draw one TAB staff labelled Chords below the melody and the melody's own TAB, above any silent reference. Show the resolved strings and frets in playing order at each change. Where the piano plays instead, show no frets and keep the label.
-- When passes of a repeated bar resolve to different fingerings, show each one with the passes it applies to, on screen and in print (human decision, 2026-12-20). Show one when all passes agree.
+- Draw one TAB staff labelled Chords below the melody and the melody's own TAB, above any silent reference. When the melody is hidden or not printed, it takes the melody's place, and a print of the Chords TAB alone works. Show the resolved strings and frets in playing order at each change. Where the piano plays instead, show no frets and keep the label.
+- When passes of a repeated bar resolve to different fingerings, show each one with the passes it applies to, on screen and in print (human decision, 2026-12-20). Place it at the written bar and beat where it takes effect, which for a restored chord is the start of the repeat and not the chord's own onset. Number passes from 1 by how often that place is played. A pass that falls back to piano is labelled with no frets. Show one when all passes agree.
 - The TAB adds no sound, cursor target, harmony input or saved value, and never enters the source score.
 
 ## Acceptance criteria
@@ -167,4 +188,4 @@ Human decisions, 2026-12-20: the bundle's producer vouches for the cards; piano 
 
 ## Open questions
 
-None for the approved musical direction. The extension contract above is approved, apart from the two additions marked as pending, which T5 needs before dispatch. Any further public interface or dependency change requires human approval before merge under AGENTS §5a. Do not assume an unverified six-string card is approved.
+None for the approved musical direction. The extension contract above is approved. Any further public interface or dependency change requires human approval before merge under AGENTS §5a. Do not assume an unverified six-string card is approved.
