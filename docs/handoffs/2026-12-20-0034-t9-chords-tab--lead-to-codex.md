@@ -7,7 +7,7 @@
 - **PR:** draft against main
 - **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** open · round 5
+- **Status:** open · round 6
 
 ## Goal
 
@@ -101,6 +101,18 @@ The round 4 return at 10db4af is acknowledged. [Review R2](https://github.com/pe
 - Measure the time the natural-width passes add before first paint on a 240-bar, two-part score, and on one large enough to be chunked. Compare with 10db4af and with Chords hidden.
 - Save new images outside the repo, not in /tmp: the dense fixtures with the reference on and off at 390 px, list markers at 390 px, the later-line case, and one PDF with a piano pass.
 - Rerun check, build, manifest and every suite in "Verify with" on the final code, plus the new negative controls and any earlier control whose code changed.
+
+## Round 6 — final fixes after independent review 3
+
+The human authorised one extra round on 2026-12-21. The [review of 3afba40](https://github.com/pepperhorn/ph-scoreview/pull/114#pullrequestreview-6431244920) supersedes the round 5 readiness assessment. Keep the approved T9 plan, including measured lines and all size floors. Both corrections fit the existing sixth render.ts allowance. Limit edits to Chords-on Vertical fitting, validation/harmony* and the two T9 handoffs. Leave the reserved files, off path, public declarations and print behaviour alone.
+
+Start from origin/orch/0034-t9-chords-tab at 3afba40db7c8219ebb723e7ea7d1e3f403c436b6 in a replacement worktree. Merge the dispatch commit from main, acknowledge here and commit before implementation. Use orch-fix and orch-deslop. The review scripts under ~/.cache/scoreview-t9-review-r3/h (wrap, phone, songs) are optional reproduction aids. Write independent permanent tests and capture each failure on the broken code first.
+
+1. Accept finding 1. A compact probe underestimates final regular spacing on a single page. Fit the actual drawn width. Keep explicit groupings, allow Auto to drop a bar before unnecessary shrinkage, and remeasure after regrouping. Check one engraved g.system per .score-system, exact written bar membership and correct names and counts under their own line. Exercise 3, 4 and 8 bars with explicit counts and 2–4 bars Auto at 768 and 1280 px, including the eight-quarter-note-bars example and four-bar Auto split. Include lyrics and a two-fingering repeat. Retain natural centring when it fits.
+2. Accept finding 2. The 180 px minimum can swallow the page margins. Account for margins after the gutter minimum in the Chords fit and check the actual available width. At 320 px with two, three and six parts and reference off and on, measure both pass markers, frets, repeat dots and horizontal overflow. Require positive clearance and no new sideways scroll. Recheck the 390 px floors and wider layouts.
+3. Defer finding 3 to S67. The narrow-screen size follows the common-scale rule. Keep finding 4 as designed because requested zoom caps the safe fit. No changes for either.
+
+Save before and after images outside the repository for the short exercises and narrow repeat. Inspect them. Run the existing verification list and relevant negative controls on the final code. Record exact results, any residual issues and scope audit in the return. Push only to the existing draft #114 branch. No merge of the PR. If a correction needs broader ownership or weaker acceptance, return blocked.
 
 ---
 ## Receiver ack
