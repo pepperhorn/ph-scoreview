@@ -5,9 +5,9 @@
 - **Ledger:** 0034 · **Spec:** [timed harmony](../specs/0034-timed-harmony.md#accompaniment-tab) ("Accompaniment TAB" and "Repeats") · **Plan:** [T9](../plans/0034-timed-harmony.md), approved blob e50888f5657427cebcb3420b684852c315ad21e1
 - **Branch:** orch/0034-t9-chords-tab · **Worktree:** created by T3
 - **PR:** draft against main
-- **Base commit:** main after 0043 merges. Branch from the dispatch commit named in your brief.
+- **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** prepared, waits for 0043 to merge
+- **Status:** open
 
 ## Goal
 

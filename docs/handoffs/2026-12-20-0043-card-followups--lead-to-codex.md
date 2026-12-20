@@ -6,7 +6,7 @@
 - **Branch:** orch/0043-card-followups · **Worktree:** created by T3
 - **PR:** draft against main
 - **Base commit:** b04a8f13b0d4005c37621c618c4136248372eccd. Branch from the dispatch commit named in your brief.
-- **Status:** open
+- **Status:** closed · merged 2399804
 
 ## Goal
 
