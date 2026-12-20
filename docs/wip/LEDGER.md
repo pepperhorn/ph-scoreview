@@ -5,7 +5,7 @@
 > Waiting on: `child <taskId>` · `review <taskId>` · `ci` · `human: <why>` · `lead: <next action>`. Set it on every status change. A row needs the lead when it starts with `lead`, or when it's empty and Status is dispatched, in-review, changes-requested, ready, or merged. The lead's Stop hook won't let the lead end its turn while any row needs it.
 > Type: normal items have a spec and plan. Quick items have the title prefix `[quick]` (no spec or plan, a short handoff). PRs adopted by `orch-sweep` have the prefix `[pr]`.
 
-Next ID: 0043
+Next ID: 0044
 
 ## Active
 
@@ -15,8 +15,9 @@ Next ID: 0043
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
 | 0036 | Halve PepperScore component load time | parked | human: calibration R3 deferred ("not now"), resume on request | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | gone, branch kept at ddb217c | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
-| 0034 | Timed harmony, backing and chord references | in-review (T5) | review 0034-t5-review-r1 | codex/gpt-6.2-sol | orch/0034-t5-shapes | https://github.com/pepperhorn/ph-scoreview/pull/112 | /home/shaun/.t3/worktrees/ph-vexflow-view/t3-1fe0e952-f81f5f6692d7551c | 0034-t5-impl-r1 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-20-0034-t5-shapes--lead-to-codex.md | 2026-12-20 |
-| 0042 | CRF Admin log and daily email for missing chord cards | blocked | blocked on 0034 T5, then hand off to CRF Admin and BeCreative leads | lead | — | — | — | — | specs/0034-timed-harmony.md | — | — | 2026-12-20 |
+| 0034 | Timed harmony, backing and chord references | planned (T9 next) | child 0043 merge, then dispatch T9 | lead | — | — | — | — | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-20-0034-t5-shapes--lead-to-codex.md | 2026-12-20 |
+| 0043 | [quick] Chord card and pick follow-ups (S63 and #112 review) | dispatched | child 0043-impl-r1 | codex/gpt-6.2-sol | orch/0043-card-followups | — | — | 0043-impl-r1 | specs/0034-timed-harmony.md | — | handoffs/2026-12-20-0043-card-followups--lead-to-codex.md | 2026-12-20 |
+| 0042 | CRF Admin log and daily email for missing chord cards | blocked | blocked on a pepperscore release with T5, then hand off to CRF Admin and BeCreative leads | lead | — | — | — | — | specs/0034-timed-harmony.md | — | — | 2026-12-20 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
 | 0025 | Editor via private GitHub Packages + licence tooling (0003 P1/P3) | merged | human: rotate licence key → send public JWK + re-signed demo key (quick PR swaps them); then npm login to GitHub Packages + publish | codex/gpt-6.1-sol | orch/0025-editor-github-packages | https://github.com/pepperhorn/ph-scoreview/pull/93 |  | task `0025-impl-r1` / childThread `thread:delegated-task:command%3Amcp%3A51c1bb6f-63bb-41c0-a9cd-7cbd193eebe7%3Adelegate-task%3A659e21e6-7e3f-4cec-809b-062024e53050` | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md | handoffs/2026-11-11-0025-editor-github-packages--lead-to-codex.md | 2026-11-11 |
@@ -25,6 +26,7 @@ Next ID: 0043
 
 | K | Title | PR | Merged | Notes |
 |---|---|---|---|---|
+| 0034-t5 | Pinned chord shapes, resolver and sound | https://github.com/pepperhorn/ph-scoreview/pull/112 | 2026-12-20 | b04a8f1, reviewed head f5eef48, R1 approved, 3/3 CI. Human approved merge. |
 | 0041 | [quick] Instrument picks change sound under a profile | https://github.com/pepperhorn/ph-scoreview/pull/111 | 2026-12-20 | c4315f5, reviewed head efc6ec7, R2 approved, 3/3 CI. |
 | 0034-t4 | Twelve profiles and written references | https://github.com/pepperhorn/ph-scoreview/pull/110 | 2026-12-20 | a72f118, reviewed head 48fcc04, R3 approved, 3/3 CI. Human approved API and merge. |
 | 0036-t6 | Render profiler and transition stages | https://github.com/pepperhorn/ph-scoreview/pull/108 | 2026-12-20 | 6764bb5, reviewed head 8e7b5a2, approved and green. Tooling only. |
@@ -146,7 +148,7 @@ Next ID: 0043
 | S60 | fix | Apply the triple-accidental guard to notation only, so backing still sounds | harmony/piano.ts, [#110 R3](https://github.com/pepperhorn/ph-scoreview/pull/110#pullrequestreview-6428159373) | S | medium: no silent backing in 5 to 7 flats | 0034 T4 R3 | new |
 | S61 | engraving | Draw the same double sharp on the reference and melody staves | notation/document.ts:142, mei-spelling.ts:94, [#110 R3](https://github.com/pepperhorn/ph-scoreview/pull/110#pullrequestreview-6428159373) | S | low: consistent engraving | 0034 T4 R3 | new |
 | S62 | tooling | Retry the audio capture in a fresh window when the recorder drops samples, keeping the 98% floor and level limits | validation/harmony.html:156, [main run 50578638620](https://github.com/pepperhorn/ph-scoreview/actions/runs/50578638620) attempt 1 captured 10769 of 11025 samples | S | medium: avoid false failures on main | 0034 T4 post-merge | new |
-| S63 | fix | Drop stale as-written octave pins on a session pick when the app changes rangeLevel | PepperScore.tsx:553,1011, [#111 R2](https://github.com/pepperhorn/ph-scoreview/pull/111#pullrequestreview-6428904401) | S | low: one note an octave high after Beginner, Advanced, Beginner | 0041 R2 | new |
+| S63 | fix | Drop stale as-written octave pins on a session pick when the app changes rangeLevel | PepperScore.tsx:553,1011, [#111 R2](https://github.com/pepperhorn/ph-scoreview/pull/111#pullrequestreview-6428904401) | S | low: one note an octave high after Beginner, Advanced, Beginner | 0041 R2 | accepted → 0043 |
 | S64 | behaviour | Decide whether an app change of settings.instrument replaces a reader's pick under a profile, as it does without one | [#111 R2](https://github.com/pepperhorn/ph-scoreview/pull/111#pullrequestreview-6428904401) limitations | S | low: consistent host control | 0041 R2 | new |
 | S54 | fix | Keep nested duplicate metadata errors scoped to the affected staff | rules.ts:74, [R3](https://github.com/pepperhorn/ph-scoreview/pull/106#pullrequestreview-6401720248) | S | Preserve valid part fields on malformed input | 0034 T8 | new |
 | S1 | fix | Emit a mid-bar `<keySig>` only in layer 1; Verovio draws one per layer | `packages/pepperscore/src/lib/notation/document.ts:249` (probe: 2 layers → 3 keySig groups) | S | low today (ABC overlays are separate parts); matters for MIDI/multi-layer | PR #60 review r2 | done (0005, PR #63) |
@@ -155,6 +157,8 @@ Last health scan: never
 
 ## Log
 
+2026-12-20 0043 dispatched — Quick follow-up for three minor points and one suggestion from the #112 review, plus S63. OpenAI gpt-6.2-sol high, clientRequestId 0043-impl-r1. It goes before T9 because both edit PepperScore.tsx and the README.
+2026-12-20 0034 T5 merged — Human: "Merge it". [#112 R1](https://github.com/pepperhorn/ph-scoreview/pull/112#pullrequestreview-6429132944) APPROVED by Anthropic claude-opus-5-5 high on f5eef48, CI 3/3. Merged at b04a8f13b0d4005c37621c618c4136248372eccd with --match-head-commit. Code on main is identical to the reviewed head. No npm release. 0042 now waits for a release that carries T5. Post-merge CI on main is being watched.
 2026-12-20 0034 T5 in-review — Draft [#112](https://github.com/pepperhorn/ph-scoreview/pull/112) head f5eef489ade34a3ba077d024758e28045b5bb0e2, base 59778bb. Return acknowledged: done. Scope clean, no reserved files. Eight negative controls and the declaration gate reported passing. CI pending. The implementer found the spec's degree example in the wrong order for its own rule (value, then type), so the example is corrected. Fresh Anthropic claude-opus-5-5 high review, clientRequestId 0034-t5-review-r1.
 2026-12-20 0041 closed — Main CI run 50595640316 passed on c4315f5, first attempt. Firefox and WebKit are skipped on main by design and passed on the PR.
 2026-12-20 0034 T5 dispatched — OpenAI gpt-6.2-sol high, branch orch/0034-t5-shapes, clientRequestId 0034-t5-impl-r1, from the commit that adds this entry. Approved plan e50888f5. Merge needs human approval (public API).

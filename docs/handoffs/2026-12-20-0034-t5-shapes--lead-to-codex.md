@@ -7,7 +7,7 @@
 - **PR:** draft against main
 - **Base commit:** c4315f59b3943e97127654f91c139624806196a0. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5545
-- **Status:** open
+- **Status:** closed · merged b04a8f1
 
 ## Goal
 
