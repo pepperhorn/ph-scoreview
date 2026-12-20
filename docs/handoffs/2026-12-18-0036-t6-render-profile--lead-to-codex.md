@@ -1,6 +1,6 @@
 # 0036-t6 — Profile reader rendering before selecting an optimisation
 
-- 2026-12-18 · Dispatch open · Kind perf · Risk low · port 5566
+- 2026-12-18 · Dispatch closed · merged 6764bb5 · Kind perf · Risk low · port 5566
 - [Ledger](../wip/LEDGER.md) · [Spec](../specs/0036-component-load.md) · [Plan T6](../plans/0036-component-load.md) approved blob d98108e7f670d24ea73eec667cdf0bd9ec599a41
 - Lead parent cf962d1c846fd0b0b62a579d208cd699283390df. Base 30d8008c9149fa49d85b59e982689cb202d6e27e on orch/0036-t5-paired-load ([approved #105](https://github.com/pepperhorn/ph-scoreview/pull/105#pullrequestreview-6396853487)). Branch orch/0036-t6-render-profile in T3 isolated checkout. Draft PR targeting that T5 branch.
 

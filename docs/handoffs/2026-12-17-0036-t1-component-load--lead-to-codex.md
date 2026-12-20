@@ -1,6 +1,6 @@
 # Handoff 0036-t1 — PepperScore component load baseline (lead → Codex)
 
-- **Date** 2026-12-17 · **Type** dispatch · **Ledger** 0036 · **Status** open
+- **Date** 2026-12-17 · **Type** dispatch · **Ledger** 0036 · **Status** closed · merged 7b70b5a
 - [Spec](../specs/0036-component-load.md) · [Plan T1](../plans/0036-component-load.md)
 - **Base commit** be623b34c9e15a7d02fa0966e394492ef8528411 · **Branch** orch/0036-t1-component-load · **Worktree** T3 · **Port** 5561 if needed · **PR** draft
 
