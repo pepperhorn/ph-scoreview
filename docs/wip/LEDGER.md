@@ -157,6 +157,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-20 0034 T5 closed — Main CI run 50605402113 passed on b04a8f1, first attempt. T9 dispatch handoff prepared from the approved plan. It waits for 0043 to merge.
 2026-12-20 0043 dispatched — Quick follow-up for three minor points and one suggestion from the #112 review, plus S63. OpenAI gpt-6.2-sol high, clientRequestId 0043-impl-r1. It goes before T9 because both edit PepperScore.tsx and the README.
 2026-12-20 0034 T5 merged — Human: "Merge it". [#112 R1](https://github.com/pepperhorn/ph-scoreview/pull/112#pullrequestreview-6429132944) APPROVED by Anthropic claude-opus-5-5 high on f5eef48, CI 3/3. Merged at b04a8f13b0d4005c37621c618c4136248372eccd with --match-head-commit. Code on main is identical to the reviewed head. No npm release. 0042 now waits for a release that carries T5. Post-merge CI on main is being watched.
 2026-12-20 0034 T5 in-review — Draft [#112](https://github.com/pepperhorn/ph-scoreview/pull/112) head f5eef489ade34a3ba077d024758e28045b5bb0e2, base 59778bb. Return acknowledged: done. Scope clean, no reserved files. Eight negative controls and the declaration gate reported passing. CI pending. The implementer found the spec's degree example in the wrong order for its own rule (value, then type), so the example is corrected. Fresh Anthropic claude-opus-5-5 high review, clientRequestId 0034-t5-review-r1.
