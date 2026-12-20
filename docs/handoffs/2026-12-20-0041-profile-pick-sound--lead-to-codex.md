@@ -21,7 +21,7 @@ packages/pepperscore/src/components/PepperScore.tsx, packages/pepperscore/src/li
 - [ ] With a profile active, an instrument pick on the profiled staff gives the same melody sound, pitches, octaves and schedule as the same pick with no profile. Compare the two directly, for a transposing and a non-transposing pick, on a concert and a B♭-written source.
 - [ ] As written under a profile plays the source sound, even when a saved switch exists.
 - [ ] Setting, changing or removing a profile, and changing only the level with no pick, leave melody sound and schedule unchanged.
-- [ ] Generated chords and bass, the reference, print and sibling staves are unaffected by a pick.
+- [ ] The sound of generated chords and bass, and sibling staves, are unaffected by a pick. The reference, its clef and key, chord labels and print already follow the pick and stay exactly as at the dispatch commit.
 - [ ] The pick's sound ends when the pick does: changed profile, new arrangement, edition, revision or document, or reload. The whole saved parts record is unchanged throughout, including after an unload with a pick active.
 - [ ] A pick during playback, under the native and the external clock, follows today's no-profile behaviour, with no extra attack. `onMixChange` and `onPlaybackEvents` report the picked instrument and schedule.
 - [ ] A sound chosen in the Sound tab keeps today's behaviour. If it conflicts with a pick under a profile, follow what happens with no profile and say so in the return.

@@ -67,18 +67,41 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 - **Verify** `npm run test:harmony && npm run test:api && npm run test:manifest && npm run test:instrument-switch && npm run test:tab && npm run test:transpose && npm run test:pdf`. On screen and in the exported PDF, check clef, key, label and stack for trumpet and for piano LH. Change key and return, verify bass and label. Run the public declaration gate below.
 - **Negative controls** One fault at a time, each failing its own assertion then passing once restored: pick an inversion despite a feasible root octave, skip the movement term, raise the beginner piano LH ceiling, remove the span guard, force the reference clef to treble.
 
-### T5 — Pinned shapes, overrides and accompaniment TAB
+### T5 — Pinned shapes, resolver and sound
 
-- **Depends on** T4 · **Kind** impl · **Risk** high
-- **Owns** T3 and T4 source and validation paths plus validation/fixtures/harmony/**
-- **Acceptance** AC5, AC7. Check approved card index and version, store fixture provenance and revision hashes. Where introductory entry cannot be verified, flag unresolved and record missing input. Never approve by default lookup. Resolve once per change, drive frets and pitches from tuning plus actual string assignments, retain slash bass, invalidate overrides on edit. Provide deterministic fixture regeneration and comparison, no external checkout required to test.
-- **Verify** `node validation/harmony.mjs && npm run test:tab && npm run test:tab-bake`. Compare F/C 2–1–1 against played pitches, muted bass and exact TAB. Corrupt a chord hash and require rejection. Cover key/capo invalidation and re-entrant tuning.
+- **Depends on** T4 and 0041 (shared PepperScore.tsx) · **Kind** impl · **Risk** high · Public contract, so merge needs human approval
+- **Owns** S/lib/harmony/**, S/lib/part-roles/**, S/lib/{import,import.worker,import-protocol,transpose,spelling}.ts, S/lib/audio-engine.ts, S/components/PepperScore.tsx, S/{index.ts,styles.css}, adjacent tests, validation/{harmony*,api.mjs,fixtures/harmony/**}, packages/pepperscore/{README,CHANGELOG}.md. Not the four files reserved for 0036, S/lib/{notation,tab,pdf}/**, saved-file schema, dependencies, 0031 work or other repos.
+- **Contract** Spec sections [Shapes and frames](../specs/0034-timed-harmony.md#shapes-and-frames) and [Card verification and missing shapes](../specs/0034-timed-harmony.md#card-verification-and-missing-shapes), verbatim. Export `CardFace`, `CardShape`, `ShapeChoice` and `ShapeBundle`; keep `Digit` private. Add `accompaniment.chordVoice` and `accompaniment.shapes`, and the two pending fields once approved. No TAB display and no `frameMode`.
+- **Approach** One private resolver returns a record per supplying event and performed occurrence: the card or the reason it is missing, realised pitches and voice. backing.ts builds attacks from it, replacing the direct use of `notes.chords`. harmonyVisits currently passes the destination bar's occurrence when it restores a chord (backing.ts, the `!slice.linearIn` branch), so carry the supplying visit separately. The voice is fixed in three places today: `backingParts`, resolve.ts `backing()` and the reader's audio load and schedule key. Derive bass from the event, not from the card. Compute `sourceHash` in the import path only when Part Roles are collected.
+- **Fixtures** Self-contained records for the five [pinned vectors](../handoffs/2026-12-17-0034-first-songs--firstsongs-to-lead.md#t5-evidence--introductory-card-mapping), with provenance and a fixed regeneration script that runs offline. The six-string F barre finger is missing from OpenChords: take it from Chordl fb1c126 chordl-guitar/src/instruments.ts and record that. Anything not in that evidence stays unresolved, never approved by default.
+- **Acceptance** The sound half of AC5 and AC7. Cases, each with independently written expected values:
+  - Three different valid cards for one event in the three tiers, then each tier removed in turn. A different override on the second pass of a repeat, including a chord held into, and restored at, the repeat.
+  - F/C top three 2–1–1 sounds 57 60 65 with bass 36. The same frets at capo 2 sound 59 62 67 and need their own entry.
+  - Ukulele C sounds 67 60 64 72 in string order.
+  - A mid-score key change on the bound staff, a flip, ±12, an instrument pick, a profile and a written view. Only the first two change the lookup.
+  - The same score as XML, MXL and text, with and without a BOM, gives one `sourceHash`. Reject a one-character source change.
+  - Tamper with each digest alone, including a finger-only change that leaves both Chordl hashes valid. Invalid, duplicate and stale entries follow the blocking rules, and unrelated slots still play.
+  - A missing card plays piano for that visit only, under the native and the external clock, and bass mute, chords mute and gain still act on it. The status is readable in both chromes and diagnostics aren't repeated.
+  - Change voice, bundle and capo during a pending load. No stale attack. One failed voice leaves the other roles audible.
+  - Without `chordVoice`, output equals the dispatch commit.
+- **Verify** `npm run test:harmony && npm run test:api && npm run test:manifest && npm run test:audio && npm run test:clock-embed && npm run test:parser-diff`, the declaration gate with a `t5` allowlist, and an injected extra optional member that must fail it.
+- **Negative controls** One fault at a time, each failing its own assertion then passing once restored: swap override and default, add capo twice, sort ukulele strings by pitch, skip the finger in `cardIndexHash`, let an invalid override fall through, use the restoring bar's occurrence.
+
+### T9 — Accompaniment TAB
+
+- **Depends on** T5 · **Kind** ui · **Risk** high · Public contract, so merge needs human approval. Numbered T9 to keep existing task IDs.
+- **Owns** S/lib/{harmony,part-roles,notation,tab,pdf}/**, S/lib/{transpose,part-controls}.ts, S/components/{PepperScore,PdfOverlay,DrawerControls}.tsx, S/styles.css, adjacent tests, validation/{harmony*,api.mjs,fixtures/harmony/**}, packages/pepperscore/{README,CHANGELOG}.md. Same exclusions as T5, other than the folders named here.
+- **Contract** Spec section [Accompaniment TAB](../specs/0034-timed-harmony.md#accompaniment-tab). The only public change is that generated chords may set `visible` and `print` to true. Generated bass stays false.
+- **Proof first** Generated chords have no staff today: the reference path inserts one silent five-line stack (mei-view.ts), existing TAB clones real notes and may refret them (tab-parts.ts), and the worker sizes chunks from the generated TAB count plus one reference (verovio.worker.ts:316). Before building the feature, prove that a timed string and fret group can go through the private view with no reserved edit. Cover a whole score, forced chunks, melody TAB beside it, the silent reference and the PDF. If it needs a reserved file, stop and name the smallest edit.
+- **Acceptance** The display half of AC5. Exact strings and frets on screen and in the PDF for the T5 vectors, muted strings absent, ukulele order kept. Four combinations of screen and print. Two fingerings on a repeat with the right pass labels, on a narrow screen, a wide screen and in print, with no overlap or clipping. Missing shape shows no frets. Hide and show while a chord is held gives no attack. Cursor, harmony inputs, saved record and audio match the T5 output.
+- **Verify** `npm run test:harmony && npm run test:tab && npm run test:tab-bake && npm run test:pdf && npm run test:chunks && npm run test:layout && npm run test:api`, plus the declaration gate with a `t9` allowlist.
+- **Negative controls** Sort ukulele strings by pitch, drop the second pass, send the TAB staff to playback, undercount a staff in a chunk.
 
 ### T6 — Frames, pagination and print
 
-- **Depends on** T5 · **Kind** ui · **Risk** high
-- **Owns** T5 source and validation paths plus S/components/*Frame*, S/components/PdfOverlay.tsx, S/lib/{pdf/**,paging.ts,stave-scale.ts}
-- **Acceptance** AC6. Render unique strip and inline frames from T5 shapes. Measure before line layout and pagination. Verify accessible fallback, readable labels, no overlay collisions or clipping, no new attacks while switching modes.
+- **Depends on** T9 · **Kind** ui · **Risk** high
+- **Owns** T5 and T9 source and validation paths plus S/components/*Frame*, S/components/PdfOverlay.tsx, S/lib/{pdf/**,paging.ts,stave-scale.ts}
+- **Acceptance** AC6. Render unique strip and inline frames from T5 shapes. Measure before line layout and pagination. Before dispatch, settle which face the frames use when `chordVoice` is piano. Verify accessible fallback, readable labels, no overlay collisions or clipping, no new attacks while switching modes.
 - **Verify** `node validation/harmony.mjs && npm run test:layout && npm run test:pdf`. Check 390×844 and 1280×820 and multi-page PDF. Negative control removes reserved height under a dense change.
 
 ### T7 — Consumer contract and regression gate
@@ -90,9 +113,9 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 
 ## Merge order
 
-T1 → T2 → T8 → T3 → T4 → T5 → T6 → T7. Independent cross-vendor plan approval precedes dispatch. Each code PR needs a fresh independent review, green checks and human merge authority under §5a when outside small auto-merge limits. No npm publication or deployment.
+T1 → T2 → T8 → T3 → T4 → T5 → T9 → T6 → T7. Independent cross-vendor plan approval precedes dispatch. Each code PR needs a fresh independent review, green checks and human merge authority under §5a when outside small auto-merge limits. No npm publication or deployment.
 
-**Public declaration gate, T4 to T6.** Build declarations at that task's dispatch SHA and at the candidate. Compare the root, audio and instruments entry points exactly: export names, and property names with optionality and type in both directions. Mutual assignability and test:api alone are not enough, since both can miss an extra optional field. The only differences allowed are that task's additions from the extension contract. Record the SHA and the cumulative allowlist in the return. In validation/harmony-contract.ts assert that the new fields type-check, and that fields due in later tasks are rejected. T6 rechecks R3–R4 print projections with frames. T7 reruns the complete R1–R4 suite.
+**Public declaration gate, T4, T5, T9 and T6.** Build declarations at that task's dispatch SHA and at the candidate. Compare the root, audio and instruments entry points exactly: export names, and property names with optionality and type in both directions. Mutual assignability and test:api alone are not enough, since both can miss an extra optional field. The only differences allowed are that task's additions from the extension contract. Record the SHA and the cumulative allowlist in the return. In validation/harmony-contract.ts assert that the new fields type-check, and that fields due in later tasks are rejected. T6 rechecks R3–R4 print projections with frames. T7 reruns the complete R1–R4 suite.
 
 ## Risks
 
