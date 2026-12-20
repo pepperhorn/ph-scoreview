@@ -223,3 +223,58 @@ The smaller fixture's wall-clock samples varied under shared load. The chunked s
 - **Remaining limitations:** First paint is slower on the 1,200-bar chunked Chords-on score. Dense narrow explicit layouts trade stave size for clearance. The seven additional renders measured TAB gaps and clearance on the target bar and visually inspected the score. They did not measure lyric text clearance. Physical phone use, physical printing, and T9-specific Firefox and WebKit journeys are unverified.
 - **Open questions:** None.
 - **For GBrain:** The marker-width estimate can miss the true limiting line at key changes with short notes. Measure each uncertain line in its engraved context before fitting a common scale. Project context came from `projects/scoreflow-music-reader/timed-harmony-0034`.
+
+## Round 6 · Short systems and the 320 px gutter
+
+- [Round 6 dispatch](2026-12-20-0034-t9-chords-tab--lead-to-codex.md#round-6--final-fixes-after-independent-review-3) and [R3 review](https://github.com/pepperhorn/ph-scoreview/pull/114#pullrequestreview-6431244920)
+- Reviewed base `3afba40db7c8219ebb723e7ea7d1e3f403c436b6`, merged dispatch `0149a00171042f396b67db259839392e5fe907b2`, acknowledgement `ae317f2`, render commit `736789826ee6ec41847740b6292ba19caa0cd763`, final render commit `8501d07`
+- Local branch `orch/0034-t9-chords-tab-r6` in `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-64262b45-e4a99e0703541759`. Remote branch `orch/0034-t9-chords-tab`, [draft #114](https://github.com/pepperhorn/ph-scoreview/pull/114).
+- GBrain project context came from `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/timed-harmony-0034`.
+
+### Proof of done
+
+The permanent Chromium tests reproduced both R3 blockers before the render edits. At 768 and 1280 CSS px, the eight-quarter-note-bar exercise, four-bar explicit repeat and three- and four-bar Auto exercises put two engraved systems in one reader block. The 320 px first-bar repeat overlapped the pass markers by 0.63–1.43 px, touched the repeat dots by 0.14–0.85 px and added 7–10 px of sideways scroll across two, three and six authored parts, with the reference on and off. [Short failures](/home/shaun/.cache/scoreview-t9-r6/red-short.log) · [Phone failures](/home/shaun/.cache/scoreview-t9-r6/red-phone.log) · [Exact repeat-dot control](/home/shaun/.cache/scoreview-t9-r6/control-min-gutter-fault.log)
+
+- **Short exercises.** The one-page probe measures regular spacing with justification off before choosing the fit. Explicit settings keep the 3-, 4- and 8-bar groups. Auto keeps the two-bar exercise together and regroups the three- and four-bar exercises as 2+1 and 3+1. The width pass runs again with the new grouping. Each block contains one engraved system and the expected written bar IDs. The suite checks the text and position of each note name and beat count below its own staff, lyrics in the three-bar fixture, both sets of markers and frets in the four-bar repeat, and natural centring of a one-bar exercise at both widths. [Short exercise measurements](/home/shaun/.cache/scoreview-t9-r6/short-final.log)
+- **320 px repeat.** The common scale and first engraved page width now use the actual space beside the controls. The first-line fit reserves the margins within that space. Across all six cases the smallest clearances were 3.59 px between pass markers, 8.21 px between fret groups and 3.77 px from repeat dots. The viewport had zero sideways overflow in every case. [Phone measurements](/home/shaun/.cache/scoreview-t9-r6/phone-exact.log)
+- **Maximum requested zoom.** The same six-part repeat at 400% exposed the case where fixed physical margins alone exceeded the first-line space and the staff collapsed. The margin rule now uses scale-dependent margins when the fixed ones leave too little room for the staff. Both reference states pass at 400%, with 4.12–4.52 px between pass markers and zero overflow. I inspected both before and after images. [Failing check](/home/shaun/.cache/scoreview-t9-r6/phone-maxzoom-permanent-red.log) · [Passing check](/home/shaun/.cache/scoreview-t9-r6/phone-maxzoom-green.log) · [Before](/home/shaun/.cache/scoreview-t9-r6/before-max-zoom/phone-320-6-reference-max-zoom.png) · [After](/home/shaun/.cache/scoreview-t9-r6/after/phone-320-6-reference-max-zoom.png)
+- **Existing fit.** The five 390 px fixtures with two changes, two with piano, four changes, and two and four with the reference reached 32.3, 30.9, 23.4, 28.9 and 21.5 px. Their floors remain 31, 30, 23, 26 and 20 px. The paired ordinary songs, 150% zoom, forced chunks, common height and the 768/1280 px fixtures also ran. [Dense measurements](/home/shaun/.cache/scoreview-t9-r6/focus-measured-dense.log) · [Paired endpoints](/home/shaun/.cache/scoreview-t9-r6/focus-screen-lines.log) · [Forced chunks](/home/shaun/.cache/scoreview-t9-r6/focus-measured-later.log)
+
+I inspected the before and after captures at both widths and all six phone combinations. The lower line of the four-bar Auto exercise was also inspected after scrolling. [768 px exercises](/home/shaun/.cache/scoreview-t9-r6/short-768-2-comparison.png) · [768 px four and eight bars](/home/shaun/.cache/scoreview-t9-r6/short-768-3-comparison.png) · [1280 px four and eight bars](/home/shaun/.cache/scoreview-t9-r6/short-1280-3-comparison.png) · [Bar 4 after scrolling](/home/shaun/.cache/scoreview-t9-r6/after/short-1280-4-auto-line-2.png) · [Phone captures, two and three parts](/home/shaun/.cache/scoreview-t9-r6/phone-1-comparison.png) · [Phone captures, three and six parts](/home/shaun/.cache/scoreview-t9-r6/phone-2-comparison.png) · [All before images](/home/shaun/.cache/scoreview-t9-r6/before) · [All after images](/home/shaun/.cache/scoreview-t9-r6/after)
+
+### Decisions made
+
+- Chords-on Vertical uses the actual available first-system width, so both physical margins and the first system fit beside the gutter.
+- Encoded multi-system layouts retain their compact minimum-width measurements and one scale. A whole score with no encoded break uses the regular width before it can fall through to the engraver's automatic breaking.
+- R3 finding 3 is deferred to S67 under the common-scale rule. Finding 4 follows the requested zoom cap.
+- This round changes the Chords-on Vertical fit, `validation/harmony-tab.mjs` and the two handoffs. The dispatch merge accounts for the ledger and plan history. The scope audit confirms the dispatch exclusions. [Scope audit](/home/shaun/.cache/scoreview-t9-r6/scope.log)
+
+### Negative controls and parity
+
+The six source faults ran independently in a disposable copy of the candidate. Each fault exited 1 at the named assertion. Each restored run exited 0.
+
+| Fault | Failed assertion |
+| --- | --- |
+| Compact measurement for an unbroken page | The 768 px eight-bar block contains two engraved systems. |
+| Old 180 px fit and page-width clamp | The two repeat pass markers overlap at 320 px. |
+| Skip the measured first width for dense chords | First-bar pass markers overlap with the reference on at 390 px. |
+| Measure only the highest-estimated later line | The forced-chunk case overlaps on written bar 5. |
+| Bypass screen justification | The first ordinary 390 px line ends at 420 px instead of 354 px. |
+| Use a separate fit for the first staff | The width-limited first and later systems differ in stave size. |
+
+[Negative control summary](/home/shaun/.cache/scoreview-t9-r6/control-summary.log)
+
+The fresh `23998049` build and candidate agree with both flags off on score markup, mix, cursor, native attacks, host schedule, saved record with its last-opened fields removed, and downloaded PDF text and pixels. The first parity attempt used a prior harness path whose dependencies had been removed. The completed runs import the current validation harness and use the same fixture on both trees. The final candidate matched on an unchanged rerun after a cold-copy PDF download timeout. [Dispatch capture](/home/shaun/.cache/scoreview-t9-r6/off-base.log) · [Candidate capture](/home/shaun/.cache/scoreview-t9-r6/off-exact.log) · [Cold-copy attempt](/home/shaun/.cache/scoreview-t9-r6/off-exact-cold.log)
+
+### Verification
+
+- `npm ci`, Chromium installation, `npm run check`, `npm run build` and `npm run test:manifest` passed. The final check and build reran after orch-deslop. The cleanup kept the fit-specific comment and existing path and removed redundant bookkeeping from the new assertions. [Final check, build and manifest](/home/shaun/.cache/scoreview-t9-r6/build-exact.log)
+- The strict typed host passed. The declaration check against exact `23998049` matched 438 reachable declarations with the T9 allowlist. Widening generated bass in a copied declaration failed at `PartRoleBindings.visible`. The comparison without the allowlist also failed. [Passing gate](/home/shaun/.cache/scoreview-t9-r6/declarations-restored.log) · [Bass widening control](/home/shaun/.cache/scoreview-t9-r6/declarations-bass-fault.log)
+- The first aggregate run timed out waiting for an existing Chords-off PDF download. The second passed that PDF case and lost the reader page context during a development edit. The final aggregate was launched after the last render and test commits. [First attempt](/home/shaun/.cache/scoreview-t9-r6/validation.log) · [Second attempt](/home/shaun/.cache/scoreview-t9-r6/validation-rerun.log) · [Final run](/home/shaun/.cache/scoreview-t9-r6/validation-exact.log)
+- The final `npm run test:validation` exited 0 across all 31 suites, including Harmony, TAB, TAB bake, chunks, layout, API, all 830 PepperScore tests and Chromium PDF. The 30-part PDF export produced three pages. Its longest timer gap was 265 ms against the 500 ms limit. Cancellation was 0, 22 and 16 ms at the three tested points. [Aggregate output](/home/shaun/.cache/scoreview-t9-r6/validation-exact.log)
+
+### Round 6 return
+
+- **Outcome:** Both accepted R3 findings are resolved within the approved scope. Draft #114 is ready for independent review.
+- **Verification boundary:** Chromium CSS viewports and digital PDF output. The narrow ensemble still uses the common scale, with finding 3 tracked in S67. Physical devices and paper were outside this check.
+- **For GBrain:** Measure regular spacing when an encoded layout has no break. Fit margins and notation together within the actual width beside the controls.
