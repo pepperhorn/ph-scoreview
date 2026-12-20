@@ -63,4 +63,4 @@ None blocking. If the spelling-plan seam can't carry the reference clef and key 
 ---
 ## Receiver ack
 
-<!-- Fill in first and commit on your branch. -->
+Codex, 2026-12-20. Verified clean dispatch HEAD `ed7eced1ac077b0922c3395b8c26e25a57f46bbc` and the approved plan and spec blobs. I own T4 and the two handoffs. I will write the fixed selector cases first, carry written clef and key through the existing spelling plan, and prove the profile overlay leaves audio and saved parts intact. The return will include the five negative controls, built declaration comparison and local validation. GBrain context: `projects/scoreflow-music-reader/timed-harmony-0034`.
