@@ -1,3 +1,5 @@
+import { sha256Hex } from '../file-state';
+import type { TimedHarmonyAttribute } from '../harmony/card-key';
 import type { XmlElement } from '../notation/xml-stream';
 import { instrumentForName, ucfirst, type Part, type Score } from '../score';
 import { resolveChoirNames } from '../tab/string-instruments';
@@ -15,7 +17,16 @@ export type RolePart = {
   rules?: PartRules;
   staves: RoleStaff[];
 };
-export type RoleSource = { parts: Map<string, RolePart>; diagnostics: Diagnostic[] };
+export type RoleSource = {
+  parts: Map<string, RolePart>;
+  diagnostics: Diagnostic[];
+  sourceHash?: string;
+  harmonyAttributes?: Map<string, TimedHarmonyAttribute[]>;
+};
+
+export function musicXmlSourceHash(text: string, bomAlreadyHandled = false) {
+  return 'sha256:' + sha256Hex(new TextEncoder().encode(bomAlreadyHandled ? text : text.replace(/^\uFEFF/, '')));
+}
 
 const sources = new WeakMap<object, RoleSource>();
 

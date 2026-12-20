@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { zipSync, strToU8 } from 'fflate';
+import { bundle as cardBundle, choice, corpus, identity as cardIdentity, source as cardXml, synthetic } from './fixtures/harmony/card-vectors.mjs';
 
 const fixture = name => readFile(new URL('./fixtures/' + name + '.musicxml', import.meta.url), 'utf8');
 const identity = { arrangement: 'ensemble', edition: 'concert', revision: '1' };
@@ -1048,6 +1050,210 @@ export async function checkProfileLevels(browser, port) {
     await page.waitForFunction(() => reader.engraving()[0].staves.some(staff => staff.staff === '101'));
     assert.deepEqual((await mix(page)).tracks.find(track => track.id === 'P1-1').instrument, 'piano');
     console.log('Profile level precedence, native hold, concert-basis projection and ukulele TAB passed.');
+  });
+}
+
+const nylon = 'acoustic_guitar_nylon', piano = 'acoustic_grand_piano', bass = 'acoustic_bass';
+const chordId = 'backing:chords', bassId = 'backing:bass';
+const cardRoles = (shapes, patch = {}) => ({
+  ...cardIdentity, bindings: bind({ P1: { role: 'melody' } }),
+  accompaniment: { staffId: 'P1-1', generate: ['chords', 'bass'], reference: true,
+    chordVoice: 'guitar-top3', shapes, ...patch },
+});
+const twoVoices = cardXml.replace('<root-step>F</root-step>', '<root-step>C</root-step>').replace('<part-name>Piano', '<part-name>Flute');
+const onlyFirst = { eventId: 'c', occurrence: 0, ...choice('C', synthetic([null, null, null, 5, 5, 3])) };
+const voices = cardRoles(cardBundle({ xml: twoVoices, overrides: [onlyFirst] }));
+const waitForCards = page => page.waitForFunction(() => reader.schedule?.events.some(event => event.gmSoundfont === 'acoustic_grand_piano'));
+const cardEvents = async page => (await schedule(page)).events.filter(event => event.id === chordId);
+
+export async function checkCardImports(browser, port) {
+  const roles = cardRoles(cardBundle({ approvedCards: [choice('C', corpus.cTop), choice('F', corpus.fTop)] }));
+  await readerPage(browser, port, { musicXml: cardXml, partRoles: roles, clock: true }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    const expected = await cardEvents(page);
+    assert.deepEqual(expected.map(event => event.midi), [55, 60, 64, 57, 60, 65]);
+    for (const bom of ['', '\uFEFF']) {
+      const xml = bom + cardXml;
+      const scoped = { ...roles, accompaniment: { ...roles.accompaniment,
+        shapes: cardBundle({ xml, approvedCards: roles.accompaniment.shapes.approvedCards }) } };
+      const zip = [...zipSync({
+        'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>'),
+        'score.xml': strToU8(xml),
+        'other.xml': strToU8(cardXml.replace('Prélude', 'Wrong member')),
+      })];
+      for (const [name, input] of [['musicxml', xml], ['mxl', zip], ['text', xml]]) {
+        for (const late of [false, true]) {
+          await page.reload();
+          await page.waitForFunction(() => window.reader);
+          await page.evaluate(({ name, input, scoped, late }) => {
+            const file = name === 'text' ? undefined : new File([typeof input === 'string' ? input : new Uint8Array(input)], 'song.' + name);
+            reader.render({ file, musicXml: name === 'text' ? input : undefined, partRoles: late ? false : scoped, clock: true });
+          }, { name, input, scoped, late });
+          await page.waitForFunction(() => reader.state.ready.length);
+          if (late) {
+            await page.waitForFunction(() => !reader.mix && !reader.schedule);
+            await enable(page, scoped);
+          }
+          await page.waitForFunction(() => reader.schedule?.events.filter(e => e.id === 'backing:chords').length === 6);
+          assert.deepEqual(await cardEvents(page), expected, `${name}, BOM count ${bom.length}, late ${late}`);
+        }
+      }
+    }
+    await page.evaluate(xml => reader.render({ musicXml: xml }), cardXml.replace('Prélude', 'Préluda'));
+    await page.getByRole('status').filter({ hasText: 'Shape bundle rejected for this song.' }).waitFor();
+    assert.equal((await mix(page)).diagnostics.filter(d => d.missingShape).length, 2);
+  });
+  console.log('UTF-8, optional BOM, MXL selected member, late opt-in and changed-source rejection passed.');
+}
+
+export async function checkCardVoices(browser, port) {
+  for (const chrome of ['minimal', 'full']) {
+    await readerPage(browser, port, {
+      musicXml: twoVoices, partRoles: voices, clock: chrome === 'minimal', chrome, settings: { bpm: 120, chordSymbols: true },
+    }, async page => {
+      await waitForCards(page);
+      const status = page.getByRole('status').filter({ hasText: 'Shape unavailable for C' });
+      assert.equal(await status.count(), 1);
+      await status.scrollIntoViewIfNeeded();
+      assert.ok(await status.isVisible());
+      assert.deepEqual((await cardEvents(page)).map(e => [e.midi, e.gmSoundfont ?? nylon]), [
+        [60, nylon], [64, nylon], [67, nylon], [60, piano], [64, piano], [67, piano],
+      ]);
+      assert.equal((await mix(page)).tracks.find(t => t.id === chordId).gmSoundfont, nylon);
+      assert.equal((await mix(page)).diagnostics.filter(d => d.missingShape).length, 1);
+      await openMixer(page);
+      await mute(page, bassId);
+      await volume(page, chordId, 55);
+      await closeMixer(page);
+      await page.evaluate(() => reader.play());
+      if (chrome === 'minimal') {
+        await page.evaluate(() => reader.handle.seek(3.2));
+        assert.deepEqual(await page.evaluate(() => reader.attacks), []);
+        assert.equal((await mix(page)).tracks.find(t => t.id === bassId).mute, true);
+        assert.equal((await mix(page)).tracks.find(t => t.id === chordId).gain, 55);
+        return;
+      }
+      await page.waitForFunction(() => reader.attacks.filter(attack => attack.sound === 'acoustic_guitar_nylon').length === 3);
+      await page.waitForFunction(() => reader.attacks.filter(attack => attack.sound === 'acoustic_grand_piano').length === 3);
+      const attacks = await page.evaluate(() => reader.attacks);
+      const chordAttacks = attacks.filter(attack => [nylon, piano].includes(attack.sound));
+      assert.deepEqual(chordAttacks.map(a => [a.note, a.sound]), [[60, nylon], [64, nylon], [67, nylon], [60, piano], [64, piano], [67, piano]]);
+      assert.equal(new Set(chordAttacks.map(a => a.track)).size, 1);
+      assert.ok(chordAttacks.every(a => Math.abs(a.gain - .55 * .8 / Math.sqrt(3)) < 1e-6));
+      assert.ok(attacks.some(a => a.sound === bass && a.note === 36 && a.gain === 0));
+      await openMixer(page);
+      await mute(page, chordId);
+      await closeMixer(page);
+      for (const [at, voice] of [[.5, nylon], [3, piano]]) {
+        const previous = await page.evaluate(() => reader.attacks.length);
+        await page.evaluate(at => reader.handle.seek(at), at);
+        // The score may have reached its end while the mixer was open.
+        await page.evaluate(() => { if (!document.querySelector('.playback-line')) reader.play(); });
+        await page.waitForFunction(({ previous, voice }) => reader.attacks.slice(previous).filter(a => a.sound === voice).length >= 3, { previous, voice });
+        assert.ok((await page.evaluate(({ previous, voice }) => reader.attacks.slice(previous).filter(a => a.sound === voice),
+          { previous, voice })).every(a => a.gain < .005));
+      }
+    });
+  }
+
+  for (const [failed, surviving, seek] of [[nylon, piano, 3], [piano, nylon, .5]]) {
+    await readerPage(browser, port, { musicXml: twoVoices, partRoles: voices, settings: { bpm: 120 } }, async page => {
+      await page.route(url => url.pathname.endsWith('/' + failed + '.json'), route => route.abort());
+      const failure = page.waitForEvent('console', message => message.type() === 'warning' && message.text().includes(failed));
+      await page.evaluate(() => reader.play());
+      await failure;
+      const previous = await page.evaluate(() => reader.attacks.length);
+      await page.evaluate(at => reader.handle.seek(at), seek);
+      await page.waitForFunction(({ previous, surviving }) => reader.attacks.slice(previous).some(a => a.sound === surviving),
+        { previous, surviving });
+      assert.ok(await page.evaluate(failed => reader.attacks.every(a => a.sound !== failed), failed));
+    });
+  }
+  console.log('Both chromes, native sample programs, shared gain, seek, mute and isolated voice failures passed.');
+}
+
+export async function checkPendingCardChanges(browser, port) {
+  for (const update of ['voice', 'bundle', 'capo']) {
+    await readerPage(browser, port, { musicXml: twoVoices, partRoles: voices, settings: { bpm: 120 } }, async page => {
+      await waitForCards(page);
+      let requested, paused;
+      const stalled = new Promise(resolve => { requested = resolve; });
+      const release = new Promise(resolve => { paused = resolve; });
+      await page.route(url => url.pathname.endsWith('/' + nylon + '.json'), async route => {
+        requested();
+        await release;
+        await route.continue();
+      });
+      await page.evaluate(() => { void reader.play(); });
+      try {
+        await Promise.race([stalled, page.waitForFunction(() => reader.attacks.length).then(() => { throw Error('Attack before stalled pack'); })]);
+        if (update === 'voice') await enable(page, cardRoles(voices.accompaniment.shapes, { chordVoice: 'piano' }));
+        if (update === 'bundle') await enable(page, cardRoles(cardBundle({ xml: twoVoices })));
+        if (update === 'capo') await page.evaluate(() => reader.render({ settings: { bpm: 120, capo: 2 } }));
+        await page.waitForFunction(update => {
+          const chords = reader.schedule?.events.filter(e => e.id === 'backing:chords');
+          return chords?.length && (update === 'voice' ? chords.every(e => !e.gmSoundfont) : chords.every(e => e.gmSoundfont === 'acoustic_grand_piano'));
+        }, update);
+      } finally { paused(); }
+      // A second Play must use the replacement schedule. The pending first Play is retired.
+      await page.evaluate(() => reader.play());
+      await page.waitForFunction(() => reader.attacks.some(a => a.sound === 'acoustic_grand_piano'));
+      assert.ok(await page.evaluate(() => reader.attacks.every(a => a.sound !== 'acoustic_guitar_nylon')));
+    });
+  }
+  console.log('Changing voice, bundle or capo during a stalled nylon pack load retired the stale attack.');
+}
+
+export async function checkCardOwnersAndPick(browser, port) {
+  const withProfile = cardRoles(voices.accompaniment.shapes, { profile: 'flute' });
+  await readerPage(browser, port, { musicXml: twoVoices, partRoles: withProfile, clock: true, settings: { bpm: 30 } }, async page => {
+    await waitForCards(page);
+    const before = await schedule(page);
+    const melody = (await mix(page)).tracks.find(track => track.id === 'P1-1');
+    await pickMelody(page, 'Trombone', 'Flute');
+    await page.waitForFunction(() => reader.mix.tracks.some(track => track.id === 'P1-1' && track.instrument === 'trombone'));
+    await waitForCards(page);
+    assert.equal(melody.instrument, 'flute');
+    const after = await schedule(page);
+    assert.deepEqual(after.events.filter(e => e.id !== 'P1-1'), before.events.filter(e => e.id !== 'P1-1'));
+    assert.deepEqual(after.harmony, before.harmony);
+    assert.equal((await mix(page)).diagnostics.find(d => d.missingShape).missingShape.chord, 'C');
+  });
+
+  const silence = cardXml.replaceAll('<kind>major</kind>', '<kind text="N.C.">none</kind>');
+  const owner = twoVoices.replace('</part-list>', '<score-part id="P2"><part-name>Guitar</part-name></score-part></part-list>')
+    .replace('</score-partwise>', '<part id="P2"><measure number="1"><note><rest/><duration>4</duration></note></measure></part></score-partwise>');
+  for (const [xml, parts] of [[silence, { P1: { role: 'melody' } }], [owner, { P1: { role: 'melody' }, P2: { role: 'accompaniment', function: 'chords' } }]]) {
+    const roles = { ...cardRoles(cardBundle({ xml })), bindings: bind(parts) };
+    await readerPage(browser, port, { musicXml: xml, partRoles: roles, clock: true }, async page => {
+      await page.waitForFunction(() => reader.schedule);
+      assert.deepEqual(await cardEvents(page), []);
+      assert.ok((await mix(page)).diagnostics.every(d => !d.missingShape));
+      assert.equal(await page.locator('.shape-status').count(), 0);
+    });
+  }
+}
+
+export async function checkCardPlayback(browser, port) {
+  await checkCardImports(browser, port);
+  await checkCardVoices(browser, port);
+  await checkPendingCardChanges(browser, port);
+  await checkCardOwnersAndPick(browser, port);
+}
+
+export async function captureOmittedChordVoice(browser, port) {
+  const omitted = { ...cardIdentity, bindings: bind({ P1: { role: 'melody' } }), accompaniment };
+  return readerPage(browser, port, { musicXml: twoVoices, partRoles: omitted, persist: 'card-parity', settings: { bpm: 120 } }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    const text = await print(page, [1, 2, 1, 2]);
+    await page.evaluate(() => reader.play());
+    await page.waitForFunction(() => reader.attacks.filter(a => a.sound === 'acoustic_grand_piano').length >= 3);
+    await page.evaluate(() => reader.handle.stop());
+    return page.evaluate(async text => {
+      const attacks = reader.attacks.map(a => [a.note, a.track, a.gain, a.sound]);
+      return { text, engraving: reader.engraving(), keys: reader.keyGroups(), pdf: reader.pages.at(-1),
+        mix: reader.mix, schedule: reader.schedule, parts: (await reader.record()).parts, attacks };
+    }, text);
   });
 }
 

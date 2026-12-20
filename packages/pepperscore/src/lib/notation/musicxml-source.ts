@@ -6,6 +6,7 @@ import { linkTabParts } from '../tab/tab-parts';
 import { localNameOf, scanXml, XmlElement, XmlError, XmlTreeBuilder, type XmlAttribute } from './xml-stream';
 import type { NoteMark, PedalChange, PlaybackMarks } from '../playback/source-marks';
 import { addFraction, compareFraction, divisionsFraction, formatFraction, fromNumber, ZERO } from '../playback/fraction';
+import type { TimedHarmonyAttribute } from '../harmony/card-key';
 import { normalizeHarmony, type HarmonyEvent } from '../harmony/source';
 import { RoleCollector, type RoleSource } from '../part-roles/source';
 
@@ -322,6 +323,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
   const builder = new XmlTreeBuilder();
   const playback = playbackCollector();
   const harmony: HarmonyEvent[] = [];
+  const harmonyAttributes = roles && new Map<string, TimedHarmonyAttribute[]>();
   const navigationMeasures: MeasureNavigation[] = [];
   const navigationNotes: string[][] = [];
   const readNavigation = musicXmlNavigationReader();
@@ -383,6 +385,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       staffMap: new Map(), divisions: 1, partKey: key, partBeats: 4, partBeatType: 4, partClef: '',
       partTransposition: { semitones: 0 }, staffTranspositions: new Map(),
     };
+    harmonyAttributes?.set(id, []);
     playback.pedals.begin(element.getAttribute('id') || '');
   };
 
@@ -393,7 +396,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
     let furthestForward = 0;
     const implicit = m.getAttribute('implicit') === 'yes';
     let harmonyCursor = ZERO;
-    const hasHarmony = m.children.some(item => item.localName === 'harmony');
+    const trackHarmonyPosition = m.children.some(item => item.localName === 'harmony' || (harmonyAttributes && item.localName === 'attributes'));
     let last: ScoreNote | undefined;
     const harmonyByTime = new Map<number, string>();
     let harmonyIndex = 0;
@@ -420,6 +423,22 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         const staffNumber = Number(item.getAttribute('number'));
         if (staffNumber > 0) staffTranspositions.set(staffNumber, interval);
         else state.partTransposition = interval;
+      }
+      const timed = harmonyAttributes?.get(id);
+      if (timed) {
+        const position = { bar: index, beat: formatFraction(harmonyCursor) };
+        // Within one block, an explicit staff key takes precedence over a part-wide key.
+        const keys = children(attributes, 'key').sort((a, b) => Number(a.getAttribute('number')) - Number(b.getAttribute('number')));
+        for (const item of keys) {
+          const fifths = Number(value(item, 'fifths'));
+          if (value(item, 'fifths') && Number.isSafeInteger(fifths) && Math.abs(fifths) <= 7) {
+            timed.push({ position, staff: Number(item.getAttribute('number')) || undefined,
+              key: { fifths, mode: value(item, 'mode') === 'minor' ? 'minor' : 'major' } });
+          }
+        }
+        if (!concertScore) for (const item of children(attributes, 'transpose')) {
+          timed.push({ position, staff: Number(item.getAttribute('number')) || undefined, interval: musicXmlTranspose(item) });
+        }
       }
       staffMap.forEach((staffPart, staff) => {
         const measure = staffPart.measures[index];
@@ -497,7 +516,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         cursor += amount / state.divisions;
         if (item.localName === 'backup') cursor = Math.max(0, cursor);
         else if (implicit) furthestForward = Math.max(furthestForward, cursor);
-        if (hasHarmony) {
+        if (trackHarmonyPosition) {
           harmonyCursor = addFraction(harmonyCursor, divisionsFraction(amount, state.divisions));
           if (item.localName === 'backup' && compareFraction(harmonyCursor, ZERO) < 0) harmonyCursor = ZERO;
         }
@@ -545,7 +564,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       }
       if (!chord && !grace) {
         cursor += duration;
-        if (hasHarmony && Number.isFinite(duration)) {
+        if (trackHarmonyPosition && Number.isFinite(duration)) {
           const ticks = child(item, 'duration');
           harmonyCursor = addFraction(harmonyCursor, ticks ? divisionsFraction(number(item, 'duration'), state.divisions) : fromNumber(duration));
         }
@@ -673,6 +692,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
   const playableParts = parts.filter(p => sounding(p) || shapesPlayback(p));
   const score = linkTabParts(normalizedScore({ title, subtitle, composer, credits: otherCredits, source: 'MusicXML', tempo, beats, beatType, key, ...(keyMode ? { keyMode } : {}), parts: playableParts.length ? playableParts : parts }));
   const roleSource = roles?.finish(score);
+  if (roleSource) roleSource.harmonyAttributes = harmonyAttributes;
   resolveChoirNames(score);
   // Navigation is read once from the first source part and shared by every staff.
   const measureCount = score.parts[0].measures.length;

@@ -295,6 +295,79 @@ Set `accompaniment.profile` to display the melody and its chord reference for on
 
 The reader fits the displayed melody by phrase. On screen and in PDF the reference shares the melody's written key, and piano uses a separate bass-clef left-hand register. If a complete stack cannot fit, the reference omits it and `onMixChange` reports the event. The chord symbol and scheduled audio continue. Ukulele uses re-entrant G4–C4–E4–A4 TAB. A profile and its range level change the view until the reader picks an instrument. The picked instrument sounds at the range level shown in the picker and at the octaves shown in the score, including any reader octave moves. **As written** plays the source sound. The pick is session-only. It clears when the profile, arrangement, edition, revision or document changes, and on reload. Removing the profile restores the saved switch.
 
+#### Pinned chord cards
+
+Set `accompaniment.chordVoice` to `guitar-top3`, `guitar` or `ukulele` and pass a `ShapeBundle` in `accompaniment.shapes`. `guitar` selects the verified introductory six-string face. All three faces play the nylon guitar sound. Omit the voice or pass `piano` for the ordinary piano backing.
+
+The producer checks song identity, the generator and library versions, and published card IDs and revisions against its approved list. It should report missing cards when it builds a bundle. PepperScore checks arrangement, edition and revision, the source and list digests, and each selected card's structure and shape and pitch digests. It requires nonempty `songId` and `libraryVersion` and a well-formed `generatorHash`. These three fields are producer attestations.
+
+**Build the lookup key.** Match the four fields `chord`, `concertKey`, `capo` and the card's `face`. Use the structured MusicXML harmony even when the printed label has custom text. Build the chord from the spelled root, the suffix below, each degree as `(<type><accidentals><value>)` sorted by numeric value and then type, and `/<bass>` when the event has a bass. Accidentals are repeated ASCII `#` or `b`. For example, `F/C`, `Fm6`, `C7(addb9)` and `G7(subtract3)(alter#5)` are distinct. Unlisted kinds are unsupported.
+
+| MusicXML kind | Suffix | MusicXML kind | Suffix |
+| --- | --- | --- | --- |
+| major | empty | minor | `m` |
+| augmented | `aug` | diminished | `dim` |
+| dominant | `7` | major-seventh | `maj7` |
+| minor-seventh | `m7` | major-minor | `m(maj7)` |
+| diminished-seventh | `dim7` | half-diminished | `m7b5` |
+| augmented-seventh | `aug7` | major-sixth | `6` |
+| minor-sixth | `m6` | suspended-second | `sus2` |
+| suspended-fourth | `sus4` | power | `5` |
+
+1. Apply the harmony offset first. At that position, read the key for the bound staff, including keys numbered for it and keys that change mid-measure. With no key the signature starts at zero fifths in major. Convert the signature to concert by adding `7 × chromatic − 12 × diatonic` for the staff's source interval at that position. Use the MusicXML interval's signed diatonic steps including any octave changes. For a missing diatonic value use `Math.round(chromatic * 7 / 12)`. A concert-score source needs no interval adjustment.
+2. Use zero for whole-octave shifts including ±12. At zero, retain the concert signature, shifting it by 12 fifths toward zero until it is in −7…7. For any other transposition, choose the signature for the shifted relative major pitch class from this array indexed by C through B in semitones: `[0,-5,2,-3,4,-1,6,1,-4,3,-2,5]`. The relative major pitch class before the shift is `(7 * concertFifths) mod 12`. For the enharmonic flip, swap by 12 fifths when the other signature is in −7…7. The major tonics from −7 to +7 are `Cb Gb Db Ab Eb Bb F C G D A E B F# C#`, and the minor tonics are `Ab Eb Bb F C G D A E B F# C# G# D# A#`. Use the target tonic as `concertKey`, adding `m` in minor.
+3. Move the root and bass to concert with the harmony event's own source interval. Then move them by the spelled interval from the unfolded concert tonic to the target tonic. Its chromatic size is the step 2 shift and its diatonic size is `(7 * shift - (targetFifths - concertFifths)) / 12`. This keeps the written letter relation and spells the accidentals from the final pitches. C♯ major at 0 and ±12 gives `C#`, or `Db` when flipped. A change from C to F♯ major gives `Ab` for an event in the new key at +2. Written C♭ major for B♭ trumpet becomes concert B-double-flat and uses `A` at zero shift.
+4. Keep the onset key for a held chord. The capo is the reader's `settings.capo` in 0–12. It changes which entry applies and adds to its fretted pitches. The chord, its key and its independent bass stay at the same pitch. The profile, instrument picker, teaching level, melody TAB tuning and written or concert view are independent of the lookup.
+
+**Bind each visit.** Use the harmony element's `id` as `eventId` when present. Otherwise use `<readerStaffId>-h<sourceBarIndex>-<harmonyOrdinal>`. The staff ID is the MusicXML part ID plus `-` and the one-based staff number (default 1). Both indexes are zero based, and the ordinal counts every harmony in that part's source bar, across all staves and including explicit silence and elements with authored IDs. For example, the second harmony in the first bar on `P1-1` uses `P1-1-h0-1` even when its offset moves it to beat 1 of the second bar. `occurrence` starts at 0 for each event and counts its performed onsets. Only the last harmony at a shared beat is counted. A hold, forward skip or seek keeps its supplying visit. A backward restore uses that event's latest performed visit, or skips the override tier if the event never played. The public `harmony[].occurrence` is still the bar occurrence.
+
+Try the matching `overrides` entry for that event and occurrence first, then `songDefaults`, then `approvedCards`. Duplicate or invalid matches block that slot. A stale override for a missing event or occurrence, or a different chord at the same key and capo, is ignored and reported. A usable lower-tier card clears the gap. Entries scoped to another key, capo or face do not apply. An approved F/C entry may explicitly use the F top-three card while keeping its C bass. Each slash key requires its own approved entry.
+
+**Encode the card.** List the guitar strings by number `6 5 4 3 2 1` with open MIDI `40 45 50 55 59 64`, or the ukulele strings `4 3 2 1` with open MIDI `67 60 64 69`. Keep this physical order in the record. `guitar-top3` has all six entries with null frets for strings 6, 5 and 4. Frets are absolute from the capo (0 open, null muted, otherwise 1–24). Sounding MIDI is `openMidi + capo + fret` in 0–127. At least one string must sound. `baseFret` is the diagram start in 1–24. Fingers 1–4 apply to fretted strings. A barre runs from the higher number to the lower number, covers at least two strings and uses fret 1–24 and finger 1–4. The sounding strings under it are at or above its fret, with at least one at that fret. For a published barre with no finger, record a finger from a pinned source or one approved by the producer. Otherwise omit the card and report the gap.
+
+**Hash the canonical strings.** Every digest is `sha256:` followed by 64 lowercase hex characters. Hash exactly the UTF-8 bytes of each string.
+
+- `sourceHash` uses the original MusicXML text or MXL score member selected by its container, before conversion. Decode UTF-8 and consume exactly one leading U+FEFF in total. Preserve all remaining characters and line endings.
+- Chordl `shapeHash` is `shape/1|fretted|<face>|<comma-separated-open-MIDI>|capo=<capo>|<comma-separated-frets>` with `x` for null. Chordl `pitchHash` is `pitch/1|<comma-separated-sounding-MIDI>` in numeric ascending order with duplicates. Use the entry's own capo for both hashes. Retain the card's published identity when deriving a different capo entry.
+- `cardIndexHash` is `JSON.stringify(["cards/1", approvedCards])` and `overridesHash` is `JSON.stringify(["overrides/1", songDefaults, overrides])` after packing and sorting the entries. Pack a choice as `[chord, concertKey, capo, card]` and an override as `[eventId, occurrence, chord, concertKey, capo, card]`. Pack each card as `[cardId, cardRevision, face, cardSymbol, shapeHash, pitchHash, baseFret, strings, barres]`. Its strings are `[string, openMidi, fret, fingerOrNull]` and its barres are `[fromString, toString, fret, finger]`. Sort barres numerically by those four fields in order. Sort each list by each packed entry's own `JSON.stringify` string in UTF-16 code-unit order. Serialize without indentation or a trailing newline.
+
+**Read the result.** The Chords track has the nylon soundfont and keeps one gain and mute. A gap uses the regular piano voicing on that track for the affected visit, or silence if the chord has no voicing. An external player uses `event.gmSoundfont ?? track.gmSoundfont` so the piano fallback uses `acoustic_grand_piano`. A missing card produces “Shape unavailable for” and the affected chord names. A rejected bundle produces one song status. Through `onMixChange`, each distinct chord, key, capo, face and reason appears once under `diagnostics` with its structured `missingShape` fields. Reasons are `Missing shape`, `Invalid shape`, `Conflicting shapes` and `Rejected shape bundle`. `Stale shape override` identifies an ignored override and carries no `missingShape`. Explicit silence and authored chord owners produce no gaps. PepperScore reports these to the host, which owns persistence and delivery.
+
+**Golden bundle.** The following source ends at `</score-partwise>` with no final line feed. Its override uses the original bar and ordinal for F. The six-string F card sounds MIDI 41, 48, 53, 57, 60 and 65. The first C falls back to piano for this face.
+
+```xml
+<score-partwise version="4.0">
+  <work><work-title>Prélude</work-title></work>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <harmony id="c"><root><root-step>C</root-step></root><kind>major</kind></harmony>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>
+      <harmony><root><root-step>F</root-step></root><kind>major</kind><offset>1</offset></harmony>
+    </measure>
+    <measure number="2">
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration></note>
+    </measure>
+  </part>
+</score-partwise>
+```
+
+```json
+{"arrangement":"first-songs","edition":"concert","revision":"1","version":1,"songId":"prélude","libraryVersion":"cards@0.3.0/guitar@0.3.1","generatorHash":"sha256:82200f9027aee9ba620f0d7058a853673f3784ced3a5ffa180d89db1ec673ab1","sourceHash":"sha256:ac2bd8f6ccef34d590f5504f098059444a5c14b8f254fde4bda452b1f408e357","cardIndexHash":"sha256:968ccbd9a50be2369ad416f53984b8406c64bb1cef531bdb9a28e324297f957e","overridesHash":"sha256:c099fceb6060f1498c777a35f33da7f1005bc8af7f4957fb7abf68c69c9ce741","approvedCards":[{"chord":"F","concertKey":"C","capo":0,"shape":{"cardId":"v_01AY23YE9E0RY5S86W9GH7RMNG","cardRevision":"1","face":"guitar","cardSymbol":"Fmaj","baseFret":1,"strings":[{"string":6,"openMidi":40,"fret":1},{"string":5,"openMidi":45,"fret":3,"finger":3},{"string":4,"openMidi":50,"fret":3,"finger":4},{"string":3,"openMidi":55,"fret":2,"finger":2},{"string":2,"openMidi":59,"fret":1},{"string":1,"openMidi":64,"fret":1}],"barres":[{"fromString":6,"toString":1,"fret":1,"finger":1}],"shapeHash":"sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9","pitchHash":"sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130"}}],"songDefaults":[],"overrides":[{"eventId":"P1-1-h0-1","occurrence":0,"chord":"F","concertKey":"C","capo":0,"shape":{"cardId":"v_01AY23YE9E0RY5S86W9GH7RMNG","cardRevision":"1","face":"guitar","cardSymbol":"Fmaj","baseFret":1,"strings":[{"string":6,"openMidi":40,"fret":1},{"string":5,"openMidi":45,"fret":3,"finger":3},{"string":4,"openMidi":50,"fret":3,"finger":4},{"string":3,"openMidi":55,"fret":2,"finger":2},{"string":2,"openMidi":59,"fret":1},{"string":1,"openMidi":64,"fret":1}],"barres":[{"fromString":6,"toString":1,"fret":1,"finger":1}],"shapeHash":"sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9","pitchHash":"sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130"}}]}
+```
+
+Canonical strings for the golden bundle, one per line in shape, pitch, card index and overrides order:
+
+```text
+shape/1|fretted|guitar|40,45,50,55,59,64|capo=0|1,3,3,2,1,1
+pitch/1|41,48,53,57,60,65
+["cards/1",[["F","C",0,["v_01AY23YE9E0RY5S86W9GH7RMNG","1","guitar","Fmaj","sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9","sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130",1,[[6,40,1,null],[5,45,3,3],[4,50,3,4],[3,55,2,2],[2,59,1,null],[1,64,1,null]],[[6,1,1,1]]]]]]
+["overrides/1",[],[["P1-1-h0-1",0,"F","C",0,["v_01AY23YE9E0RY5S86W9GH7RMNG","1","guitar","Fmaj","sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9","sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130",1,[[6,40,1,null],[5,45,3,3],[4,50,3,4],[3,55,2,2],[2,59,1,null],[1,64,1,null]],[[6,1,1,1]]]]]]
+```
+
+The [offline fixture producer](../../validation/fixtures/harmony/card-vectors.mjs) regenerates the [golden JSON](../../validation/fixtures/harmony/card-golden.json) and checks the five catalogue pins against their published digests. For negative vectors, replace just one digest with `sha256:` followed by 64 zeroes. Changing the source, card-index or overrides digest rejects the bundle. For a shape or pitch digest change, recompute the two list digests so the invalid entry reaches lookup. Changing a valid finger while retaining both list digests also rejects the bundle, even when its shape and pitch digests stay valid. A well-formed replacement for the generator digest remains a producer attestation.
+
 
 With either clock, use `onPlaybackEvents` for the complete schedule and `onMixChange` for independent track updates. Join by track `id` within the current score and keep preferences by the opaque scoped `key` when present. Apply mute and gain to voices already playing. A view change alone needs no new attacks. Event times are performed seconds, with transposed MIDI and source harmony symbols. A null callback value retires the previous data. With `clock`, the host alone schedules audio and owns seeking.
 

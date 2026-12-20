@@ -1,4 +1,4 @@
-import type { Accompaniment, AccompanimentProfile, PepperScorePartRoles, PepperScoreProps, PartRoleBindings, PartMix, PartPlayback, PartChange } from 'pepperscore';
+import type { Accompaniment, AccompanimentProfile, PepperScorePartRoles, PepperScoreProps, PartRoleBindings, PartMix, PartPlayback, PartChange, CardFace, CardShape, ShapeChoice, ShapeBundle, PartRoleDiagnostic, PartPlaybackEvent } from 'pepperscore';
 
 const bindings: PartRoleBindings = {
   version: 1,
@@ -31,9 +31,27 @@ const profiled: Accompaniment = { staffId: 'P1-1', profile, rangeLevel: 'beginne
 const wrongProfile: Accompaniment = { staffId: 'P1-1', profile: 'viola' };
 // @ts-expect-error Only existing reader levels are accepted.
 const wrongLevel: Accompaniment = { staffId: 'P1-1', rangeLevel: 'expert' };
-// @ts-expect-error T5 owns chord voice.
+const face: CardFace = 'guitar';
+const barre: CardShape['barres'][number] = { fromString: 6, toString: 1, fret: 1, finger: 1 };
+const shape: CardShape = {
+  cardId: 'published', cardRevision: '1', face, cardSymbol: 'Fmaj', shapeHash: '', pitchHash: '',
+  baseFret: 1, strings: [{ string: 1, openMidi: 64, fret: 1, finger: 1 }], barres: [barre],
+};
+const choice: ShapeChoice = { chord: 'F', concertKey: 'C', capo: 0, shape };
+const bundle: ShapeBundle = {
+  arrangement: 'duet', edition: 'concert', revision: '1', version: 1, songId: 'song', sourceHash: '',
+  generatorHash: '', cardIndexHash: '', overridesHash: '', libraryVersion: '1',
+  songDefaults: [], overrides: [{ ...choice, eventId: 'event', occurrence: 0 }], approvedCards: [choice],
+};
 const chordVoice: Accompaniment = { staffId: 'P1-1', chordVoice: 'piano' };
-// @ts-expect-error T5 owns shapes.
-const shapes: Accompaniment = { staffId: 'P1-1', shapes: {} };
+const shapes: Accompaniment = { staffId: 'P1-1', chordVoice: face, shapes: bundle };
+const gap: PartRoleDiagnostic = { origin: 'generation', target: 'event', reason: 'Missing shape',
+  missingShape: { chord: 'F', concertKey: 'C', capo: 0, face } };
+const fallback: PartPlaybackEvent = { id: 'backing:chords', midi: 60, velocity: 82, startSeconds: 0,
+  soundEndSeconds: 1, gmSoundfont: 'acoustic_grand_piano' };
+// @ts-expect-error Digit is internal.
+type Digit = import('pepperscore').Digit;
+// @ts-expect-error A fretted voice requires one of the three approved faces.
+const otherVoice: Accompaniment = { staffId: 'P1-1', chordVoice: 'bass' };
 // @ts-expect-error T6 owns frame mode.
 const frameMode: Accompaniment = { staffId: 'P1-1', frameMode: 'both' };

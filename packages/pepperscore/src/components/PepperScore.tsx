@@ -7,7 +7,9 @@ import SkinBar from './SkinBar';
 import DrawerControls from './DrawerControls';
 import { skinKey, skinStyle, warnInvalidTheme, type PepperScoreSkin } from '../lib/skin';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { backingEvents, backingParts, BASS, CHORDS, harmonyChanges, profiledReference, referenceLayers, type SoundPart } from '../lib/harmony/backing';
+import { backingEvents, backingParts, BASS, cardPlayback, cardVoice, CHORDS, harmonyChanges, profiledReference, referenceLayers, type CardContext, type SoundPart } from '../lib/harmony/backing';
+import { cardResolver } from '../lib/harmony/cards';
+import { rolesFor } from '../lib/part-roles/source';
 import { profileFor } from '../lib/harmony/profiles';
 import type { PartChange, PartMix, PartPlayback, PepperScorePartRoles } from '../lib/part-roles/contract';
 import { partMix, partPlayback, performanceEvents } from '../lib/part-roles/reader';
@@ -75,6 +77,21 @@ const soundRequest = (part: SoundPart): SoundRequest => {
 };
 /** Sample packs route each note to its part's gain, so parts share them; sf2 and note-file players are bound to one part's gain. */
 const audioKey = (plan: SoundPlan, part: SoundPart) => plan.kind === 'sample-pack' ? planKey(plan) : `${planKey(plan)}|${part.id}`;
+const voiceKey = (id: string, sound?: string) => sound && id === CHORDS ? `${id}:${sound}` : id;
+
+type CardInput = { score: Score; changes: ReturnType<typeof harmonyChanges>; context?: CardContext };
+
+const projectCards = (input: CardInput, timeline: BaseTimeline, bpm: number) =>
+  input.context && cardPlayback(input.changes, input.score, timeline, bpm, input.context);
+const cardResultsMatch = (before: CardInput, after: CardInput, timeline: BaseTimeline, bpm: number) => {
+  if (before === after || (!before.context && !after.context)) return true;
+  const sound = (input: CardInput) => backingEvents(input.changes, input.score, timeline, bpm, 0, projectCards(input, timeline, bpm))
+    .filter(event => event.partId === CHORDS)
+    .map(({ midi, gmSoundfont, startSeconds, soundEndSeconds }) =>
+      [midi, gmSoundfont ?? playbackSound(input.context ? cardVoice : backingParts[0]), startSeconds, soundEndSeconds]);
+  return JSON.stringify(sound(before)) === JSON.stringify(sound(after));
+};
+
 const SILENT_PLAYBACK_NOTICE = 'Audio couldn’t start on this device — playing silently.';
 /** Systems drawn ahead of the playhead during playback (large scores draw systems on demand). */
 const LOOKAHEAD_SYSTEMS = 2;
@@ -589,6 +606,39 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const harmonyPitch = audioSwitches === partSwitches ? audioPitch.scorePitch : readerPitch(score, partSwitches, prefs.scorePitch).scorePitch;
   const changes = useMemo(() => melody ? harmonyChanges(score, melody.id, harmonyPitch, prefs.semitones, prefs.keyFlip) : [],
     [score, melody, harmonyPitch, prefs.semitones, prefs.keyFlip]);
+  const face = roles?.tracks.has(CHORDS) ? roles.chordFace : undefined;
+  const bundle = roles?.shapes;
+  const arrangement = roles?.identity.arrangement, edition = roles?.identity.edition, revision = roles?.identity.revision;
+  const roleSource = rolesFor(score);
+  const backingStaff = roles?.staffId;
+  const staff = backingStaff ? roles?.tracks.get(backingStaff) : undefined;
+  const staffNumber = staff && 'staff' in staff ? staff.staff : undefined;
+  const sourcePart = staff && 'partId' in staff ? staff.partId : undefined;
+  const resolver = useMemo(() => face && arrangement && edition && revision
+    ? cardResolver(bundle, { arrangement, edition, revision }, roleSource?.sourceHash) : undefined,
+    [face, bundle, arrangement, edition, revision, roleSource]);
+  // A host can re-create the bundle after a mix callback. Equal verified lists use the same resolver.
+  const cardContext = useMemo((): CardContext | undefined => face && resolver && staffNumber && sourcePart ? {
+    face, resolver, staff: staffNumber, attributes: roleSource?.harmonyAttributes?.get(sourcePart) ?? [],
+    capo: prefs.capo, semitones: prefs.semitones, flip: prefs.keyFlip,
+  } : undefined, [face, resolver?.revision, staffNumber, sourcePart, roleSource, prefs.capo, prefs.semitones, prefs.keyFlip]);
+  const cardInput = useMemo(() => ({ score, changes, context: cardContext }), [score, changes, cardContext]);
+  const currentCards = useRef(cardInput);
+  const cardDocument = score.document;
+  const needsCardTimeline = !!cardContext;
+  const [cardTimeline, setCardTimeline] = useState<{ document: Score['document']; timeline: BaseTimeline }>();
+  useEffect(() => {
+    if (!needsCardTimeline) { setCardTimeline(undefined); return; }
+    let cancelled = false;
+    void baseTimelineFor(score).then(timeline => {
+      if (!cancelled) setCardTimeline({ document: cardDocument, timeline });
+    }).catch(error => { if (!cancelled) showError(error, 'Could not resolve chord shapes.'); });
+    return () => { cancelled = true; };
+  }, [cardDocument, needsCardTimeline]);
+  const report = useMemo(() => cardTimeline && cardTimeline.document === cardDocument
+    ? projectCards(cardInput, cardTimeline.timeline, cardTimeline.timeline.initialBpm) : undefined, [cardDocument, cardInput, cardTimeline]);
+  const gaps = report && [...new Set(report.gaps.map(item => item.missingShape.chord))];
+  const shapeStatus = gaps?.length ? report?.rejected ? 'Shape bundle rejected for this song.' : `Shape unavailable for ${gaps.join(', ')}` : '';
   const shownMelody = profileStaff ? instrumentView.score.parts.find(part => part.id === profileStaff) : undefined;
   const target = ukuleleStaff ? 'ukulele' : profileChoice.instrument === 'drum-kit' ? undefined : profileChoice.instrument;
   const profileModel = useMemo(() => {
@@ -645,7 +695,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const selectionIds = octaveOn ? octaveSelection?.ids : undefined;
   /** Switched parts play the target instrument's sound. */
   const soundParts = useMemo(() => switchedSoundParts(readerParts, audioView, audioSwitches), [readerParts, audioView, audioSwitches]);
-  const mix = useMemo(() => roles && partMix(roles, soundParts, writtenChanges), [roles, soundParts, writtenChanges]);
+  const mix = useMemo(() => roles && partMix(roles, soundParts, writtenChanges, report && [...report.gaps, ...report.stale]), [roles, soundParts, writtenChanges, report]);
   useRoleSnapshot(mix, onMixChange);
   const audioIds = useMemo(() => new Set(roles?.session ? roles.audio : visibleScore.parts.map(part => part.id)), [roles, visibleScore]);
   const playParts = useMemo(() => soundParts.filter(part => audioIds.has(part.id)), [soundParts, audioIds]);
@@ -696,10 +746,10 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     void loadTimeline().then(full => {
       if (cancelled) return;
       const timeline = deriveTimeline(full, { visiblePartIds: [...keys.keys()] });
-      eventCallback.current?.(partPlayback(roles.identity, keys, score, timeline, eventBpm ?? timeline.initialBpm, prefs.semitones, changes));
+      eventCallback.current?.(partPlayback(roles.identity, keys, score, timeline, eventBpm ?? timeline.initialBpm, prefs.semitones, changes, projectCards(cardInput, timeline, eventBpm ?? timeline.initialBpm)));
     }).catch(error => { if (!cancelled) showError(error, 'Could not build playback events.'); });
     return () => { cancelled = true; eventCallback.current?.(null); };
-  }, [wantsEvents, scheduleKey, loadTimeline, score, eventBpm, prefs.semitones, changes]);
+  }, [wantsEvents, scheduleKey, loadTimeline, score, eventBpm, prefs.semitones, cardInput]);
 
   useEffect(() => {
     setPrefs({ ...sanitizeSavedPrefs(storage.readPrefs()), ...hostPrefsRef.current });
@@ -777,6 +827,12 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   useLayoutEffect(() => {
     if (playRef.current || loadingRunRef.current) stop(true);
   }, [scheduleKey, pending, stop]);
+  useLayoutEffect(() => {
+    const previous = currentCards.current;
+    currentCards.current = cardInput;
+    const timeline = timelineOf();
+    if (timeline && (playRef.current || loadingRunRef.current) && !cardResultsMatch(previous, cardInput, timeline, prefs.bpm)) stop(true);
+  }, [cardInput, timelineOf, prefs.bpm, stop]);
   // Changing or clearing a sounding pick stops native playback on the same terms as an ordinary switch.
   const priorPick = useRef<{ staff: string; choice?: PartSwitch } | undefined>(undefined);
   useLayoutEffect(() => {
@@ -1687,18 +1743,23 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     }
     const audio = audioRef.current;
     if (!await resumeAudio(audio.context) || !current()) return null;
-    const backingIds = new Set(backing.map(event => event.partId));
-    const tracks: SoundPart[] = [...playParts, ...backingParts.filter(part => backingIds.has(part.id))];
+    const backingIds = new Set(backing.map(event => voiceKey(event.partId, event.gmSoundfont)));
+    const primary = face ? [cardVoice, backingParts[1]] : backingParts;
+    const generated: (SoundPart & { voice?: string })[] = primary.filter(part => backingIds.has(part.id));
+    const fallback = { ...backingParts[0], voice: backingParts[0].gmSoundfont };
+    if (backingIds.has(voiceKey(CHORDS, fallback.voice))) generated.push(fallback);
+    const tracks: (SoundPart & { voice?: string })[] = [...playParts, ...generated];
+    const trackVoice = (part: typeof tracks[number]) => voiceKey(part.id, part.voice);
     const pack = await loadPackInfo(assetBase);
     if (!current()) return null;
     const page = document.baseURI;
-    const plans = new Map(tracks.map(part => [part.id, planSound(soundRequest(part), { sources: part.held ? undefined : soundSources, fluidr3: pack.fluidr3, base: assetBase, page })]));
-    const backingUrls = new Set(backingParts.flatMap(part => {
-      const plan = plans.get(part.id);
+    const plans = new Map(tracks.map(part => [trackVoice(part), planSound(soundRequest(part), { sources: part.held ? undefined : soundSources, fluidr3: pack.fluidr3, base: assetBase, page })]));
+    const backingUrls = new Set(generated.flatMap(part => {
+      const plan = plans.get(trackVoice(part));
       return plan?.kind === 'sample-pack' ? [plan.url] : [];
     }));
     // A melody and its backing can use the same piano pack but need different envelopes.
-    const partKeys = new Map(tracks.map(part => [part.id, (part.held ? 'held:' : '') + audioKey(plans.get(part.id)!, part)]));
+    const partKeys = new Map(tracks.map(part => [trackVoice(part), (part.held ? 'held:' : '') + audioKey(plans.get(trackVoice(part))!, part)]));
     const builtinFailed = (e: unknown) => warnAssetBase(assetBase, `built-in sounds (${e instanceof Error ? e.message : String(e)})`);
     const created = new Map<string, AudioPlayer[]>();
     const trackGain = (id: string) => {
@@ -1710,11 +1771,11 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       return gain;
     };
     const loadTrack = async (key: string) => {
-      const matching = tracks.filter(part => partKeys.get(part.id) === key);
+      const matching = tracks.filter(part => partKeys.get(trackVoice(part)) === key);
       const first = matching[0];
-      const plan = plans.get(first.id)!;
-      const ids = new Set(matching.map(part => part.id));
-      const notes = first.held ? backing.filter(event => ids.has(event.partId)).map(event => event.midi) : playbackMidis(timeline, ids, prefs.semitones);
+      const plan = plans.get(trackVoice(first))!;
+      const ids = new Set(matching.map(trackVoice));
+      const notes = first.held ? backing.filter(event => ids.has(voiceKey(event.partId, event.gmSoundfont))).map(event => event.midi) : playbackMidis(timeline, ids, prefs.semitones);
       const destination = trackGain(first.id);
       let players = audio.players.get(key);
       try {
@@ -1742,8 +1803,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       } catch (e) {
         if (!current()) return false;
         if (first.held) {
-          partKeys.delete(first.id);
-          console.warn(`Could not load ${first.id}: ${e instanceof Error ? e.message : String(e)}`);
+          partKeys.delete(trackVoice(first));
+          console.warn(`Could not load ${first.id} (${playbackSound(first)}): ${e instanceof Error ? e.message : String(e)}`);
           return true;
         }
         if (!plan.sourceId.startsWith('builtin:')) throw e;
@@ -1784,8 +1845,9 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       audio.players.delete(key);
     }
     audio.partKeys = partKeys;
-    audio.mixScale = .8 / Math.sqrt(Math.max(1, partKeys.size));
-    for (const id of partKeys.keys()) {
+    const loadedTracks = new Set(tracks.filter(part => partKeys.has(trackVoice(part))).map(part => part.id));
+    audio.mixScale = .8 / Math.sqrt(Math.max(1, loadedTracks.size));
+    for (const id of loadedTracks) {
       trackGain(id).gain.value = (volumesRef.current[id] ?? 100) / 100 * audio.mixScale;
     }
     return audio;
@@ -1810,7 +1872,9 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       const duration = playbackDuration(timeline, bpm);
       const secondsStart = Math.max(0, Math.min(from ?? positionRef.current, duration));
       const sounding = projected ? deriveTimeline(timeline, { visiblePartIds: [...audioIds] }) : timeline;
-      const events = performanceEvents(score, sounding, bpm, prefs.semitones, changes, audioIds, secondsStart);
+      if (!cardResultsMatch(cardInput, currentCards.current, sounding, bpm)) { stop(); return; }
+      const cards = projectCards(cardInput, sounding, bpm);
+      const events = performanceEvents(score, sounding, bpm, prefs.semitones, changes, audioIds, secondsStart, cards);
       const backing = changes.length ? events.filter(event => event.partId === CHORDS || event.partId === BASS) : [];
       const audio = withAudio ? await ensureAudio(sounding, backing, currentRun) : null;
       if (!currentRun()) return;
@@ -1835,7 +1899,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
           if (duration <= 0) continue;
           const destination = audio.trackGains.get(event.partId);
           const end = held ? time + span : time + duration;
-          for (const player of audio.players.get(audio.partKeys.get(event.partId) ?? '') || []) {
+          for (const player of audio.players.get(audio.partKeys.get(voiceKey(event.partId, 'gmSoundfont' in event ? event.gmSoundfont : undefined)) ?? '') || []) {
             const stop = player.start({ note: event.midi, time: at, duration, velocity: event.velocity, destination });
             scheduledStopsRef.current.push({ stop, end });
           }
@@ -2379,6 +2443,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     </div>}
 
     <section className={`reader-area ps-${prefs.mode} ${readerParts.length > 4 ? 'has-many-staves' : ''} ${chrome.zoom ? '' : 'no-page-controls'}`}>
+      {shapeStatus && <div className="shape-status" role="status">{shapeStatus}</div>}
       <div className="edge-fade edge-start"/><div className="edge-fade edge-end"/>
       <div className="score-viewport" ref={viewportRef} style={followContainer && prefs.mode === 'portrait' ? { touchAction: 'pan-y' } : undefined} onTouchStart={e => {
         if (chrome.zoom && readerParts.length > 4 && e.touches.length === 2) {

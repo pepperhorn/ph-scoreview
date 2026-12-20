@@ -1,4 +1,5 @@
-import { backingEvents, harmonyVisits, type harmonyChanges } from '../harmony/backing';
+import { backingEvents, harmonyVisits, type cardPlayback, type harmonyChanges } from '../harmony/backing';
+import { isCardFace } from '../harmony/cards';
 import { isProfile, isRangeLevel } from '../harmony/profiles';
 import { harmonyFor } from '../harmony/source';
 import { playbackDuration, playbackEventsFrom, type BaseTimeline } from '../playback/timeline';
@@ -20,16 +21,17 @@ export function labelledScore(score: Score, picked: ReadonlySet<string>): Score 
   }) };
 }
 
-function requestFor(score: Score, input: unknown, diagnostics: Diagnostic[]): Accompaniment | undefined {
+function requestFor(score: Score, input: unknown, diagnostics: Diagnostic[]): (Omit<Accompaniment, 'shapes'> & { shapes?: unknown }) | undefined {
   if (input === undefined) return;
   const request = record(input);
-  const { generate, reference, printReference, profile, rangeLevel } = request ?? {};
+  const { generate, reference, printReference, profile, rangeLevel, chordVoice, shapes } = request ?? {};
   if (!request || typeof request.staffId !== 'string' || !request.staffId
-    || Object.keys(request).some(key => !['staffId', 'generate', 'reference', 'printReference', 'profile', 'rangeLevel'].includes(key))
+    || Object.keys(request).some(key => !['staffId', 'generate', 'reference', 'printReference', 'profile', 'rangeLevel', 'chordVoice', 'shapes'].includes(key))
     || (generate !== undefined && (!Array.isArray(generate)
       || !generate.every((fn): fn is Backing => fn === 'chords' || fn === 'bass')))
     || (reference !== undefined && typeof reference !== 'boolean')
     || (printReference !== undefined && typeof printReference !== 'boolean')
+    || (chordVoice !== undefined && chordVoice !== 'piano' && !isCardFace(chordVoice))
     || (profile !== undefined && !isProfile(profile)) || (rangeLevel !== undefined && !isRangeLevel(rangeLevel))) {
     diagnostics.push({ origin: 'generation', target: 'accompaniment', reason: 'Invalid accompaniment request' });
     return;
@@ -38,7 +40,7 @@ function requestFor(score: Score, input: unknown, diagnostics: Diagnostic[]): Ac
     diagnostics.push({ origin: 'generation', target: request.staffId, reason: 'Missing harmony on requested staff' });
     return;
   }
-  return { staffId: request.staffId, generate, reference, printReference, profile, rangeLevel };
+  return { staffId: request.staffId, generate, reference, printReference, profile, rangeLevel, chordVoice, shapes };
 }
 
 export function readerRoles(score: Score, options: PepperScorePartRoles, session: Session | undefined,
@@ -51,9 +53,10 @@ export function readerRoles(score: Score, options: PepperScorePartRoles, session
   if (!valid) diagnostics.push({ origin: 'host', target: 'partRoles', reason: 'Expected arrangement, edition and revision IDs' });
   const identity = valid ? { arrangement, edition, revision } : { arrangement: '', edition: '', revision: '' };
   const request = valid && rolesFor(score) ? requestFor(score, input?.accompaniment, diagnostics) : undefined;
+  const chordFace = isCardFace(request?.chordVoice) ? request.chordVoice : undefined;
   const result = resolvePartRoles(score, { ...identity, enabled: true, session,
     host: valid ? input?.bindings : undefined, practice: valid ? input?.practice : undefined, legacy: { hiddenIds, trackVolumes },
-    harmonyStaffId: request?.staffId, generate: request?.generate, reference: request?.reference || request?.printReference });
+    harmonyStaffId: request?.staffId, chordFace, generate: request?.generate, reference: request?.reference || request?.printReference });
   const tracks = new Map(result.tracks.map(track => [track.id, track]));
   const projected = !!result.session && (result.practicing || result.tracks.some(track =>
     track.bound || !track.audible || track.role === 'reference'));
@@ -61,13 +64,14 @@ export function readerRoles(score: Score, options: PepperScorePartRoles, session
   const printReference = result.reference && !!request && (request.printReference ??
     (result.practicing ? result.printReferences : !!request.reference)) && result.print.includes(request.staffId);
   return { ...result, identity, tracks, projected, reference, printReference,
-    diagnostics: [...result.diagnostics, ...diagnostics], staffId: result.harmonyStaffId, profile: result.harmonyStaffId ? request?.profile : undefined, rangeLevel: request?.rangeLevel };
+    diagnostics: [...result.diagnostics, ...diagnostics], staffId: result.harmonyStaffId, profile: result.harmonyStaffId ? request?.profile : undefined, rangeLevel: request?.rangeLevel,
+    chordFace, shapes: request?.shapes };
 }
 
 export type ReaderRoles = ReturnType<typeof readerRoles>;
 type Changes = ReturnType<typeof harmonyChanges>;
 
-export function partMix(roles: ReaderRoles, parts: Part[], changes: Changes): PartMix {
+export function partMix(roles: ReaderRoles, parts: Part[], changes: Changes, cardDiagnostics?: readonly Diagnostic[]): PartMix {
   const sounds = new Map(parts.map(part => [part.id, part]));
   const tracks: PartTrack[] = Array.from(roles.tracks.values(), track => {
     const { key, id, name, role, visible, audible, print, mixer, mute, gain, bound, generated, controlled } = track;
@@ -76,7 +80,7 @@ export function partMix(roles: ReaderRoles, parts: Part[], changes: Changes): Pa
     return { key, id, ...target, name, role, function: track.function, visible, audible, print, mixer, mute, gain,
       bound, generated, controlled, instrument, gmSoundfont };
   });
-  const diagnostics = [...roles.diagnostics];
+  const diagnostics = [...roles.diagnostics, ...(cardDiagnostics ?? [])];
   for (const { event, diagnostic } of changes) {
     if (diagnostic) diagnostics.push({ origin: 'generation', target: event.id, reason: diagnostic });
   }
@@ -84,17 +88,18 @@ export function partMix(roles: ReaderRoles, parts: Part[], changes: Changes): Pa
 }
 
 export function performanceEvents(score: Score, timeline: BaseTimeline, bpm: number, semitones: number,
-  changes: Changes, audio: ReadonlySet<string>, from: number) {
+  changes: Changes, audio: ReadonlySet<string>, from: number, cards?: ReturnType<typeof cardPlayback>) {
   const authored = playbackEventsFrom(timeline, from, bpm, semitones);
   if (!changes.length) return authored;
-  const backing = backingEvents(changes, score, timeline, bpm, from).filter(event => audio.has(event.partId));
+  const backing = backingEvents(changes, score, timeline, bpm, from, cards).filter(event => audio.has(event.partId));
   return [...authored, ...backing].sort((a, b) => a.startSeconds - b.startSeconds);
 }
 
 export function partPlayback(identity: PartArrangement, keys: ReadonlyMap<string, string | undefined>, score: Score,
-  timeline: BaseTimeline, bpm: number, semitones: number, changes: Changes): PartPlayback {
+  timeline: BaseTimeline, bpm: number, semitones: number, changes: Changes, cards?: ReturnType<typeof cardPlayback>): PartPlayback {
   const audio = new Set(keys.keys());
-  const events = performanceEvents(score, timeline, bpm, semitones, changes, audio, 0).map(event => ({
+  const events = performanceEvents(score, timeline, bpm, semitones, changes, audio, 0, cards).map(event => ({
+    ...('gmSoundfont' in event && event.gmSoundfont && { gmSoundfont: event.gmSoundfont }),
     id: event.partId, key: keys.get(event.partId), noteId: event.noteId,
     startSeconds: event.startSeconds, soundEndSeconds: event.soundEndSeconds, midi: event.midi, velocity: event.velocity,
   }));

@@ -9,7 +9,7 @@ export type ImportRequest =
   /** A score file: the worker reads it, hashes it, and reads MusicXML/MXL itself. */
   | { kind: 'file'; file: File; collectRoles?: boolean }
   /** MusicXML text the page already holds (the Reader's musicXml prop). */
-  | { kind: 'text'; text: string; collectRoles?: boolean };
+  | { kind: 'text'; text: string; collectRoles?: boolean; bomAlreadyHandled?: boolean };
 
 export type ImportReply =
   /**
