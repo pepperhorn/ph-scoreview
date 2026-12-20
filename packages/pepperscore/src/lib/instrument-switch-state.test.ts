@@ -321,6 +321,9 @@ describe('instrument switch state', () => {
     // Cello: C3 is in range, auto-fit no longer moves it, so its pin goes; the 8va stays.
     const cello = withoutStalePins(input, withSourceSwitch(input, pinned, 'P1', { instrument: 'cello' }, defaults), view, defaults);
     expect(cello).toEqual({ 'P1-1': { ...alto, instrument: 'cello', octaves: { rh1: 12 } }, 'P1-2': { ...alto, instrument: 'cello', octaves: {} } });
+    const fitOff = withSourceSwitch(input, pinned, 'P1', { autoRange: false }, defaults);
+    expect(withoutStalePins(input, fitOff, view, defaults, 'P1-1')).toBe(fitOff);
+    expect(withoutStalePins(input, fitOff, view, defaults, 'P1-2')['P1-2'].octaves).toEqual({});
     // Fit to range off: no plan, the pin goes. Beginner alto: C3 is still raised, the pin stays.
     expect(withoutStalePins(input, withSourceSwitch(input, pinned, 'P1', { autoRange: false }, defaults), view, defaults)['P1-2'].octaves).toEqual({});
     expect(withoutStalePins(input, withSourceSwitch(input, pinned, 'P1', { level: 'beginner' }, defaults), view, defaults)['P1-2'].octaves).toEqual({ lh1: 0 });

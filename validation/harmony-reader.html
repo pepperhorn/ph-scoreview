@@ -39,7 +39,7 @@
   FluidPlayer.prototype.start = function(options) {
     const { destination, note, time, duration } = options;
     if (!gains.includes(destination)) gains.push(destination);
-    attacks.push({ note, time, duration, track: gains.indexOf(destination), gain: destination.gain.value });
+    attacks.push({ note, time, duration, track: gains.indexOf(destination), gain: destination.gain.value, sound: this.pack.name });
     return attack.call(this, options);
   };
   const start = AudioBufferSourceNode.prototype.start;
@@ -101,11 +101,12 @@
     return db.read({ sha256 });
   }
   window.reader = {
-    render, record, state, chunkRenders,
+    render, record, state, chunkRenders, seek,
     get chunkedImport() { return chunkedImport; },
     keyGroups: () => keyGroups(document.querySelector('.pepperscore')),
     engraving: () => engraving(document.querySelector('.pepperscore')), mixes, requests, schedules, pages, attacks, starts,
     get handle() { return ref.current; }, get mix() { return mixes.at(-1); }, get schedule() { return schedules.at(-1); },
+    get clockState() { return { time, playing: clock.playing }; },
     gains: () => gains.map(node => node.gain.value),
     play() {
       if (!props.clock) return ref.current.play();
