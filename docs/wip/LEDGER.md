@@ -158,6 +158,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-20 0043 closed — Main CI run 50609882824 passed on 2399804, first attempt. Firefox and WebKit are skipped on main by design and passed on the PR.
 2026-12-20 0036 reservation narrowed — render.ts released to 0034 T9, T6 and T7. The T6 profile skipped the render shortcut, the deferred T2 candidate changes only verovio-runtime.ts and its test, and T3 owns other files. The three verovio files stay reserved. Takes effect when the T9 plan amendment is approved.
 2026-12-20 0034 T9 blocked at the proof — Return on draft [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) at 813ccde accepted. The TAB draws on screen and in five PDFs and the worker counts it. The screen's staff count in render.ts misses it (120 bars where 96 fit). Plan amended with a four-point render.ts exception. Fresh OpenAI review, clientRequestId 0034-t9-planreview-r1, before T9 resumes.
 2026-12-20 0034 T9 dispatched — OpenAI gpt-6.2-sol high, clientRequestId 0034-t9-impl-r1, base 2399804. Proof first. Its merge needs human approval (public API).
