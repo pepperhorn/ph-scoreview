@@ -46,4 +46,4 @@ Write the pick comparison first and show it failing on the dispatch commit, then
 ---
 ## Receiver ack
 
-<!-- Fill in first and commit on your branch. -->
+I’ll make an explicit pick on the profiled melody staff sound and play like the same pick without a profile. As written will play the source, and the pick will expire with the session overlay. I’ll first reproduce the difference in the browser fixture, then verify the playback, notation and saved-state boundaries within the listed files. No open questions.
