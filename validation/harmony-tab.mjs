@@ -444,7 +444,7 @@ async function narrowRepeat(browser, port) {
   const melody = data.xml.replace('</attributes>', '</attributes>' + openRepeat)
     .replace('</measure>', closeRepeat + '</measure>');
   const results = [];
-  for (const parts of [2, 3, 6]) {
+  for (const { parts, zoom } of [{ parts: 2 }, { parts: 3 }, { parts: 6 }, { parts: 6, zoom: 4 }]) {
     const ensemble = longScore(8, parts);
     const extraDefinitions = ensemble.match(/<score-part id="P2">.*(?=<\/part-list>)/)[0];
     const extraParts = ensemble.match(/<part id="P2">.*(?=<\/score-partwise>)/)[0];
@@ -452,8 +452,8 @@ async function narrowRepeat(browser, port) {
       .replace('</score-partwise>', extraParts + '</score-partwise>');
     const overrides = [{ ...alternatives[1], eventId: 'change-0' }];
     for (const reference of [false, true]) {
-      const name = `phone-320-${parts}-${reference ? 'reference' : 'no-reference'}`;
-      await readerPage(browser, port, { musicXml: xml, viewport: { width: 320, height: 820 },
+      const name = `phone-320-${parts}-${reference ? 'reference' : 'no-reference'}${zoom ? '-max-zoom' : ''}`;
+      await readerPage(browser, port, { musicXml: xml, settings: { zoom }, viewport: { width: 320, height: 820 },
         partRoles: rolesForTab(xml, { ...data, face: 'ukulele', parts, reference, overrides }) }, async page => {
         await waitForTab(page);
         const [bar] = await tabBounds(page);

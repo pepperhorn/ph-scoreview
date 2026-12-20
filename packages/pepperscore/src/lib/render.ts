@@ -527,8 +527,10 @@ export async function renderScore(
     return widest;
   };
   const fitLines = (layout: Layout, first: number, widest: number, cap: number) => {
-    // Ordinary lines retain their physical margins. Dense chords fit with the native margins.
-    const naturalMargins = minimumBar === sourceMinimum ? 50 : 0;
+    const nativeMargins = 50;
+    // Use scale-dependent margins when the requested physical margins would leave too little room for the staff.
+    const roomAtFloor = firstLineWidth(STAVE_SCALE_FLOOR) - (first - nativeMargins) * STAVE_SCALE_FLOOR - BAR_FIT_SLACK;
+    const naturalMargins = minimumBar === sourceMinimum && nativeMargins * requestedZoom <= roomAtFloor ? nativeMargins : 0;
     const pageMargins = naturalMargins * requestedZoom;
     const laterFit = (viewportWidth - pageMargins - BAR_FIT_SLACK) / Math.max(1, widest - naturalMargins);
     // Reserve the margins inside the actual space beside the gutter, even when it is narrower than 180 px.
