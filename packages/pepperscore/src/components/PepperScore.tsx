@@ -776,22 +776,23 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     setPartSwitches(next);
   };
   const hostSwitchDefaults = () => switchDefaults(instrumentSettingsRef.current);
-  /** A change of instrument, level or fit clears pitch pins its new plan no longer overrides. */
-  const changeSwitchPlan = (change: (current: Record<string, PartSwitch>) => Record<string, PartSwitch>) => changeSwitches(current => withoutStalePins(score, change(current), { scorePitch: prefs.scorePitch, semitones: prefs.semitones, keyFlip: prefs.keyFlip }, hostSwitchDefaults()));
+  const changeSwitchPlan = (change: (current: Record<string, PartSwitch>) => Record<string, PartSwitch>, keepPart?: string) => changeSwitches(current => {
+    const next = withoutStalePins(score, change(current), {
+      scorePitch: prefs.scorePitch, semitones: prefs.semitones, keyFlip: prefs.keyFlip,
+    }, hostSwitchDefaults());
+    if (!keepPart || next[keepPart] === current[keepPart]) return next;
+    const kept = { ...next };
+    if (current[keepPart]) kept[keepPart] = current[keepPart];
+    else delete kept[keepPart];
+    return kept;
+  });
   const editProfile = (patch: Partial<PartSwitch>, override = false) => {
     if (overlayScope) setProfilePick({ scope: overlayScope, override: override || !!activePick?.override, choice: { ...activePick?.choice, ...patch } });
   };
   const editDisplaySwitch = (part: Part, patch: Partial<PartSwitch>, override = false) => {
     if (part.id === profileStaff) { editProfile(override ? { ...patch, octaves: {} } : patch, override); return; }
-    changeSwitchPlan(current => {
-      const next = withSourceSwitch(score, current, sourcePartOf(part), patch, hostSwitchDefaults());
-      // The sibling staff of an active profile cannot edit its saved baseline.
-      if (profileStaff && Object.hasOwn(next, profileStaff)) {
-        if (current[profileStaff]) next[profileStaff] = current[profileStaff];
-        else delete next[profileStaff];
-      }
-      return next;
-    });
+    // A switch on the sibling staff must leave the profile staff's stored choice intact.
+    changeSwitchPlan(current => withSourceSwitch(score, current, sourcePartOf(part), patch, hostSwitchDefaults()), profileStaff);
   };
   const setPartInstrument = (part: Part, instrument: InstrumentId | undefined) => editDisplaySwitch(part, { instrument }, true);
   const setPartLevel = (part: Part, level: RangeLevel) => editDisplaySwitch(part, { level });

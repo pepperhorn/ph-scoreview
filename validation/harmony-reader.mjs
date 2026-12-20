@@ -548,9 +548,13 @@ export async function checkAuthoredLeftHand(browser, port) {
     2: { role: 'accompaniment', function: 'chords', visible: true, print: true },
   } } });
   const base = { ...profileBase, bindings };
-  await readerPage(browser, port, { musicXml, clock: true, partRoles: base, settings: { chordSymbols: true } }, async page => {
+  await readerPage(browser, port, { musicXml, clock: true, partRoles: base, persist: 'profile-piano',
+    settings: { chordSymbols: true, instrument: 'cello', autoRange: false } }, async page => {
     await page.waitForFunction(() => reader.schedule);
     const baseline = await schedule(page);
+    const saved = await record(page);
+    assert.equal(saved['P1-1'].switch.instrument, 'cello');
+    assert.equal(saved['P1-2'].switch.instrument, 'cello');
     assert.deepEqual(baseline.events.filter(event => event.id === 'P1-2').map(event => event.midi), [36, 36, 36, 36]);
     assert.ok(!baseline.events.some(event => event.id === 'backing:chords'));
     await waitForRedraw(page, () => enable(page, { ...profileRoles('piano', 'beginner'), bindings }));
@@ -558,7 +562,12 @@ export async function checkAuthoredLeftHand(browser, port) {
     assert.deepEqual(first.map(staff => staff.staff), ['1', '3', '2']);
     assert.deepEqual(first[2].notes, ['c2']);
     assert.deepEqual(await schedule(page), baseline);
-    console.log('An authored LH below the teaching limits remains visible and audible with its original pitch and rhythm.');
+    await page.getByRole('button', { name: 'Instrument for Piano · 2', exact: true }).click();
+    await waitForRedraw(page, () => page.locator('.instrument-picker-panel').getByRole('button', { name: 'As written', exact: true }).click());
+    const result = await record(page);
+    assert.equal(result['P1-2'].switch, undefined);
+    assert.deepEqual(result['P1-1'], saved['P1-1'], 'editing the sibling staff preserves the profiled melody’s saved switch');
+    console.log('An authored LH keeps its pitch and rhythm. Editing its switch preserves the profiled melody’s saved record.');
   });
 }
 
