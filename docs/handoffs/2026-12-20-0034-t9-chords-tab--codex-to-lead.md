@@ -160,3 +160,66 @@ The affected Round 3 controls also failed their own assertions and passed after 
 - **Verification boundary:** Local Chromium and digital PDFs. Physical phone use, physical printing, and T9-specific Firefox and WebKit journeys are unverified. The full repository aggregate was still running when this handoff was written.
 - **Open questions:** None.
 - **For GBrain:** Exact native spacing and a common final scale preserve the paired endpoints, with a separate fit only for oversized PDF systems.
+
+## Round 5 · Measured lines
+
+- **Dispatch:** `5c76a70` · **Plan blob:** `3340454e01fa3fd0820aef1e7697daf55142d74f`
+- **Review:** [R2 on 10db4af](https://github.com/pepperhorn/ph-scoreview/pull/114#pullrequestreview-6430729373)
+- **Acknowledgement:** `c99b5b8`
+
+### Proof of done
+
+At 390 px, the old layout reversed the pass order and overlapped marker boxes by up to 14.4 px in the two-change fixture with the reference on. The four-change fixture overlapped by up to 4.7 px. The first-line probe was skipped whenever the Chords estimate dominated the authored estimate. That estimate left out the reference label and some opening notation. [Original geometry](/home/shaun/.cache/scoreview-t9-r5/red.log) · [Pass order assertion on the old code](/home/shaun/.cache/scoreview-t9-r5/red-assert.log)
+
+On Chords-on Vertical scores, the existing worker calls measure the first line and each later line at their written breaks. The width pass switches off justification and duration-based expansion to find the spacing minimum. The final render retains the regular duration spacing and fits one stave scale within the first control gutter and the other lines' page widths. Ordinary lines retain their original physical margins. Dense lines use Verovio's usual margins at the fitted scale. The screen's last line keeps its native extent. The PDF can match a hidden endpoint when the final shown line's natural extent and marker allowance fit at that endpoint.
+
+| Fixture at 390 CSS px | Reference off | Reference on |
+| --- | ---: | ---: |
+| Two changes, two passes | 32.3 px | 28.9 px |
+| Two changes, two passes, piano fallback | 30.9 px | — |
+| Four changes, two passes | 23.4 px | 21.5 px |
+| Two changes, alternating pass lists | 26.5 px | 24.0 px |
+
+The gap and pass-order assertions expected each marker and fret group by its written bar and change. The tests covered ukulele and six-string guitar, ranges and nonconsecutive lists, the reference on and off, 390/768/1280 px, 150% zoom, and an explicit bar count. Measured stave heights stayed within 1 CSS px per score. The 768 px ordinary dense cases were 49.2–49.4 px. At 1280 px they were 84.5 px.
+
+The screen and PDF labels share a 45% font size with Chords shown. A leading nonbreaking space reserves the few units by which the embedded print face overhangs Verovio's label box. The two-line descriptions use 36% against 44% for the pass marker. The tests check both piano and silent in computed screen text sizing and extracted PDF text. The piano-reference PDF holds the chosen 3/1 grouping and gives the crowded final line its safe extent.
+
+### Layout controls
+
+The old first-line skip causes marker overlap on the 390 px reference fixture with the revised type sizes. Measuring only the highest estimate among later lines causes overlap on bar 5 in the forced-chunk fixture. The estimate ranked bar 2 ahead of bar 5 at 458 and 229 units. The actual compact widths were 677 and 1,363 units. A first fixture already inverted the rankings, but its marker groups stayed separate in the fault. Moving the two changes to adjacent sixteenth-note onsets produced the required marker failure. Both targeted controls passed after restoration. [First-line control](/home/shaun/.cache/scoreview-t9-r5/control-first-summary.log) · [Later-line control](/home/shaun/.cache/scoreview-t9-r5/control-later2-summary.log)
+
+### Additional renders
+
+Seven Chromium cases crossed 320, 390, 768 and 1280 px with two to six parts, the reference on and off, key changes, accidental-bearing sixteenths, lyrics, 150% and 200% zoom, and explicit and Auto counts. All target bars had four expected marker and fret boxes with positive gaps and edge clearance. All systems shared a stave height. The most crowded cases measured 6.2 px at 320 and 8.6–9.9 px at 390. They fit the explicit grouping, but were difficult to read at those sizes. The ordinary paired and five narrow target fixtures are separate from this stress coverage. [Measurements](/home/shaun/.cache/scoreview-t9-r5/adversarial.log) · [Inspected images](/home/shaun/.cache/scoreview-t9-r5/extra-cases.png)
+
+- Two changes at 390 px [reference off](/home/shaun/.cache/scoreview-t9-r5/screens/measured-2-390-no-reference.png) · [reference on](/home/shaun/.cache/scoreview-t9-r5/screens/measured-2-390-reference.png).
+- Four changes at 390 px [reference off](/home/shaun/.cache/scoreview-t9-r5/screens/measured-4-390-no-reference.png) · [reference on](/home/shaun/.cache/scoreview-t9-r5/screens/measured-4-390-reference.png).
+- Nonconsecutive pass lists at 390 px [reference off](/home/shaun/.cache/scoreview-t9-r5/screens/measured-2-390-no-reference-list.png) · [reference on](/home/shaun/.cache/scoreview-t9-r5/screens/measured-2-390-reference-list.png).
+- [Later system in a forced chunk](/home/shaun/.cache/scoreview-t9-r5/screens/measured-later-chunk.png) · [Piano fallback PDF raster](/home/shaun/.cache/scoreview-t9-r5/screens/piano-reference-print.png) · [Downloaded PDF](/home/shaun/.cache/scoreview-t9-r5/screens/piano-reference.pdf).
+
+### First paint
+
+Chromium at 1280 px, two authored parts, three paired runs per condition. The timer starts when the fixture submits the score to the reader and ends on the first animation frame after the first score SVG appears. Worker times run from request to reply. The 1,200-bar fixture exceeds the 2,400 staff-measure import threshold and confirmed chunked import.
+
+| Bars | Candidate natural-width worker time, median | Added versus 10db4af natural-width calls | First paint versus 10db4af shown, paired median | First paint versus candidate hidden, paired median |
+| --- | ---: | ---: | ---: | ---: |
+| 240 | 584 ms | +386 ms | −238 ms | +556 ms |
+| 1,200 | 7,289 ms | +7,003 ms | +6,341 ms | +7,302 ms |
+
+The smaller fixture's wall-clock samples varied under shared load. The chunked slowdown held in all three pairs. The candidate reads every later line before first paint because the screen fit needs one safe scale, and the estimate can rank a line with a new key and short notes below a denser TAB bar. The first benchmark harness missed its start timestamp because Vite extracted the inline module. A second launch exited before measurement because its shell lacked the artifact path. The recorded samples used the corrected fixture hook. [Samples](/home/shaun/.cache/scoreview-t9-r5/perf.log) · [Medians](/home/shaun/.cache/scoreview-t9-r5/perf-summary.log) · [First harness attempt](/home/shaun/.cache/scoreview-t9-r5/perf-attempt1.log) · [Second launch](/home/shaun/.cache/scoreview-t9-r5/perf-attempt2-launch.log)
+
+### Final verification
+
+- Source commit `ae47646e89a90b1e2bea28537bfc75387dd2ce39`. Orch-deslop consolidated the later request loop around the existing worker call and removed a redundant justification override. The final check, build, manifest, strict host fixture and declaration gate passed. The declaration comparison used the exact dispatch build `670930d4` and matched 438 reachable declarations with the T9 allowlist. [Build and declaration output](/home/shaun/.cache/scoreview-t9-r5/build-final.log) · [Ownership and whitespace audit](/home/shaun/.cache/scoreview-t9-r5/scope.log)
+- `npm run test:validation` passed, including Harmony, TAB, TAB bake, chunks, layout, API, PepperScore and Chromium PDF. The 30-part, 12-bar PDF export had a 426 ms maximum timer gap against 500 ms. Cancellation took 0, 39 and 28 ms. No timing rerun was needed. [Full validation](/home/shaun/.cache/scoreview-t9-r5/validation.log)
+- In development, default natural spacing missed the narrow floors. Compact spacing in the final engraving also exposed overlapping piano text. The passing layout uses compact uncompressed widths for measurement and regular duration spacing for the final engravings. An early PDF replay exposed label ink outside the left margin. The label allowance moved that ink inside. The first final-line fixture still fit the hidden endpoint, so the final fixture uses six passes to exercise the wider safe extent. [Development measurements](/home/shaun/.cache/scoreview-t9-r5) · [Final screen captures](/home/shaun/.cache/scoreview-t9-r5/final-dense-1.png) · [Final PDF and forced-chunk captures](/home/shaun/.cache/scoreview-t9-r5/final-stress-1.png)
+- The exact-source controls reproduced both Round 5 overlaps. They also caught missing within-bar spacers, separate stave sizes, unjustified screen and PDF systems, missing Poppins allowance, and an unsafe PDF final-line override. Every restored run passed. [First system](/home/shaun/.cache/scoreview-t9-r5/exact-first.log) · [Later system](/home/shaun/.cache/scoreview-t9-r5/exact-later.log) · [Screen controls](/home/shaun/.cache/scoreview-t9-r5/exact-regression-a-summary.log) · [PDF controls](/home/shaun/.cache/scoreview-t9-r5/exact-regression-b-summary.log)
+- The old Vertical label control's height check stayed green. In the amended model, subtracting the label budget from the measured width fails a direct check of the opening page sent to Verovio. It leaves 485 units for a line requiring 604. Restoration allocates 616 units. The first measurement hook picked a startup probe. The final replay selects the last probe after the Chords view paints. [Fault](/home/shaun/.cache/scoreview-t9-r5/exact-label-width2-fault.log) · [Restored](/home/shaun/.cache/scoreview-t9-r5/exact-label-width2-restored.log)
+- The Chords-only name, ukulele course order and second-pass controls each failed on the fault and passed when restored. The flags-off capture matched the dispatch base for screen markup, mix, cursor, schedule, native attacks, PDF words and pixels, and the saved record with its last-opened timestamp removed. [Earlier controls](/home/shaun/.cache/scoreview-t9-r5/exact-earlier-controls.log) · [Dispatch parity capture](/home/shaun/.cache/scoreview-t9-r5/off-base.log) · [Candidate parity capture](/home/shaun/.cache/scoreview-t9-r5/off-candidate.log)
+
+### Round 5 return
+
+- **Outcome:** Done. The draft is ready for independent review.
+- **Remaining limitations:** First paint is slower on the 1,200-bar chunked Chords-on score. Dense narrow explicit layouts trade stave size for clearance. The seven additional renders measured TAB gaps and clearance on the target bar and visually inspected the score. They did not measure lyric text clearance. Physical phone use, physical printing, and T9-specific Firefox and WebKit journeys are unverified.
+- **Open questions:** None.
+- **For GBrain:** The marker-width estimate can miss the true limiting line at key changes with short notes. Measure each uncertain line in its engraved context before fitting a common scale. Project context came from `projects/scoreflow-music-reader/timed-harmony-0034`.
