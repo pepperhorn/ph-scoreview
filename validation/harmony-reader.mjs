@@ -458,6 +458,200 @@ export async function checkOwnFields(browser, port) {
   });
 }
 
+const waitForRedraw = async (page, apply) => {
+  const before = await page.evaluate(() => reader.state.renders);
+  await apply();
+  await page.waitForFunction(before => reader.state.renders > before && !document.querySelector('.is-painting'), before);
+};
+const profileBase = { ...combined, bindings: bind({ P1: { role: 'melody' } }) };
+const profileRoles = (profile, rangeLevel) => ({
+  ...profileBase,
+  accompaniment: { ...accompaniment, profile, rangeLevel },
+});
+const schedule = page => page.evaluate(() => reader.schedule);
+const withoutPitchMetadata = ({ labels, staves }) => ({
+  labels, staves: staves.map(({ notes, ...staff }) => staff),
+});
+
+export async function checkWrittenProfiles(browser, port) {
+  const musicXml = await fixture('harmony/profiles');
+  await readerPage(browser, port, { musicXml, clock: true, partRoles: profileBase, settings: { chordSymbols: true } }, async page => {
+    await view(page, [1, 2, 1, 2, 1, 2, 1, 2]);
+    await page.waitForFunction(() => reader.schedule);
+    const baseline = await schedule(page);
+    assert.deepEqual(baseline.events.filter(event => event.id === 'backing:bass').map(event => event.midi), [41, 36]);
+    const omitted = () => page.evaluate(() => reader.engraving());
+    const baselineView = await omitted();
+    await print(page, [1, 2, 1, 2, 1, 2, 1, 2]);
+    const baselinePdf = await page.evaluate(() => reader.pages.at(-1).engraving);
+
+    await waitForRedraw(page, () => enable(page, profileRoles('trumpet', 'beginner')));
+    const trumpet = await omitted();
+    assert.deepEqual(trumpet[0].staves.map(s => [s.clef, s.key]), [[['E050'], ['E262']], [['E050'], ['E262']]]);
+    assert.deepEqual(trumpet[0].staves[1].notes, ['b3', 'd4', 'f4', 'g4']);
+    assert.deepEqual(trumpet[1].staves[1].notes, ['a3', 'c4', 'e4', 'g4']);
+    assert.deepEqual(trumpet.slice(0, 3).map(bar => bar.labels), [['G7'], ['A7/G'], ['G/D']]);
+    assert.deepEqual(trumpet[0].staves[0].notes, ['g4']);
+    assert.deepEqual(await schedule(page), baseline, 'trumpet leaves all sounding events and source labels intact');
+    await print(page, [1, 2, 1, 2, 1, 2, 1, 2]);
+    const trumpetPdf = await page.evaluate(() => reader.pages.at(-1).engraving);
+    assert.deepEqual(trumpetPdf[0], withoutPitchMetadata(trumpet[0]));
+    assert.ok(trumpetPdf[0].staves[1].stacks.flat().every(([offset]) => Number.isFinite(offset)));
+    assert.deepEqual(trumpetPdf[1], withoutPitchMetadata(trumpet[1]));
+    assert.ok(trumpetPdf[1].staves[1].stacks.flat().every(([offset]) => Number.isFinite(offset)));
+
+    await waitForRedraw(page, () => page.evaluate(() => reader.render({ settings: { chordSymbols: true, semitones: 2 } })));
+    await page.waitForFunction(() => reader.schedule?.semitones === 2);
+    assert.deepEqual((await omitted())[0].labels, ['A7']);
+    assert.equal((await schedule(page)).events.find(event => event.id === 'backing:bass').midi, 43);
+    await waitForRedraw(page, () => page.evaluate(() => reader.render({ settings: { chordSymbols: true, semitones: 0 } })));
+    await page.waitForFunction(() => reader.schedule?.semitones === 0);
+    assert.deepEqual(await schedule(page), baseline);
+
+    await waitForRedraw(page, () => enable(page, profileRoles('piano', 'beginner')));
+    const piano = await omitted();
+    assert.deepEqual(piano[0].staves.map(s => [s.clef, s.key]), [[['E050'], ['E260']], [['E062'], ['E260']]], 'piano LH uses the bass clef and melody key');
+    assert.deepEqual(piano[2].staves[1].notes, ['c3', 'f3', 'a3']);
+    assert.deepEqual(piano[2].labels, ['F/C']);
+    assert.deepEqual(piano[3].labels, baselineView[3].labels);
+    assert.deepEqual(piano[3].staves[1].notes, []);
+    assert.ok((await mix(page)).diagnostics.some(d => d.target === 'span' && d.reason.includes('profile limits')));
+    assert.deepEqual(await schedule(page), baseline, 'piano span diagnostic leaves the backing schedule intact');
+    await print(page, [1, 2, 1, 2, 1, 2, 1, 2]);
+    const pianoPdf = await page.evaluate(() => reader.pages.at(-1).engraving);
+    assert.deepEqual(pianoPdf[0], withoutPitchMetadata(piano[0]));
+    assert.ok(pianoPdf[0].staves[1].stacks.flat().every(([offset]) => Number.isFinite(offset)));
+    assert.deepEqual(pianoPdf[2], withoutPitchMetadata(piano[2]));
+    assert.ok(pianoPdf[2].staves[1].stacks.flat().every(([offset]) => Number.isFinite(offset)));
+
+    await waitForRedraw(page, () => enable(page, profileBase));
+    assert.deepEqual(await omitted(), baselineView);
+    await print(page, [1, 2, 1, 2, 1, 2, 1, 2]);
+    assert.deepEqual(await page.evaluate(() => reader.pages.at(-1).engraving), baselinePdf);
+    for (const options of [profileRoles('unknown'), profileRoles('trumpet', 'unknown')]) {
+      await enable(page, options);
+      await page.waitForFunction(() => reader.mix?.diagnostics.some(d => d.reason === 'Invalid accompaniment request'));
+      await page.waitForFunction(() => reader.schedule?.events.every(event => event.id === 'P1-1'));
+      assert.equal((await schedule(page)).events.length, 4);
+      await view(page, [1, 1, 1, 1]);
+    }
+    console.log('Trumpet and piano LH screen and PDF projection, key changes, omitted parity and invalid requests passed.');
+  });
+}
+
+export async function checkAuthoredLeftHand(browser, port) {
+  const musicXml = (await fixture('harmony/profiles'))
+    .replace('<clef>', '<staves>2</staves><clef number="1">')
+    .replace('</attributes>', '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>')
+    .replaceAll('</note>', '<staff>1</staff></note><backup><duration>4</duration></backup><note><pitch><step>C</step><octave>2</octave></pitch><duration>4</duration><type>whole</type><staff>2</staff></note>');
+  const bindings = bind({ P1: { role: 'melody', staves: {
+    2: { role: 'accompaniment', function: 'chords', visible: true, print: true },
+  } } });
+  const base = { ...profileBase, bindings };
+  await readerPage(browser, port, { musicXml, clock: true, partRoles: base, settings: { chordSymbols: true } }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    const baseline = await schedule(page);
+    assert.deepEqual(baseline.events.filter(event => event.id === 'P1-2').map(event => event.midi), [36, 36, 36, 36]);
+    assert.ok(!baseline.events.some(event => event.id === 'backing:chords'));
+    await waitForRedraw(page, () => enable(page, { ...profileRoles('piano', 'beginner'), bindings }));
+    const first = await page.evaluate(() => reader.engraving()[0].staves);
+    assert.deepEqual(first.map(staff => staff.staff), ['1', '3', '2']);
+    assert.deepEqual(first[2].notes, ['c2']);
+    assert.deepEqual(await schedule(page), baseline);
+    console.log('An authored LH below the teaching limits remains visible and audible with its original pitch and rhythm.');
+  });
+}
+
+export async function checkProfileOverlay(browser, port) {
+  const musicXml = await fixture('harmony/profiles');
+  const persist = 'profile-overlay';
+  const settings = { chordSymbols: true, instrument: 'alto-saxophone' };
+  await readerPage(browser, port, { musicXml, persist, settings, partRoles: profileBase, clock: true }, async (page, load) => {
+    const saved = await record(page);
+    assert.equal(saved['P1-1'].switch.instrument, 'alto-saxophone');
+    const engraving = () => page.evaluate(() => reader.engraving()[0]);
+    const label = async expected => assert.deepEqual((await engraving()).labels, [expected]);
+    const pick = async name => {
+      const picker = page.locator('.instrument-picker-panel');
+      if (!(await picker.isVisible())) await page.getByRole('button', { name: 'Instrument for Piano', exact: true }).click();
+      await waitForRedraw(page, () => picker.getByRole('button', { name, exact: true }).click());
+    };
+    await label('D7');
+    await page.waitForFunction(() => reader.schedule);
+    const baseline = await schedule(page);
+    await load({ partRoles: profileRoles('trumpet') });
+    await label('G7');
+    await pick('As written');
+    await label('F7');
+    assert.deepEqual(await record(page), saved);
+    assert.deepEqual(await schedule(page), baseline);
+    await load({ partRoles: profileRoles('trumpet') });
+    await label('G7');
+    await pick('Trombone');
+    await label('F7');
+    assert.deepEqual((await engraving()).staves.map(staff => staff.clef), [['E062'], ['E062']]);
+    assert.deepEqual(await record(page), saved);
+    await load({ partRoles: profileRoles('tenor-saxophone') });
+    await label('G7');
+    assert.deepEqual((await engraving()).staves[0].notes, ['g5']);
+    await pick('Trombone');
+    await waitForRedraw(page, () => enable(page, profileRoles('trumpet')));
+    assert.deepEqual((await engraving()).staves[0].notes, ['g4']);
+    await pick('Trombone');
+    await waitForRedraw(page, () => page.evaluate(musicXml => reader.render({ musicXml }), musicXml.replace('Teaching profiles', 'Replacement score')));
+    assert.deepEqual((await engraving()).staves[0].notes, ['g4'], 'same arrangement and profile on a replacement document clears the pick');
+    await waitForRedraw(page, () => page.evaluate(musicXml => reader.render({ musicXml }), musicXml));
+    await pick('Trombone');
+    const pending = await page.evaluate(async persist => {
+      const { readerStorage } = await import('/packages/pepperscore/src/lib/storage.ts');
+      const db = readerStorage(persist).scoreDb;
+      const write = db.write;
+      return new Promise(resolve => {
+        db.write = state => {
+          db.write = write;
+          write(state);
+          window.dispatchEvent(new PageTransitionEvent('pagehide'));
+          resolve(JSON.parse(localStorage.getItem(persist + '-pending-v2:' + state.source.sha256))?.state.parts);
+        };
+        reader.handle.setPitchColours(true);
+      });
+    }, persist);
+    assert.deepEqual(pending, saved, 'unload while a session pick is active preserves the entire saved parts record');
+    await waitForRedraw(page, () => enable(page, profileBase));
+    await label('D7');
+    await page.waitForFunction(() => reader.schedule);
+    assert.deepEqual(await schedule(page), baseline);
+    assert.deepEqual(await record(page), saved);
+    console.log('Saved legacy switch, same and changed profile reload, live picks, replacement, unload and removal passed.');
+  });
+}
+
+export async function checkProfileLevels(browser, port) {
+  const musicXml = (await fixture('harmony/profiles')).replace('<part-list>', '<defaults><concert-score/></defaults><part-list>')
+    .replace('<root-step>F</root-step></root><kind>dominant</kind>', '<root-step>B</root-step></root><kind>major</kind>');
+  await readerPage(browser, port, { musicXml, partRoles: profileRoles('trumpet', 'beginner'), clock: false,
+    settings: { chordSymbols: true, bpm: 30, rangeLevel: 'advanced' } }, async page => {
+    const notes = () => page.evaluate(() => reader.engraving()[0].staves[1].notes);
+    assert.deepEqual(await notes(), ['c4', 'e4', 'g4'], 'explicit beginner level takes precedence and written projection applies to a concert-basis score');
+    await page.evaluate(() => reader.play());
+    await page.waitForFunction(() => reader.attacks.length >= 5);
+    const before = await page.evaluate(() => ({ attacks: reader.attacks.slice(), starts: reader.starts.slice(), stops: reader.state.stops }));
+    await waitForRedraw(page, () => enable(page, profileRoles('trumpet')));
+    assert.deepEqual(await notes(), ['c5', 'e5', 'g5'], 'falls back to the reader advanced level');
+    assert.deepEqual(await page.evaluate(() => ({ attacks: reader.attacks, starts: reader.starts, stops: reader.state.stops })), before,
+      'changing the profile level mid-hold leaves native attacks and transport intact');
+    await page.evaluate(() => reader.handle.stop());
+    await waitForRedraw(page, () => page.evaluate(() => reader.render({ settings: { chordSymbols: true } })));
+    assert.deepEqual(await notes(), ['c4', 'e4', 'g4'], 'falls back to intermediate when the reader level is absent');
+    await waitForRedraw(page, () => enable(page, profileRoles('ukulele')));
+    await page.getByRole('button', { name: 'Both', exact: true }).waitFor();
+    await waitForRedraw(page, () => page.getByRole('button', { name: 'Both', exact: true }).click());
+    await page.waitForFunction(() => reader.engraving()[0].staves.some(staff => staff.staff === '101'));
+    assert.deepEqual((await mix(page)).tracks.find(track => track.id === 'P1-1').instrument, 'piano');
+    console.log('Profile level precedence, native hold, concert-basis projection and ukulele TAB passed.');
+  });
+}
+
 export async function checkReaderRoles(browser, port) {
   await checkMirror(browser, port);
   await checkPrint(browser, port);
@@ -467,4 +661,8 @@ export async function checkReaderRoles(browser, port) {
   await checkOwnFields(browser, port);
   await checkPersistence(browser, port);
   await checkFallback(browser, port);
+  await checkWrittenProfiles(browser, port);
+  await checkProfileOverlay(browser, port);
+  await checkAuthoredLeftHand(browser, port);
+  await checkProfileLevels(browser, port);
 }

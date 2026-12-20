@@ -7,7 +7,8 @@ import SkinBar from './SkinBar';
 import DrawerControls from './DrawerControls';
 import { skinKey, skinStyle, warnInvalidTheme, type PepperScoreSkin } from '../lib/skin';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { backingEvents, backingParts, BASS, CHORDS, harmonyChanges, referenceLayers, type SoundPart } from '../lib/harmony/backing';
+import { backingEvents, backingParts, BASS, CHORDS, harmonyChanges, profiledReference, referenceLayers, type SoundPart } from '../lib/harmony/backing';
+import { profileFor } from '../lib/harmony/profiles';
 import type { PartChange, PartMix, PartPlayback, PepperScorePartRoles } from '../lib/part-roles/contract';
 import { partMix, partPlayback, performanceEvents } from '../lib/part-roles/reader';
 import { useReaderRoles, useRoleSnapshot } from '../lib/part-roles/use-reader-roles';
@@ -24,7 +25,7 @@ import { buildFileState, clampBpm, MAX_BPM, MIN_BPM, textSource, type FileSource
 import { sampleSource, type ScoreDb } from '../lib/score-db';
 import { ANNOTATION_SCALE, ANNOTATION_SIZE_PREF_KEYS, ANNOTATION_SIZES, BARS_PER_LINE_MAX, defaults, sanitizeSavedPrefs, settingsToPrefs, viewToMode, type AnnotationSize, type AnnotationSizePref, type PepperScoreSettings, type Prefs } from '../lib/prefs';
 import { readerStorage, type PersistNamespace } from '../lib/storage';
-import { scoreForView, spokenKey, transposeReadout } from '../lib/transpose';
+import { scoreForView, spokenKey, transposeReadout, writtenStaffKey, withWrittenReference } from '../lib/transpose';
 import type { SpellingKey } from '../lib/spelling';
 import { baseTimelineFor, deriveTimeline, playbackDuration, playbackMidis, playbackPositionAt, type BaseTimeline } from '../lib/playback/timeline';
 import { closeVerovioChannel, isOutOfMemory, isRestarted, isSuperseded, openVerovioChannel, prepareVerovio, reduceChunkSize, setVerovioBaseUrl, verovioBaseline, warmVerovio } from '../lib/verovio-runtime';
@@ -52,7 +53,7 @@ import { withTabSettings } from '../lib/tab/string-instruments';
 import { validTabTuning, STANDARD_TAB_TUNING } from '../lib/prefs';
 import { canShowTab, hiddenReaderParts, type TabView } from '../lib/tab/tab-parts';
 import { sourcePartOf, switchablePart, withPickedSound, type PartSwitch } from '../lib/instrument-view';
-import { EMBED_INSTRUMENTS, type InstrumentId, type RangeLevel } from '../lib/instrument-model';
+import { EMBED_INSTRUMENTS, type InstrumentClef, type InstrumentId, type RangeLevel } from '../lib/instrument-model';
 import { applyHostSwitchChange, hostInstrumentKey, pitchHint, readerPartsInfo, readerPitch, restoredScorePitch, selectOctaveNote, selectOctavePhrase, steppedOctaves, SWITCH_TARGETS, switchDefaults, switchedSoundParts, switchedTimeline, switchedView, switchesOnLoad, switchHighlights, withOctaves, withoutStalePins, withSound, withSourceSwitch, partLabel, type InstrumentSettings, type OctaveSelection } from '../lib/instrument-switch-state';
 
 // Replaced by the consuming bundler, rather than by our library-mode build.
@@ -538,6 +539,21 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     return { ...score, parts: parts.length || projected ? parts : readerParts.slice(0, 1) };
   }, [score, readerParts, hiddenSet, projected]);
   const melody = readerParts.find(part => part.id === roles?.staffId);
+  const profile = melody && switchablePart(melody) ? roles?.profile : undefined;
+  const profileStaff = profile ? melody?.id : undefined;
+  const overlayScope = profileStaff && JSON.stringify([scoreRevision, roles?.session?.scope, profileStaff, profile]);
+  const [profilePick, setProfilePick] = useState<{ scope: string; override: boolean; choice: Partial<PartSwitch> }>();
+  useLayoutEffect(() => { setProfilePick(undefined); }, [overlayScope]);
+  const activePick = profilePick?.scope === overlayScope ? profilePick : undefined;
+  const profileDefaults = switchDefaults(instrumentSettings);
+  const profileLevel = roles?.rangeLevel ?? profileDefaults.level;
+  const profileChoice = useMemo<PartSwitch>(() => ({
+    instrument: profile !== 'ukulele' ? profile : undefined, level: profileLevel, autoRange: profileDefaults.autoRange, octaves: {},
+    ...activePick?.choice,
+  }), [activePick, profile, profileLevel, profileDefaults.autoRange]);
+  const ukuleleStaff = profile === 'ukulele' && !activePick?.override ? profileStaff : undefined;
+  const displaySwitches = useMemo(() => profileStaff ? { ...partSwitches, [profileStaff]: profileChoice } : partSwitches,
+    [partSwitches, profileStaff, profileChoice]);
   const volumes = useMemo(() => roles?.session ? Object.fromEntries(Array.from(roles.tracks.values(),
     track => [track.id, track.audible && !track.mute ? track.gain : 0])) : trackVolumes, [roles, trackVolumes]);
   const volumesRef = useRef(volumes);
@@ -547,30 +563,59 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     if (!audio) return;
     for (const [id, gain] of audio.trackGains) gain.gain.setTargetAtTime((volumes[id] ?? 100) / 100 * audio.mixScale, audio.context.currentTime, .015);
   }, [volumes]);
-  // Verovio can only transpose written pitch to sounding pitch, so concert-basis scores show concert pitch, unless a
-  // part is switched to a transposing instrument (instrument-switch-state.ts readerPitch).
-  const pitchView = useMemo(() => readerPitch(score, partSwitches, prefs.scorePitch), [score, partSwitches, prefs.scorePitch]);
+  // Profile choices are display-only. Keep the saved/host switch path for both playback clocks.
+  const audioPitch = useMemo(() => readerPitch(score, partSwitches, prefs.scorePitch), [score, partSwitches, prefs.scorePitch]);
+  const audioView = useMemo(() => switchedView(scoreForView(score, audioPitch.scorePitch, prefs.semitones, prefs.keyFlip),
+    partSwitches, audioPitch.scorePitch), [score, audioPitch, prefs.semitones, prefs.keyFlip, partSwitches]);
+  const pitchView = useMemo(() => profileStaff ? readerPitch(score, displaySwitches, prefs.scorePitch) : audioPitch,
+    [score, displaySwitches, prefs.scorePitch, profileStaff, audioPitch]);
   const { scorePitch, forcedConcert } = pitchView;
-  const changes = useMemo(() => melody ? harmonyChanges(score, melody.id, scorePitch, prefs.semitones, prefs.keyFlip) : [],
-    [score, melody, scorePitch, prefs.semitones, prefs.keyFlip]);
-  const layers = useMemo(() => (roles?.reference || roles?.printReference) && melody && changes.length
-    ? referenceLayers(melody, changes) : undefined, [roles?.reference, roles?.printReference, melody, changes]);
+  const instrumentView = useMemo(() => profileStaff ? switchedView(scoreForView(score, scorePitch, prefs.semitones, prefs.keyFlip),
+    displaySwitches, scorePitch, ukuleleStaff) : audioView,
+    [score, scorePitch, prefs.semitones, prefs.keyFlip, displaySwitches, profileStaff, ukuleleStaff, audioView]);
+  const changes = useMemo(() => melody ? harmonyChanges(score, melody.id, audioPitch.scorePitch, prefs.semitones, prefs.keyFlip) : [],
+    [score, melody, audioPitch.scorePitch, prefs.semitones, prefs.keyFlip]);
+  const shownMelody = profileStaff ? instrumentView.score.parts.find(part => part.id === profileStaff) : undefined;
+  const target = ukuleleStaff ? 'ukulele' : profileChoice.instrument === 'drum-kit' ? undefined : profileChoice.instrument;
+  const profileModel = useMemo(() => {
+    if (!shownMelody) return;
+    const original = melody?.importedInstrument ?? melody?.instrument;
+    return profileFor(target ?? (original && original !== 'drum-kit' ? original : 'piano'), profileChoice.level);
+  }, [shownMelody, melody, target, profileChoice.level]);
+  const referenceClef = shownMelody && shownMelody.clef !== 'tab'
+    ? (target === 'piano' ? profileModel?.referenceClef : shownMelody.clef as InstrumentClef)
+    : undefined;
+  const writtenChanges = useMemo(() => {
+    if (!shownMelody || !profileModel) return changes;
+    return profiledReference(changes, {
+      range: target ? profileModel.referenceRange : profileModel.melodyRange,
+      maxSpan: target ? profileModel.maxSpan : Infinity,
+      written: bar => {
+        const transposition = shownMelody.measures[bar]?.transposition ?? shownMelody.transposition;
+        if (referenceClef === 'treble8vb' || shownMelody.pitchBasis === 'concert' || !transposition) return { chromatic: 0, diatonic: 0 };
+        return { chromatic: -transposition.semitones, diatonic: -(transposition.diatonic ?? Math.round(transposition.semitones * 7 / 12)) };
+      },
+    });
+  }, [changes, profileModel, shownMelody, referenceClef, target]);
+  const layers = useMemo(() => (roles?.reference || roles?.printReference) && melody && writtenChanges.length
+    ? referenceLayers(melody, writtenChanges, !!shownMelody, shownMelody && writtenStaffKey(instrumentView.score, shownMelody.id))
+    : undefined, [roles?.reference, roles?.printReference, melody, writtenChanges, shownMelody, instrumentView.score]);
   const reference = roles?.reference ? layers : undefined;
   const printLayers = roles?.printReference ? layers : undefined;
   useEffect(() => {
-    for (const { diagnostic } of changes) if (diagnostic) console.warn(diagnostic);
-  }, [changes]);
-  const viewedScore = useMemo(() => scoreForView(score, scorePitch, prefs.semitones, prefs.keyFlip), [score, scorePitch, prefs.semitones, prefs.keyFlip]);
-  // The instrument switch runs last (a later scoreForView would drop it); the result carries its own pitches, so the
-  // renderer never re-views it.
-  const instrumentView = useMemo(() => switchedView(viewedScore, partSwitches, scorePitch), [viewedScore, partSwitches, scorePitch]);
+    for (const { diagnostic } of writtenChanges) if (diagnostic) console.warn(diagnostic);
+  }, [writtenChanges]);
   const tabInstrumentsKey = JSON.stringify(settings?.tabInstruments);
   const explicitTabTuning = validTabTuning(settings?.tabTuning) || prefs.tabTuning.join() !== STANDARD_TAB_TUNING.join();
-  const displayScore = useMemo(() => withTabSettings(instrumentView.score, settings?.tabInstruments,
-    explicitTabTuning ? prefs.tabTuning : undefined), [instrumentView.score, tabInstrumentsKey, tabTuningKey, explicitTabTuning]);
+  const profileTab = target ? profileModel?.tab : undefined;
+  const displayScore = useMemo(() => {
+    const shown = profileStaff && referenceClef ? withWrittenReference(instrumentView.score, profileStaff, referenceClef) : instrumentView.score;
+    return withTabSettings(shown, settings?.tabInstruments, explicitTabTuning ? prefs.tabTuning : undefined,
+      profileStaff && profileTab ? { staffId: profileStaff, tab: profileTab } : undefined);
+  }, [instrumentView.score, tabInstrumentsKey, tabTuningKey, explicitTabTuning, profileStaff, profileTab, referenceClef]);
   /** The Notation / TAB / Both switch only shows when a stave of the score as shown (switched) can take TAB. */
   const tabAvailable = useMemo(() => canShowTab(displayScore), [displayScore]);
-  const switchKey = JSON.stringify(partSwitches);
+  const switchKey = JSON.stringify([displaySwitches, ukuleleStaff]);
   // TAB staves doubling a switched part are hidden while it is (rendering only, never saved).
   const hiddenTabKey = instrumentView.hiddenTab.join('\u0000');
   const renderHiddenIds = useMemo(() => instrumentView.hiddenTab.length ? [...screenHidden, ...instrumentView.hiddenTab] : screenHidden, [screenHidden, hiddenTabKey]);
@@ -581,8 +626,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const octaveOn = octaveTool && chrome.octaveTool && loaded;
   const selectionIds = octaveOn ? octaveSelection?.ids : undefined;
   /** Switched parts play the target instrument's sound. */
-  const soundParts = useMemo(() => switchedSoundParts(readerParts, instrumentView, partSwitches), [readerParts, instrumentView, partSwitches]);
-  const mix = useMemo(() => roles && partMix(roles, soundParts, changes), [roles, soundParts, changes]);
+  const soundParts = useMemo(() => switchedSoundParts(readerParts, audioView, partSwitches), [readerParts, audioView, partSwitches]);
+  const mix = useMemo(() => roles && partMix(roles, soundParts, writtenChanges), [roles, soundParts, writtenChanges]);
   useRoleSnapshot(mix, onMixChange);
   const audioIds = useMemo(() => new Set(roles?.session ? roles.audio : visibleScore.parts.map(part => part.id)), [roles, visibleScore]);
   const playParts = useMemo(() => soundParts.filter(part => audioIds.has(part.id)), [soundParts, audioIds]);
@@ -599,7 +644,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   // applied while playing, and hiding parts only filters it, so none of them rebuild it.
   const timelineRef = useRef<{ key: object; visible: string; view: object | null; timeline: BaseTimeline } | null>(null);
   /** The switched view the timeline follows (none without switched or moved parts: a sound pick or transpose keeps it). */
-  const timelineView = Object.keys(instrumentView.staves).length ? instrumentView : null;
+  const timelineView = Object.keys(audioView.staves).length ? audioView : null;
   // Without switched parts nothing the timeline reads changes with the view, so a transpose, key flip or pitch view
   // change keeps `loadTimeline` (and a host clock's subscription) as on a reader without the switch.
   const timelineSemitones = timelineView ? prefs.semitones : 0;
@@ -731,14 +776,30 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     setPartSwitches(next);
   };
   const hostSwitchDefaults = () => switchDefaults(instrumentSettingsRef.current);
-  /** Show every staff of a source part as `instrument` (undefined = as written). */
-  /** A change of instrument, level or fit, without the "as written" pins its new auto-fit plan no longer overrides. */
+  /** A change of instrument, level or fit clears pitch pins its new plan no longer overrides. */
   const changeSwitchPlan = (change: (current: Record<string, PartSwitch>) => Record<string, PartSwitch>) => changeSwitches(current => withoutStalePins(score, change(current), { scorePitch: prefs.scorePitch, semitones: prefs.semitones, keyFlip: prefs.keyFlip }, hostSwitchDefaults()));
-  const setPartInstrument = (sourcePart: string, instrument: InstrumentId | undefined) => changeSwitchPlan(current => withSourceSwitch(score, current, sourcePart, { instrument }, hostSwitchDefaults()));
-  const setPartLevel = (sourcePart: string, level: RangeLevel) => changeSwitchPlan(current => withSourceSwitch(score, current, sourcePart, { level }, hostSwitchDefaults()));
-  const setPartAutoRange = (sourcePart: string, autoRange: boolean) => changeSwitchPlan(current => withSourceSwitch(score, current, sourcePart, { autoRange }, hostSwitchDefaults()));
-  /** The reader's octave moves (by ScoreNote id) of one staff part. */
-  const setOctaves = (partId: string, octaves: Record<string, Shift>) => changeSwitches(current => withOctaves(current, partId, octaves, hostSwitchDefaults()));
+  const editProfile = (patch: Partial<PartSwitch>, override = false) => {
+    if (overlayScope) setProfilePick({ scope: overlayScope, override: override || !!activePick?.override, choice: { ...activePick?.choice, ...patch } });
+  };
+  const editDisplaySwitch = (part: Part, patch: Partial<PartSwitch>, override = false) => {
+    if (part.id === profileStaff) { editProfile(override ? { ...patch, octaves: {} } : patch, override); return; }
+    changeSwitchPlan(current => {
+      const next = withSourceSwitch(score, current, sourcePartOf(part), patch, hostSwitchDefaults());
+      // The sibling staff of an active profile cannot edit its saved baseline.
+      if (profileStaff && Object.hasOwn(next, profileStaff)) {
+        if (current[profileStaff]) next[profileStaff] = current[profileStaff];
+        else delete next[profileStaff];
+      }
+      return next;
+    });
+  };
+  const setPartInstrument = (part: Part, instrument: InstrumentId | undefined) => editDisplaySwitch(part, { instrument }, true);
+  const setPartLevel = (part: Part, level: RangeLevel) => editDisplaySwitch(part, { level });
+  const setPartAutoRange = (part: Part, autoRange: boolean) => editDisplaySwitch(part, { autoRange });
+  const setOctaves = (partId: string, octaves: Record<string, Shift>) => {
+    if (partId === profileStaff) editProfile({ octaves });
+    else changeSwitches(current => withOctaves(current, partId, octaves, hostSwitchDefaults()));
+  };
   /** Turn the octave tool on or off; it starts with nothing selected. Focus goes to its toolbar, then back to the reader. */
   const setOctaveToolOn = (on: boolean) => {
     setOctaveSelection(null);
@@ -747,9 +808,14 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     else rootRef.current?.focus({ preventScroll: true });
   };
   /** 8va / 8vb on the selection, from where its notes are shown (auto-fit and earlier moves). */
-  const stepSelection = (step: 12 | -12) => { if (octaveSelection) setOctaves(octaveSelection.partId, steppedOctaves(partSwitches[octaveSelection.partId]?.octaves ?? {}, octaveSelection.ids, step, instrumentView.shifts, instrumentView.planned)); };
+  const stepSelection = (step: 12 | -12) => { if (octaveSelection) setOctaves(octaveSelection.partId, steppedOctaves(displaySwitches[octaveSelection.partId]?.octaves ?? {}, octaveSelection.ids, step, instrumentView.shifts, instrumentView.planned)); };
   /** Reset: the selection's staff, else every staff's octave moves. */
-  const resetOctaves = () => changeSwitches(current => (octaveSelection ? [octaveSelection.partId] : Object.keys(current)).reduce((out, partId) => withOctaves(out, partId, {}, hostSwitchDefaults()), current));
+  const resetOctaves = () => {
+    if (octaveSelection) { setOctaves(octaveSelection.partId, {}); return; }
+    if (profileStaff && Object.keys(profileChoice.octaves).length) editProfile({ octaves: {} });
+    changeSwitches(current => Object.keys(current).filter(id => id !== profileStaff)
+      .reduce((out, partId) => withOctaves(out, partId, {}, hostSwitchDefaults()), current));
+  };
   /**
    * Show a score with its saved record (if any). The saved zoom applies only on the device class it was chosen on.
    * `inPlace` replaces the score on screen without the paint reveal and keeps the scroll position.
@@ -1983,8 +2049,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   /** The instrument choice is offered for pitched notation parts (never the drum kit or TAB) unless the host hides it. */
   const switchOffered = (part: Part) => chrome.instrumentSwitch && switchablePart(part);
   /** The instrument a part is shown as (its switch, else its own) and the part as it plays (a switch's sound). */
-  const shownInstrument = (part: Part) => partSwitches[part.id]?.instrument ?? part.instrument;
-  const soundPart = (part: Part) => switchedSoundParts([part], instrumentView, partSwitches)[0];
+  const shownInstrument = (part: Part) => displaySwitches[part.id]?.instrument ?? part.instrument;
+  const soundPart = (part: Part) => switchedSoundParts([part], audioView, partSwitches)[0];
   /** Open the picker on a section; Sound opens at the family and page of the sound the part plays. */
   const openInstrumentPicker = (part: Part, section: 'instrument' | 'sound' = 'sound') => {
     setPickerSection(switchOffered(part) ? section : 'sound');
@@ -2065,7 +2131,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const embedSwitch = chrome.instrumentSwitch && loaded && switchSource ? <button ref={switchButtonRef} onBlur={closeSwitchOnFocusOut} type="button" className={`instrument-switch icon-button ${switchMenu ? 'is-open' : ''}`} aria-label="Choose your instrument" title="Choose your instrument" aria-haspopup="dialog" aria-expanded={switchMenu} aria-controls={switchMenu ? switchMenuId : undefined} onClick={() => setSwitchMenu(open => !open)}>
     <img className="instrument-switch-icon" src={instrumentDetails(shownInstrument(switchSource)).icon} alt=""/>
   </button> : null;
-  const switchState = switchSource && partSwitches[switchSource.id];
+  const switchState = switchSource && displaySwitches[switchSource.id];
   /** The octave tool's entry (embed instrument menu and drawer Pitch panel), shown when the host allows it. */
   const octaveToggle = (placement: 'menu' | 'drawer' | 'bar') => chrome.octaveTool ? <div className={`octave-tool-entry octave-tool-entry-${placement}`}>
     <button type="button" className={`octave-tool-toggle ${octaveOn ? 'is-selected' : ''}`} aria-pressed={octaveOn} title="Select notes to move them by an octave" onClick={() => setOctaveToolOn(!octaveOn)}>Octave tool</button>
@@ -2128,7 +2194,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   /** Minimal chrome without the instrument switcher: the octave tool's entry is its own compact button (corner, or the phone toolbar). */
   const embedOctave = preset === 'minimal' && chrome.octaveTool && loaded && !embedSwitchShown
     ? <button type="button" className={`octave-tool-toggle octave-tool-toggle-compact ${octaveOn ? 'is-selected' : ''}`} aria-pressed={octaveOn} title="Octave tool: select notes to move them by an octave" onClick={() => setOctaveToolOn(!octaveOn)}>Octave</button> : null;
-  const octaveCanReset = octaveSelection ? Object.keys(partSwitches[octaveSelection.partId]?.octaves ?? {}).length > 0 : Object.values(partSwitches).some(entry => Object.keys(entry.octaves).length > 0);
+  const octaveCanReset = octaveSelection ? Object.keys(displaySwitches[octaveSelection.partId]?.octaves ?? {}).length > 0 : Object.values(displaySwitches).some(entry => Object.keys(entry.octaves).length > 0);
   const embedSwitchMenu = embedSwitchShown && switchMenu ? <div ref={switchMenuRef} popover="manual" onBlur={closeSwitchOnFocusOut} id={switchMenuId} tabIndex={-1} className="instrument-menu" role="dialog" aria-label="Choose your instrument">
     {switchSources.length > 1 && <div className="instrument-menu-parts" role="group" aria-label="Part">
       {switchSources.map(part => <button key={part.id} type="button" className={`instrument-menu-part ${part === switchSource ? 'is-selected' : ''}`} aria-pressed={part === switchSource} onClick={() => setSwitchSourceId(sourcePartOf(part))}>
@@ -2136,7 +2202,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
       </button>)}
     </div>}
     <InstrumentChooser compact instruments={EMBED_INSTRUMENTS} current={switchState?.instrument} level={switchState?.level ?? hostSwitchDefaults().level} autoRange={switchState?.autoRange ?? hostSwitchDefaults().autoRange} asWrittenIcon={instrumentDetails(switchSource.importedInstrument ?? switchSource.instrument).icon}
-      onInstrument={id => setPartInstrument(sourcePartOf(switchSource), id)} onLevel={level => setPartLevel(sourcePartOf(switchSource), level)} onAutoRange={on => setPartAutoRange(sourcePartOf(switchSource), on)}/>
+      onInstrument={id => setPartInstrument(switchSource, id)} onLevel={level => setPartLevel(switchSource, level)} onAutoRange={on => setPartAutoRange(switchSource, on)}/>
     {octaveToggle('menu')}
   </div> : null;
 
@@ -2237,8 +2303,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
         <div className="instrument-picker-heading"><div><h2>{pickerPart.name}</h2><p>{pickerSection === 'instrument' ? 'Choose an instrument to read as' : 'Choose a playback sound'}</p></div><button className="icon-button" aria-label="Close voice picker" onClick={() => setPickerPartId(null)}><X size={19}/></button></div>
         {switchOffered(pickerPart) && <div className="font-toggle instrument-picker-sections" role="group" aria-label="Instrument or sound">{(['instrument', 'sound'] as const).map(section => <button key={section} type="button" className={`instrument-picker-section-tab instrument-picker-section-${section} ${pickerSection === section ? 'is-selected' : ''}`} aria-pressed={pickerSection === section} onClick={() => openInstrumentPicker(pickerPart, section)}>{section === 'instrument' ? 'Instrument' : 'Sound'}</button>)}</div>}
         {pickerSection === 'instrument' && switchOffered(pickerPart) ? <section className="instrument-picker-section instrument-picker-instrument" aria-label="Instrument">
-          <InstrumentChooser instruments={SWITCH_TARGETS} current={partSwitches[pickerPart.id]?.instrument} level={partSwitches[pickerPart.id]?.level ?? hostSwitchDefaults().level} autoRange={partSwitches[pickerPart.id]?.autoRange ?? hostSwitchDefaults().autoRange} asWrittenIcon={instrumentDetails(pickerPart.importedInstrument ?? pickerPart.instrument).icon}
-            onInstrument={id => setPartInstrument(sourcePartOf(pickerPart), id)} onLevel={level => setPartLevel(sourcePartOf(pickerPart), level)} onAutoRange={on => setPartAutoRange(sourcePartOf(pickerPart), on)}/>
+          <InstrumentChooser instruments={SWITCH_TARGETS} current={displaySwitches[pickerPart.id]?.instrument} level={displaySwitches[pickerPart.id]?.level ?? hostSwitchDefaults().level} autoRange={displaySwitches[pickerPart.id]?.autoRange ?? hostSwitchDefaults().autoRange} asWrittenIcon={instrumentDetails(pickerPart.importedInstrument ?? pickerPart.instrument).icon}
+            onInstrument={id => setPartInstrument(pickerPart, id)} onLevel={level => setPartLevel(pickerPart, level)} onAutoRange={on => setPartAutoRange(pickerPart, on)}/>
         </section> : <section className="instrument-picker-section instrument-picker-sound" aria-label="Sound">
         <div className="instrument-family-filters" role="group" aria-label="Instrument families">{GM_FAMILIES.map(family => <button key={family} className={pickerFamily === family ? 'is-selected' : ''} aria-pressed={pickerFamily === family} onClick={() => { setPickerFamily(family); setPickerPage(0); }}>{family}</button>)}</div>
         <div className="instrument-picker-grid">{pickerSounds.map(sound => <button key={sound.program ?? 'drum-kit'} className={pickerSound === (sound.soundfont || 'drum-kit') ? 'is-selected' : ''} aria-pressed={pickerSound === (sound.soundfont || 'drum-kit')} onClick={() => changeInstrument(pickerPart.id, sound)}><img src={sound.icon} alt=""/><span>{sound.label}</span></button>)}</div>
@@ -2289,7 +2355,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
           {projected && !visibleScore.parts.length && <p role="status">No visible staves.</p>}
           <div className="score-stage">
             <div className="score-staves" ref={canvasRef} onClick={onScoreClick}/>
-            {chrome.partControls && <div className="part-controls" style={{ '--part-icon': `${controlMetrics.icon}px`, '--part-font': `${controlMetrics.font}px`, '--part-eye': `${controlMetrics.eye}px`, '--part-control-height': `${controlMetrics.height}px` } as React.CSSProperties}>{visibleScore.parts.map((part, index) => <div key={part.id} className="part-control" style={{ top: `${staffCenters[part.id] ?? 86 + index * ((prefs.names || prefs.counts) ? 125 : 100)}px` }} title={`Instrument and sound for ${part.name}`}><button className="instrument-control" aria-label={`Instrument for ${part.name}`} aria-haspopup="dialog" onClick={() => openInstrumentPicker(part, 'instrument')}><img className="part-icon" src={instrumentDetails(shownInstrument(part)).icon} alt=""/></button><PartName label={partLabel(part, partSwitches)}/>{!roles?.practicing && readerParts.length > 1 && <button className={`staff-eye staff-focus ${focusedId === part.id ? 'is-focused' : ''}`} aria-label={focusedId === part.id ? 'Show all staves' : `Focus on ${part.name}`} title={focusedId === part.id ? 'Show all staves' : `Focus on ${part.name}`} aria-pressed={focusedId === part.id} onClick={() => focusPart(part.id)}><Focus size={17}/></button>}{!roles?.practicing && readerParts.length > 4 && <button className="staff-eye" aria-label={`Hide ${part.name}`} title={`Hide ${part.name}`} onClick={() => togglePart(part.id)} disabled={visibleScore.parts.length <= 1}><Eye size={17}/></button>}</div>)}</div>}
+            {chrome.partControls && <div className="part-controls" style={{ '--part-icon': `${controlMetrics.icon}px`, '--part-font': `${controlMetrics.font}px`, '--part-eye': `${controlMetrics.eye}px`, '--part-control-height': `${controlMetrics.height}px` } as React.CSSProperties}>{visibleScore.parts.map((part, index) => <div key={part.id} className="part-control" style={{ top: `${staffCenters[part.id] ?? 86 + index * ((prefs.names || prefs.counts) ? 125 : 100)}px` }} title={`Instrument and sound for ${part.name}`}><button className="instrument-control" aria-label={`Instrument for ${part.name}`} aria-haspopup="dialog" onClick={() => openInstrumentPicker(part, 'instrument')}><img className="part-icon" src={instrumentDetails(shownInstrument(part)).icon} alt=""/></button><PartName label={part.id === ukuleleStaff ? { name: part.name, switched: 'Ukulele' } : partLabel(part, displaySwitches)}/>{!roles?.practicing && readerParts.length > 1 && <button className={`staff-eye staff-focus ${focusedId === part.id ? 'is-focused' : ''}`} aria-label={focusedId === part.id ? 'Show all staves' : `Focus on ${part.name}`} title={focusedId === part.id ? 'Show all staves' : `Focus on ${part.name}`} aria-pressed={focusedId === part.id} onClick={() => focusPart(part.id)}><Focus size={17}/></button>}{!roles?.practicing && readerParts.length > 4 && <button className="staff-eye" aria-label={`Hide ${part.name}`} title={`Hide ${part.name}`} onClick={() => togglePart(part.id)} disabled={visibleScore.parts.length <= 1}><Eye size={17}/></button>}</div>)}</div>}
           </div>
         </div>}
       </div>

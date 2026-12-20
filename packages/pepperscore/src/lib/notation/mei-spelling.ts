@@ -36,6 +36,7 @@ export type SpellingSpec = {
   flip: boolean;
   /** Per staff `@n`. Staves not listed are neutral and move only with the transposition. */
   staves: Record<string, StaffSpec>;
+  reference?: { sourceStaff: string; clef: InstrumentClef };
 };
 export type StaffSpec = StaffSpelling & {
   percussion?: boolean;
@@ -57,11 +58,17 @@ export type StaffSpec = StaffSpelling & {
   clef?: InstrumentClef;
 };
 
+export function staffKeyAt(spec: SpellingSpec, staff: string, measure: number): SpellingKey | undefined {
+  const source = spec.staves[staff];
+  const key = source?.keys?.findLast(([at]) => at <= measure);
+  return key && viewKey(key[1], spec.semitones, key[2], source, spec.flip);
+}
+
 /** MEI clef attributes of an instrument clef (none for percussion: a switch never targets it). */
 const CLEFS: Partial<Record<InstrumentClef, [string, string, string?]>> = { treble: ['G', '2'], bass: ['F', '4'], alto: ['C', '3'], tenor: ['C', '4'], treble8vb: ['G', '2', '8'] };
 const CLEF_ATTRIBUTES = ['clef.shape', 'clef.line', 'clef.dis', 'clef.dis.place'];
 /** A `<clef>` element for an instrument clef (keeping the replaced element's xml:id). */
-function clefElement(clef: InstrumentClef, id: string | null): string {
+export function clefElement(clef: InstrumentClef, id: string | null): string {
   const [shape, line, dis] = CLEFS[clef]!;
   return `<clef${id ? ` xml:id="${id}"` : ''} shape="${shape}" line="${line}"${dis ? ` dis="${dis}" dis.place="below"` : ''}/>`;
 }
@@ -109,7 +116,7 @@ function removeAttribute(tag: string, name: string): string {
 const KEY_ATTRIBUTES = ['keysig', 'key.sig', 'key.mode', 'key.pname', 'key.accid', 'key.sig.mixed'];
 const withoutKeyAttributes = (tag: string) => KEY_ATTRIBUTES.reduce(removeAttribute, tag);
 const openTag = (tag: string) => tag.replace(/\s*\/>$/, '>');
-const keySigTag = (key: SpellingKey) => `<keySig sig="${sigOf(key.fifths)}"${key.mode === 'minor' ? ' mode="minor"' : ''}/>`;
+export const keySigTag = (key: SpellingKey) => `<keySig sig="${sigOf(key.fifths)}"${key.mode === 'minor' ? ' mode="minor"' : ''}/>`;
 
 type Range = { start: number; end: number };
 type Edit = Range & { text: string };

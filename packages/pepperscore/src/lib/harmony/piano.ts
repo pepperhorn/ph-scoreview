@@ -32,7 +32,7 @@ function transpose(note: Pitch, interval: Interval) {
   return pitch(step, octave, alter);
 }
 
-export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReference: boolean) {
+export function referenceChord(event: HarmonyEvent, move: Interval) {
   const { root, bass, kind, degrees, writtenToConcert } = event;
   const quality = Object.hasOwn(qualities, kind) ? qualities[kind] : undefined;
   if (!validTone(root) || (bass && !validTone(bass)) || !quality) return;
@@ -58,7 +58,14 @@ export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReferen
     transpose(pitch(concertRoot.step, concertRoot.octave + (bottom - concertRoot.midi) / 12, concertRoot.alter),
       { diatonic: degree - 1, chromatic })).sort((a, b) => a.midi - b.midi);
   const bassTone = sounding(bass ?? root);
-  const bassMidi = inRegister(bassTone.midi, 36); // C2–B2
+  return { tones: chord, bass: bass ? bassTone : undefined, bassMidi: inRegister(bassTone.midi, 36), concert };
+}
+
+export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReference: boolean) {
+  const stack = referenceChord(event, move);
+  if (!stack) return;
+  const { tones: chord, bass, bassMidi, concert } = stack;
+  // The accompaniment still uses a fixed register, independently of any teaching range.
   if (bass) {
     const inversion = chord.findIndex(note => (note.midi - bassMidi) % 12 === 0);
     if (inversion > 0) {
@@ -70,7 +77,7 @@ export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReferen
       chord.forEach((note, i) => { chord[i] = pitch(note.step, note.octave + octaves, note.alter); });
     }
   }
-  const reference = concertReference || !writtenToConcert ? chord : chord.map(note =>
+  const reference = concertReference || !event.writtenToConcert ? chord : chord.map(note =>
     transpose(note, { chromatic: -concert.chromatic, diatonic: -concert.diatonic }));
   if (reference.some(note => Math.abs(note.alter) > 2)) return;
   return { chords: chord.map(note => note.midi), bass: bassMidi, reference };

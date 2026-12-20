@@ -7,6 +7,7 @@ import { gmProgramForNumber, type KeyMode, type Measure, type Part, type Pitch, 
 import { keyFromFifths, spellChordSymbol } from './spelling';
 import { foldFifths, intervalFifths, moveChordSymbol, respellLine, type Interval, type LineNote } from './notation/respell';
 import { generatedEngraving, generatedPitchId } from './notation/document';
+import { UKULELE } from './harmony/profiles';
 import { soundingMidi } from './transpose';
 
 /** The part all staves of one source part share: the MusicXML <score-part id>, or the part's own id for ABC/MIDI. */
@@ -164,7 +165,7 @@ const withoutTransposition = (part: Part): Part => ({ ...part, transposition: un
  * Throws when `score` already carries an instrument view: apply it once, to `scoreForView`'s result (a second pass
  * would stack the shifts).
  */
-export function applyInstrumentView(score: Score, switches: Record<string, PartSwitch>, scorePitch: 'written' | 'concert'): InstrumentViewResult {
+export function applyInstrumentView(score: Score, switches: Record<string, PartSwitch>, scorePitch: 'written' | 'concert', ukuleleStaff?: string): InstrumentViewResult {
   if (score.instrumentView) throw new Error('applyInstrumentView: the Score already has an instrument view; apply it to the scoreForView result once');
   const view = score.pitchView?.view ?? scorePitch;
   const moved: string[] = [];
@@ -185,7 +186,7 @@ export function applyInstrumentView(score: Score, switches: Record<string, PartS
     const choice = switches[part.id];
     if (!choice || !switchablePart(input)) return part;
     const model = choice.instrument ? MODEL[choice.instrument] : undefined;
-    const target = model && model.clef !== 'percussion' && model.ranges ? model : undefined;
+    const target = part.id === ukuleleStaff ? UKULELE : model && model.clef !== 'percussion' && model.ranges ? model : undefined;
     const judged = (measure: Measure, p: Pitch) => soundingMidi(part, measure, p, 0);
 
     // Fit: phrases at judged pitch against the target's range, then the reader's overrides along tie chains.
@@ -227,7 +228,7 @@ export function applyInstrumentView(score: Score, switches: Record<string, PartS
 
     // Rewrite as the target: written pitch and key in the written view, sounding pitch in the concert view.
     const written = view === 'written';
-    const clef = written && target.id === 'guitar' ? 'treble8vb' : target.clef;
+    const clef = written && model?.id === 'guitar' ? 'treble8vb' : target.clef;
     // MEI octave-clef pitches are sounding; the Score remains the target's written-pitch model.
     const engravingOctave = clef === 'treble8vb' ? -1 : 0;
     const shown: ModelTransposition = written ? target.transposition : { semitones: 0, diatonic: 0 };
@@ -261,7 +262,7 @@ export function applyInstrumentView(score: Score, switches: Record<string, PartS
     // key-relative line spelling (notation/respell.ts), so note names match the engraved noteheads.
     const [steps, semis] = staves[part.id].shift;
     if (steps || semis || score.pitchView?.interval || score.pitchView?.semitones || score.pitchView?.flip) respellLines(measures);
-    return { ...part, instrument: target.id, gmProgram: target.gmProgram, gmSoundfont: gmProgramForNumber(target.gmProgram)?.soundfont, clef,
+    return { ...part, ...(model ? { instrument: model.id, gmProgram: model.gmProgram, gmSoundfont: gmProgramForNumber(model.gmProgram)?.soundfont } : {}), clef,
       pitchBasis: 'written' as const, transposition: written ? partTransposition(target.transposition) : undefined,
       key: measures[0]?.key ?? part.key, keyMode: measures[0]?.keyMode ?? part.keyMode, measures };
   });

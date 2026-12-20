@@ -1,4 +1,4 @@
-import type { PepperScorePartRoles, PepperScoreProps, PartRoleBindings, PartMix, PartPlayback, PartChange } from 'pepperscore';
+import type { Accompaniment, AccompanimentProfile, PepperScorePartRoles, PepperScoreProps, PartRoleBindings, PartMix, PartPlayback, PartChange } from 'pepperscore';
 
 const bindings: PartRoleBindings = {
   version: 1,
@@ -24,3 +24,16 @@ const rolesOnly: PepperScoreProps = { ...combined, partRoles: { ...partRoles, ac
 const wrong: PartRoleBindings = { version: 1, generated: { bass: { role: 'accompaniment', function: 'chords' } } };
 // @ts-expect-error A generated track cannot print.
 const printable: PartRoleBindings = { version: 1, generated: { bass: { role: 'accompaniment', function: 'bass', print: true } } };
+
+const profile: AccompanimentProfile = 'ukulele';
+const profiled: Accompaniment = { staffId: 'P1-1', profile, rangeLevel: 'beginner' };
+// @ts-expect-error Only the twelve accompaniment profiles are accepted.
+const wrongProfile: Accompaniment = { staffId: 'P1-1', profile: 'viola' };
+// @ts-expect-error Only existing reader levels are accepted.
+const wrongLevel: Accompaniment = { staffId: 'P1-1', rangeLevel: 'expert' };
+// @ts-expect-error T5 owns chord voice.
+const chordVoice: Accompaniment = { staffId: 'P1-1', chordVoice: 'piano' };
+// @ts-expect-error T5 owns shapes.
+const shapes: Accompaniment = { staffId: 'P1-1', shapes: {} };
+// @ts-expect-error T6 owns frame mode.
+const frameMode: Accompaniment = { staffId: 'P1-1', frameMode: 'both' };

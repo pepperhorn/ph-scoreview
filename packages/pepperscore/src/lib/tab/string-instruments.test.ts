@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { STRING_INSTRUMENTS, stringInstrument, withTabSettings } from './string-instruments';
 import { canShowTab, planTab } from './tab-parts';
 import { assignFrets } from './fret-assign';
+import { CELLO, VIOLIN } from './strings/charts';
+import { solveStringPitch } from './strings/solver';
 import { injectTab } from '../notation/mei-tab';
 import type { Part, Score } from '../score';
 
@@ -122,4 +124,16 @@ describe('string instrument TAB', () => {
     const fixed = assignFrets([{ onset: 0, pitches, durations: [1,1,1,1], fixed: result.map(note => 'unplayable' in note ? undefined : note) }], { tuning })[0];
     expect(fixed).toEqual(result);
   });
+});
+
+it('uses the profile string identity and preserves existing open and out-of-chart behavior', () => {
+  const source = score([part('Melody', 1)]);
+  const plan = planTab(withTabSettings(source, { Melody: 'bass5' }, undefined, { staffId: 'Melody', tab: 'ukulele-soprano' }),
+    new Map([['Melody', '1']]), 'both', options);
+  expect(plan.spec?.tunings?.['1']).toEqual([67, 60, 64, 69]);
+  expect(assignFrets([{ onset: 0, pitches: [87], durations: [1] }], { octaveFold: false })).toEqual([[{ unplayable: true }]]);
+  expect(solveStringPitch(VIOLIN, 55)).toEqual({ string: 4, position: 0, finger: 0, modifier: '' });
+  expect(solveStringPitch(CELLO, 36)).toEqual({ string: 4, position: 0, finger: 0, modifier: '' });
+  expect(solveStringPitch(VIOLIN, 90)).toBeNull();
+  expect(solveStringPitch(CELLO, 70)).toBeNull();
 });

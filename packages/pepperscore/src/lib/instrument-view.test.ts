@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyInstrumentView, phrasesOf, sourcePartOf, switchablePart, type PartSwitch } from './instrument-view';
-import { pitch, type Measure, type Part, type Pitch, type Score, type ScoreNote } from './score';
+import { profileFor } from './harmony/profiles';
+import { midiPitch, pitch, type Measure, type Part, type Pitch, type Score, type ScoreNote } from './score';
 import { scoreForView, soundingMidi } from './transpose';
 
 // Small Score fixtures: a note is `id:STEP[#b]OCT[~]` ('~' = tie start; a tie stop is inferred from the previous
@@ -231,4 +232,50 @@ describe('instrument view', () => {
       });
     }
   });
+});
+
+describe('accompaniment profile melody', () => {
+  const cases = [
+    ['piano', 'treble', [21, 108], [60, 62], 0, 'D/F#', 'none'],
+    ['guitar', 'treble8vb', [40, 64], [72, 74], 0, 'D/F#', 'guitar'],
+    ['bassguitar', 'bass', [28, 48], [48, 50], 0, 'D/F#', 'bass4'],
+    ['ukulele', 'treble', [60, 72], [60, 62], 0, 'D/F#', 'ukulele-soprano'],
+    ['violin', 'treble', [55, 81], [60, 62], 0, 'D/F#', 'violin'],
+    ['cello', 'bass', [36, 64], [60, 62], 0, 'D/F#', 'cello'],
+    ['flute', 'treble', [60, 84], [60, 62], 0, 'D/F#', 'none'],
+    ['clarinet', 'treble', [50, 74], [62, 64], 2, 'E/G#', 'none'],
+    ['alto-saxophone', 'treble', [49, 69], [69, 71], 3, 'B/D#', 'none'],
+    ['tenor-saxophone', 'treble', [44, 64], [74, 76], 2, 'E/G#', 'none'],
+    ['trumpet', 'treble', [55, 72], [62, 64], 2, 'E/G#', 'none'],
+    ['trombone', 'bass', [46, 65], [60, 62], 0, 'D/F#', 'none'],
+  ] as const;
+  it.each(cases)('projects %s once, after fitting the phrase', (id, clef, range, written, key, slash, tab) => {
+    const profile = profileFor(id, 'beginner');
+    expect([profile.melodyRange.low, profile.melodyRange.high]).toEqual(range);
+    const input = score(part('P', id === 'bassguitar' ? 'a:C2 b:D2' : 'a:C4 b:D4'));
+    input.parts[0].measures[0].notes[1].chordSymbol = 'D/F#';
+    const choice = sw(id === 'ukulele' ? undefined : id, 'beginner');
+    const output = applyInstrumentView(input, { P: choice }, 'written', id === 'ukulele' ? 'P' : undefined);
+    const p = output.score.parts[0];
+    expect(p.clef).toBe(clef);
+    expect(p.key).toBe(key);
+    expect(notesOf(p).map(note => note.pitches[0].midi)).toEqual(written);
+    expect(sounding(p)).toEqual(id === 'bassguitar' ? [36, 38] : [60, 62]);
+    expect(p.measures[0].notes[1].chordSymbol).toBe(slash);
+    expect(profile.tab).toBe(tab);
+  });
+
+  it.each([['beginner', 72], ['intermediate', 76], ['advanced', 81]] as const)(
+    'uses both inclusive ukulele bounds at %s and fits phrases as a unit', (level, top) => {
+      const input = part('P', 'a:C4 b:D4 r c:C5 d:D5');
+      input.measures[0].notes[1].pitches = [midiPitch(top)];
+      input.measures[0].notes[3].pitches = [midiPitch(top + 1)];
+      input.measures[0].notes[4].pitches = [midiPitch(top + 2)];
+      const output = applyInstrumentView(score(input), { P: sw(undefined, level) }, 'written', 'P');
+      expect(output.moved).toEqual(['c', 'd']);
+      expect(sounding(output.score.parts[0])).toEqual([60, top, top - 11, top - 10]);
+      expect(output.outOfRange).toEqual([]);
+      expect(output.score.parts[0].gmProgram).toBe(1);
+    },
+  );
 });

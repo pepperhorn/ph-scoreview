@@ -20,9 +20,9 @@ export const validTabInstrument = (id: unknown): id is TabInstrument =>
   typeof id === 'string' && Object.hasOwn(STRING_INSTRUMENTS, id);
 
 /** Render metadata travels with the score through the existing render/PDF planning paths. */
-export type TabScore = Score & { tabSettings?: { instruments?: TabInstruments; tuning?: number[] } };
-export function withTabSettings(score: Score, instruments?: TabInstruments, tuning?: number[]): TabScore {
-  return { ...score, tabSettings: { instruments, tuning } };
+export type TabScore = Score & { tabSettings?: { instruments?: TabInstruments; tuning?: number[]; profile?: { staffId: string; tab: TabInstrument | 'none' } } };
+export function withTabSettings(score: Score, instruments?: TabInstruments, tuning?: number[], profile?: NonNullable<TabScore['tabSettings']>['profile']): TabScore {
+  return { ...score, tabSettings: { instruments, tuning, profile } };
 }
 
 const explicitBassGuitar = (name: string) => /\b(?:bass[ -]?guitar|(?:electric|acoustic|fretless)[ -]+bass|e-bass)\b/i.test(name);
@@ -79,6 +79,8 @@ export function stringInstrument(part: Part, override?: TabInstrument | 'none', 
 
 /** Overrides use the exact part id reported by onReady; unknown keys/values are ignored. */
 export function instrumentFor(score: TabScore, part: Part, switched = false) {
+  const profile = score.tabSettings?.profile;
+  if (profile?.staffId === part.id) return profile.tab === 'none' ? undefined : profile.tab;
   return stringInstrument(part, score.tabSettings?.instruments?.[part.id], switched);
 }
 
