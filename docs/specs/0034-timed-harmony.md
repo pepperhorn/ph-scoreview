@@ -28,6 +28,84 @@ No catalogue, membership, saved-song storage, account logic, score publishing, a
 
 Preserve source spelling, quality, specified bass and enharmonic intent. Resolve concert pitch once before separate written and sounding projections. Phrase fitting may change octave. A student reference inversion never changes the backing. Keep instrument, edition and revision independent of mutable display labels. External clock remains host-owned and schedules no native audio. No additional runtime card dependency required when the host supplies pinned Chordl data.
 
+## Accompaniment extension contract
+
+The human approved the teaching ranges and the shape and frame contract on 2026-12-19, as proposed in the [T3 return](../handoffs/2026-12-18-0034-t3-reader-roles--codex-to-lead.md#proposed-extension-for-t4t6). This section is now the normative copy. Any other public name, field or behaviour returns to the human.
+
+```ts
+import type { Accompaniment, PartArrangement, PepperScorePartRoles, RangeLevel } from 'pepperscore';
+
+type AccompanimentProfile =
+  | 'piano' | 'guitar' | 'bassguitar' | 'ukulele' | 'violin' | 'cello'
+  | 'flute' | 'clarinet' | 'alto-saxophone' | 'tenor-saxophone' | 'trumpet' | 'trombone';
+type FrameMode = 'off' | 'strip' | 'above-chords' | 'both';
+type CardFace = 'guitar-top3' | 'guitar' | 'ukulele';
+type Digit = 1 | 2 | 3 | 4;
+type CardShape = {
+  cardId: string;
+  cardRevision: string;
+  face: CardFace;
+  cardSymbol: string;
+  shapeHash: string;
+  pitchHash: string;
+  baseFret: number;
+  strings: readonly { string: number; openMidi: number; fret: number | null; finger?: Digit }[];
+  barres: readonly { fromString: number; toString: number; fret: number; finger: Digit }[];
+};
+type ShapeChoice = {
+  chord: string;
+  concertKey: string;
+  capo: number;
+  shape: CardShape;
+};
+type ShapeBundle = PartArrangement & {
+  version: 1;
+  songId: string;
+  sourceHash: string;
+  generatorHash: string;
+  cardIndexHash: string;
+  overridesHash: string;
+  libraryVersion: string;
+  overrides: readonly (ShapeChoice & { eventId: string; occurrence: number })[];
+  songDefaults: readonly ShapeChoice[];
+  approvedCards: readonly ShapeChoice[];
+};
+type ExtendedPartRoles = Omit<PepperScorePartRoles, 'accompaniment'> & {
+  accompaniment?: Accompaniment & {
+    profile?: AccompanimentProfile;
+    rangeLevel?: RangeLevel;
+    chordVoice?: 'piano' | CardFace;
+    shapes?: ShapeBundle;
+    frameMode?: FrameMode;
+  };
+};
+```
+
+Release the fields with the task that implements them, so the reader never accepts an option it ignores. T4 exports `AccompanimentProfile` and adds `profile` and `rangeLevel`. T5 adds `chordVoice`, `shapes` and the card and bundle types. T6 adds `frameMode` and `FrameMode`.
+
+### Profiles and teaching ranges
+
+- The host maps immutable CRF instrument IDs to a profile. An omitted `profile` keeps T3 behaviour exactly. An unknown profile or level is diagnosed and treated as omitted, with the rest of the accompaniment intact.
+- Level is `accompaniment.rangeLevel`, otherwise the reader's level, otherwise intermediate.
+- Ten profiles use the existing sounding ranges, clefs and transpositions of the matching instrument. Two have their own inclusive limits, in sounding pitch.
+
+| Limit | Beginner | Intermediate | Advanced |
+| --- | --- | --- | --- |
+| Ukulele melody, treble clef, re-entrant | C4–C5 (60–72) | C4–E5 (60–76) | C4–A5 (60–81) |
+| Piano left-hand reference, bass clef | C3–C4 (48–60) | G2–E4 (43–64) | C2–G4 (36–67) |
+
+- Ukulele strings stay in G4 C4 E4 A4 order (67, 60, 64, 69). It adds no GM voice, `InstrumentId`, `SwitchInstrumentId`, editor choice or saved value.
+- A piano left-hand stack spans at most an octave (12 semitones). The limits place the silent bass-clef reference only. They never rewrite an authored left hand, its rhythms, or the sounding piano and bass registers. The right-hand melody keeps the existing piano range.
+- Melody limits never constrain an approved fretted shape. A stack that can't fit is flagged with its event and left out of the reference, with its chord label and backing unchanged.
+
+### Shapes and frames
+
+- Default chord voice is piano. A card face must be chosen explicitly for fretted backing. `guitar` means the verified introductory six-string choice.
+- Validate song, edition, revision, hashes and library version against the pinned source. Match exact spelling, including slash, key, capo, face and tuning. A changed key or capo needs a new lookup. Resolve a source-event and performed-occurrence override before a song default, before an approved card.
+- Number strings from 1 at the treble edge and store them in playing order. Frets are absolute from the capo, zero is open and null is muted. Validate positions, fingers, barres, base fret and realised pitch hash. Reject stale or conflicting entries. Keep the chord text and report missing shapes visibly and to the host.
+- One resolved record drives pitches, TAB and frame. F/C on the top-three face keeps its label and uses G–B–E frets 2–1–1 (A–C–F) with an independent C bass. There is no general slash stripping.
+- Frame mode defaults to off. Strip uses first-use order, above-chords anchors at changes, and both reserves space for both before pagination. Give accessible fingering descriptions on screen and keep the print layout. Changing frames never retriggers audio.
+
 ## Acceptance criteria
 
 - [ ] AC1 — In a minimal MusicXML reader, a silent pickup precedes C. Hidden held piano C and acoustic C bass sound simultaneously. Extend across an empty bar and repeated C until a G7 offset during a rest, then stop at explicit silence. Count one attack per pitch per role per span. Show and hide the silent stack mid-hold without another attack. Muting backing leaves the stack visible. Measure actual audio output and scheduled events. With melody isolated and a hold of at least eight seconds, both backing roles must remain audible into the last second without retriggering, then release smoothly to silence. Preserve ordinary sample decay outside generated backing.
@@ -43,4 +121,4 @@ Preserve source spelling, quality, specified bass and enharmonic intent. Resolve
 
 ## Open questions
 
-None for the approved musical direction. Public interface and dependency changes require human approval before merge under AGENTS §5a. Do not assume an unverified six-string card is approved.
+None for the approved musical direction. The extension contract above is approved. Any further public interface or dependency change requires human approval before merge under AGENTS §5a. Do not assume an unverified six-string card is approved.

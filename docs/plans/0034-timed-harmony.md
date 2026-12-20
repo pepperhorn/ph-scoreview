@@ -53,9 +53,10 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 ### T4 — Twelve profiles and written references
 
 - **Depends on** T3 · **Kind** impl · **Risk** high
-- **Owns** T3 source and validation paths plus S/instruments.ts, S/lib/{instrument*,range-fit*,tab/**,prefs.ts}, S/components/InstrumentChooser.tsx
-- **Acceptance** AC4 plus slash/LH tests of AC5. Implement ukulele as a dedicated accompaniment profile with re-entrant tuning and treble projection, without adding a GM voice or widening InstrumentId, SwitchInstrumentId, editor choices or saved-file enums. Use AC4 ranking verbatim. Do not clamp approved chord shapes to the student melody range. Test all twelve rows against independent expected written values, range and clefs, phrase fitting and transposition once. Keep reference independent of sounding piano. Validate bass conflicts and diagnostics. Host supplies the CRF mapping, no guessed IDs.
-- **Verify** `npm run test:harmony && npm run test:api && npm run test:manifest && npm run test:instrument-switch && npm run test:tab && npm run test:transpose`. Negative control picks an inversion despite a feasible root octave. Assert trumpet F7, change key and return, verify bass and label.
+- **Owns** T3 source and validation paths plus S/instruments.ts, S/lib/{instrument*,range-fit*,tab/**,prefs.ts}, S/components/InstrumentChooser.tsx, CHANGELOG entry in packages/pepperscore/CHANGELOG.md. Excludes the four files reserved for 0036 below.
+- **Contract** Implement only the T4 part of the approved [extension contract](../specs/0034-timed-harmony.md#accompaniment-extension-contract): export `AccompanimentProfile`, add `accompaniment.profile` and `accompaniment.rangeLevel`. Use its range table and octave-span limit verbatim. Omitted profile must equal T3 output. No shape, chord-voice or frame fields yet.
+- **Acceptance** AC4 plus slash/LH tests of AC5. Implement ukulele as a dedicated accompaniment profile with re-entrant tuning and treble projection, without adding a GM voice or widening InstrumentId, SwitchInstrumentId, editor choices or saved-file enums. Use AC4 ranking verbatim. Do not clamp approved chord shapes to the student melody range. Test all twelve rows against independent expected written values, range and clefs, phrase fitting and transposition once. Keep reference independent of sounding piano. Validate bass conflicts and diagnostics. Host supplies the CRF mapping, no guessed IDs. Cover both bounds of every level for ukulele and piano LH, a piano LH stack wider than an octave (flagged, label and backing unchanged), an authored LH outside the limits (unchanged), level fallback (explicit, reader, intermediate) and an unknown profile.
+- **Verify** `npm run test:harmony && npm run test:api && npm run test:manifest && npm run test:instrument-switch && npm run test:tab && npm run test:transpose`. Negative control picks an inversion despite a feasible root octave. Assert trumpet F7, change key and return, verify bass and label. A second negative control raises the beginner piano LH ceiling and must fail the bounds assertion. Compare public declarations with main at dispatch: the only differences are the three T4 additions, and all earlier exports stay assignable.
 
 ### T5 — Pinned shapes, overrides and accompaniment TAB
 
@@ -82,7 +83,7 @@ All tasks are high risk, sequential. Each owns its two task handoffs in addition
 
 T1 → T2 → T8 → T3 → T4 → T5 → T6 → T7. Independent cross-vendor plan approval precedes dispatch. Each code PR needs a fresh independent review, green checks and human merge authority under §5a when outside small auto-merge limits. No npm publication or deployment.
 
-T5 and T6 repeat the public declaration comparison against the approved T3 interface. T6 rechecks R3–R4 print projections with frames. T7 reruns the complete R1–R4 suite.
+T5 and T6 repeat the public declaration comparison. Each may add only its own fields from the approved extension contract. T6 rechecks R3–R4 print projections with frames. T7 reruns the complete R1–R4 suite.
 
 ## Risks
 
