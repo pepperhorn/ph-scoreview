@@ -128,7 +128,7 @@ Human decisions, 2026-12-20: the bundle's producer vouches for the cards; piano 
 
 **Lookup key.** It comes from the structured harmony event, never from the printed label: authors can write any label text, and added or altered notes don't appear in it.
 
-- `chord` is root, quality, changes and slash, for example `F/C`, `Fm6`, `C7(addb9)` or `G7(alter#5)(subtract3)`.
+- `chord` is root, quality, changes and slash, for example `F/C`, `Fm6`, `C7(addb9)` or `G7(subtract3)(alter#5)`.
   - Quality by MusicXML kind: major is empty, minor `m`, augmented `aug`, diminished `dim`, dominant `7`, major-seventh `maj7`, minor-seventh `m7`, major-minor `m(maj7)`, diminished-seventh `dim7`, half-diminished `m7b5`, augmented-seventh `aug7`, major-sixth `6`, minor-sixth `m6`, suspended-second `sus2`, suspended-fourth `sus4`, power `5`. Another kind has no key and is reported as unsupported, as today.
   - Each degree adds `(<type><accidentals><value>)` with the MusicXML type, sorted by value and then type. Accidentals are repeated ASCII `#` or `b`.
   - A slash is written only when the event has a bass.
