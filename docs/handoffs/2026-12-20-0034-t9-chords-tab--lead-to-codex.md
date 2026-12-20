@@ -114,3 +114,5 @@ Round 2: merged the approved amendment at `b6c27b13` and verified its plan blob.
 Round 3: merged the approved amendment and verified plan blob `afd8bb9`. I will verify spacing through the shared engraving view first, then address the staff order, chord labels, practice, mixer and changelog findings. The three Verovio files remain reserved.
 
 Round 4: verified plan blob `3d2d1f4`. I will retain the round 3 placement and role fixes, measure the paired hidden layouts, and use justified lines at a common stave size. If a size target is unreachable within the approved scope, I will report the measured size.
+
+Round 5: verified plan blob `3340454e` after merging the approved dispatch. I will reproduce the reference-on failure, measure the natural width of each required system at its written grouping, and verify the common fit and PDF clearances. The three Verovio files remain reserved.
