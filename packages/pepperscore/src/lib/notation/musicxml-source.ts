@@ -324,6 +324,7 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
   const playback = playbackCollector();
   const harmony: HarmonyEvent[] = [];
   const harmonyAttributes = roles && new Map<string, TimedHarmonyAttribute[]>();
+  const harmonySpellingIntervals = roles && new Map<string, Transposition>();
   const navigationMeasures: MeasureNavigation[] = [];
   const navigationNotes: string[][] = [];
   const readNavigation = musicXmlNavigationReader();
@@ -478,8 +479,13 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         const root = child(item, 'root'), bass = child(item, 'bass');
         const kind = value(item, 'kind');
         const ordinal = harmonyIndex++;
+        const eventId = item.getAttribute('id') || `${staffId}-h${index}-${ordinal}`;
+        if (!concertScore && !transposition.semitones && transposition.diatonic) {
+          // A zero-semitone interval can change written letters in card lookup.
+          harmonySpellingIntervals?.set(eventId, transposition);
+        }
         if (Number.isFinite(beat)) harmony.push({
-          id: item.getAttribute('id') || `${staffId}-h${index}-${ordinal}`, staffId,
+          id: eventId, staffId,
           position: { bar: index, beat: formatFraction(addFraction(harmonyCursor, divisionsFraction(offset, state.divisions))) }, kind,
           symbol: kind === 'none' ? child(item, 'kind')?.getAttribute('text') ?? 'N.C.' : symbol,
           root: root && { step: value(root, 'root-step'), alter: number(root, 'root-alter') },
@@ -692,7 +698,10 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
   const playableParts = parts.filter(p => sounding(p) || shapesPlayback(p));
   const score = linkTabParts(normalizedScore({ title, subtitle, composer, credits: otherCredits, source: 'MusicXML', tempo, beats, beatType, key, ...(keyMode ? { keyMode } : {}), parts: playableParts.length ? playableParts : parts }));
   const roleSource = roles?.finish(score);
-  if (roleSource) roleSource.harmonyAttributes = harmonyAttributes;
+  if (roleSource) {
+    roleSource.harmonyAttributes = harmonyAttributes;
+    roleSource.harmonySpellingIntervals = harmonySpellingIntervals;
+  }
   resolveChoirNames(score);
   // Navigation is read once from the first source part and shared by every staff.
   const measureCount = score.parts[0].measures.length;

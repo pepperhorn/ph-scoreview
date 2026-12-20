@@ -620,7 +620,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   // A host can re-create the bundle after a mix callback. Equal verified lists use the same resolver.
   const cardContext = useMemo((): CardContext | undefined => face && resolver && staffNumber && sourcePart ? {
     face, resolver, staff: staffNumber, attributes: roleSource?.harmonyAttributes?.get(sourcePart) ?? [],
-    capo: prefs.capo, semitones: prefs.semitones, flip: prefs.keyFlip,
+    capo: prefs.capo, semitones: prefs.semitones, flip: prefs.keyFlip, spellingIntervals: roleSource?.harmonySpellingIntervals,
   } : undefined, [face, resolver?.revision, staffNumber, sourcePart, roleSource, prefs.capo, prefs.semitones, prefs.keyFlip]);
   const cardInput = useMemo(() => ({ score, changes, context: cardContext }), [score, changes, cardContext]);
   const currentCards = useRef(cardInput);

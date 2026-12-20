@@ -28,7 +28,8 @@ const comparePosition = (a: RoadmapPos, b: RoadmapPos) =>
   a.bar - b.bar || compareFraction(parseFraction(a.beat)!, parseFraction(b.beat)!);
 
 /** Advance through the bound staff's attributes in the same order as the normalized events. */
-export function cardKeys(attributes: readonly TimedHarmonyAttribute[], staff: number, semitones: number, flip: boolean) {
+export function cardKeys(attributes: readonly TimedHarmonyAttribute[], staff: number, semitones: number, flip: boolean,
+  spellingIntervals?: ReadonlyMap<string, Transposition>) {
   const changes = attributes.filter(item => item.staff === undefined || item.staff === staff)
     .sort((a, b) => comparePosition(a.position, b.position));
   const shift = semitones % 12 === 0 ? 0 : semitones;
@@ -56,7 +57,7 @@ export function cardKeys(attributes: readonly TimedHarmonyAttribute[], staff: nu
     // Invert intervalFifths using the unfolded concert signature, so Bbb → A has a descending letter step.
     const move = { diatonic: (7 * shift - (target.fifths - concertFifths)) / 12, chromatic: shift };
     const name = (tone: typeof root) => {
-      const concert = transposeSpelled({ ...tone, octave: 4 }, sourceInterval(event.writtenToConcert));
+      const concert = transposeSpelled({ ...tone, octave: 4 }, sourceInterval(event.writtenToConcert ?? spellingIntervals?.get(event.id)));
       const result = transposeSpelled(concert, move);
       return result.step + accidentals(result.alter);
     };

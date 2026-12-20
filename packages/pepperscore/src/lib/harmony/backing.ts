@@ -186,11 +186,12 @@ export type CardContext = {
   attributes: Parameters<typeof cardKeys>[0];
   semitones: number;
   flip: boolean;
+  spellingIntervals?: Parameters<typeof cardKeys>[4];
 };
 
 export function cardPlayback(changes: Change[], score: Score, timeline: BaseTimeline, bpm: number, context: CardContext) {
-  const { face, capo, resolver, attributes, staff, semitones, flip } = context;
-  const keyFor = cardKeys(attributes, staff, semitones, flip);
+  const { face, capo, resolver, attributes, staff, semitones, flip, spellingIntervals } = context;
+  const keyFor = cardKeys(attributes, staff, semitones, flip, spellingIntervals);
   const slots = new Map(changes.map(change => {
     const key = keyFor(change.event);
     return [change, key && { ...key, capo, face }] as const;

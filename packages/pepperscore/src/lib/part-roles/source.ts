@@ -1,7 +1,7 @@
 import { sha256Hex } from '../file-state';
 import type { TimedHarmonyAttribute } from '../harmony/card-key';
 import type { XmlElement } from '../notation/xml-stream';
-import { instrumentForName, ucfirst, type Part, type Score } from '../score';
+import { instrumentForName, ucfirst, type Part, type Score, type Transposition } from '../score';
 import { resolveChoirNames } from '../tab/string-instruments';
 import { decodeRoles, type Diagnostic, type PartRules, type Role } from './rules';
 
@@ -22,6 +22,7 @@ export type RoleSource = {
   diagnostics: Diagnostic[];
   sourceHash?: string;
   harmonyAttributes?: Map<string, TimedHarmonyAttribute[]>;
+  harmonySpellingIntervals?: Map<string, Transposition>;
 };
 
 export function musicXmlSourceHash(text: string, bomAlreadyHandled = false) {

@@ -147,8 +147,9 @@ describe('timed concert lookup', () => {
   const chord = (step: string, alter: number, tail = '') => `<harmony><root><root-step>${step}</root-step><root-alter>${alter}</root-alter></root><kind text="Custom">major</kind>${tail}</harmony>`;
   const concertSlots = (xml: string, shift: number, flip = false, staff = 1) => {
     const score = parseMusicXml(xml, true);
-    const attrs = rolesFor(score)!.harmonyAttributes!.get('P1')!;
-    const resolve = cardKeys(attrs, staff, shift, flip);
+    const roles = rolesFor(score)!;
+    const attrs = roles.harmonyAttributes!.get('P1')!;
+    const resolve = cardKeys(attrs, staff, shift, flip, roles.harmonySpellingIntervals);
     return harmonyChanges(score, 'P1-' + staff, 'written', shift, flip).map(({ event }) => resolve(event));
   };
 
@@ -174,6 +175,12 @@ describe('timed concert lookup', () => {
     const xml = source.replace(key(0), key(-7) + '<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>')
       .replace('<harmony id="c"><root><root-step>C</root-step></root><kind>major</kind></harmony>', chord('C', -1));
     expect(concertSlots(xml, 0)[0]).toEqual({ chord: 'A', concertKey: 'A' });
+  });
+
+  it('preserves the event letter move for a zero-semitone transposing source', () => {
+    const xml = source.replace(key(0), key(7) + '<transpose><diatonic>-1</diatonic><chromatic>0</chromatic></transpose>')
+      .replace('<harmony id="c"><root><root-step>C</root-step></root><kind>major</kind></harmony>', chord('C', 1));
+    expect(concertSlots(xml, 0)[0]).toEqual({ chord: 'C#', concertKey: 'C#' });
   });
 
   it('distinguishes added degrees under one printed label', () => {
