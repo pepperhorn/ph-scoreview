@@ -117,7 +117,11 @@ Save before and after images outside the repository for the short exercises and 
 ---
 ## Receiver ack
 
-<!-- Fill in first and commit on your branch. -->
+Round 6 acknowledged. The replacement checkout was clean and the draft branch pointed to `3afba40db7c8219ebb723e7ea7d1e3f403c436b6`. I merged dispatch `0149a00171042f396b67db259839392e5fe907b2` on `orch/0034-t9-chords-tab-r6`.
+
+I will reproduce R3 findings 1 and 2 with permanent assertions, then fix regular-width fitting and the phone gutter on the Chords-on Vertical path. Explicit grouping, Auto regrouping, the common scale and the existing floors govern the fix. S67 covers finding 3. Requested zoom remains a cap for finding 4. I will inspect before and after images, run the named checks and return on draft #114.
+
+GBrain: `projects/scoreflow-music-reader`, `projects/scoreflow-music-reader/timed-harmony-0034`.
 
 Verified the dispatch commit `670930d4c7e6cc8028de45237af3bb544f1213a4` and approved plan blob. I will first test a private Chords TAB staff through the real reader and PDF paths, including the forced-chunk count. If the proof passes, I will use T5’s resolved visits for screen and print TAB, with independent visibility settings and pass labels. If the proof needs a reserved renderer edit, I will return the smallest required change. No open questions at dispatch.
 
