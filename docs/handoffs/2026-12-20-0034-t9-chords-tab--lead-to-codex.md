@@ -7,7 +7,7 @@
 - **PR:** draft against main
 - **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** open · round 2
+- **Status:** open · round 3
 
 ## Goal
 
@@ -66,6 +66,19 @@ None blocking.
 ## Round 2: plan amendment
 
 The proof returned blocked on [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) at 813ccde. The return is accepted. The plan's T9 section now records the result and adds four amendment items: "Standalone staff", "Chords alone", "Screen staff plan" and "Count checks". "Screen staff plan" lets T9 edit packages/pepperscore/src/lib/render.ts for five named points. That replaces "Do not touch" above for render.ts only. The three verovio files stay reserved. The amendment is approved. Continue on the same branch and PR after merging origin/main. The proof-first step is done, so build the feature. The comparison base for parity and the declaration gate stays 23998049ff2c6fe83ef40ad38f72ac98f31f507a.
+
+## Round 3: review R1 fixes
+
+Review R1 of 7495125 asked for changes: [review](https://github.com/pepperhorn/ph-scoreview/pull/114#pullrequestreview-6429893161). Every finding is accepted, including the non-blocking ones. The plan's T9 item "Review R1 corrections" says how to fix each one, and wins over earlier T9 items where they differ. It is at plan blob afd8bb9fa3bf9234d0af6edfd52889873ef1be4c.
+
+- Merge origin/main into the branch first, then read that item and the review in full.
+- Do the spacing first. If Verovio can't hold the gaps from the shared view without a reserved edit, stop and return blocked with the smallest edit that would.
+- render.ts gets the sixth point in that item and nothing beyond the six.
+- Replace suite assertions that lock in the old labels or staff order. Don't loosen any other check or threshold.
+- The comparison base for parity and the declaration gate stays 23998049ff2c6fe83ef40ad38f72ac98f31f507a.
+- The reviewer's failing scores are described in the review. Its images are in /home/shaun/.cache/scoreview-t9-review-r1/art, for comparison.
+- Save new images outside the repo, not in /tmp, and link them from the return: two and four changes in the first bar at 390 px, 1280 px and in the PDF, a piano pass, twelve passes, a second part under the melody, and a Chords-only page with a missing shape.
+- Update the return handoff and the PR body. Push, and leave the PR as a draft. A fresh reviewer will check the result.
 
 ---
 ## Receiver ack
