@@ -440,6 +440,7 @@ export async function renderScore(
   const hiddenIds = new Set(options.hiddenPartIds || []);
   // The gutter for a staff drawn at this zoom (staff pitch is unknown before layout, so this is an upper bound).
   const layoutGutter = (scale: number) => options.gutterFor ? Math.round(options.gutterFor(STAFF_UNITS * scale, Infinity)) : firstSystemGutter;
+  const firstLineWidth = (scale: number) => viewportWidth - layoutGutter(scale);
   // An explicit bar count (Vertical only). Without a user zoom it also sets the stave scale: that many bars fill the width.
   const explicitBars = mode === 'portrait' && barsPerLine !== 'auto' ? clampBarsPerLine(barsPerLine) : 0;
   const barsFit = explicitBars > 0 && zoom === 'fit';
@@ -474,7 +475,8 @@ export async function renderScore(
   type Layout = { zoom: number; bars: number; centred: boolean; natural: boolean; view: ViewSpec; pageCount: number;
     firstWidth: number; restWidth: number; margin?: number };
   const layoutAt = (scale: number, maxBars = Infinity): Layout => {
-    const usableUnits = Math.max(180, viewportWidth - layoutGutter(scale)) / scale;
+    const available = firstLineWidth(scale);
+    const usableUnits = (chordBar && mode === 'portrait' ? available : Math.max(180, available)) / scale;
     const restUnits = viewportWidth / scale;
     const explicit = explicitBars > 0;
     const bars = mode === 'landscape' ? (endlessSingle ? count : info.chunked ? endlessChunkBars(staffCount) : ENDLESS_CHUNK) : explicit ? explicitBars : Math.min(maxBars, autoBarsPerLine(usableUnits, score, minimumBar));
@@ -528,11 +530,21 @@ export async function renderScore(
     // Ordinary lines retain their physical margins. Dense chords fit with the native margins.
     const naturalMargins = minimumBar === sourceMinimum ? 50 : 0;
     const pageMargins = naturalMargins * requestedZoom;
-    const firstFit = barFitZoom(viewportWidth - pageMargins, 1, first - naturalMargins - SYSTEM_OVERHEAD, layoutGutter);
     const laterFit = (viewportWidth - pageMargins - BAR_FIT_SLACK) / Math.max(1, widest - naturalMargins);
-    const scale = Math.min(cap, firstFit, laterFit);
+    // Reserve the margins inside the actual space beside the gutter, even when it is narrower than 180 px.
+    const fits = (scale: number) => (first - naturalMargins) * scale + pageMargins + BAR_FIT_SLACK <= firstLineWidth(scale);
+    let scale = Math.min(cap, laterFit);
+    if (!fits(scale)) {
+      let low = 0, high = scale;
+      for (let step = 0; step < 40; step++) {
+        const mid = (low + high) / 2;
+        if (fits(mid)) low = mid;
+        else high = mid;
+      }
+      scale = low;
+    }
     return { ...layout, zoom: scale, margin: pageMargins ? Math.round(pageMargins / (2 * scale)) : 25,
-      firstWidth: Math.max(180, viewportWidth - layoutGutter(scale)) / scale, restWidth: viewportWidth / scale };
+      firstWidth: Math.floor(firstLineWidth(scale) / scale), restWidth: viewportWidth / scale };
   };
 
   // 'fit' (the default zoom): Endless uses the device cap; Vertical fits DEFAULT_VERTICAL_BARS bars across the first
@@ -595,17 +607,30 @@ export async function renderScore(
     // The compact readability floor and the many-staff height fit size the default; an explicit bar count is the size.
     layout = layoutAt(requestedZoom);
     let firstSvg = '';
-    if (layout.natural) {
+    if (chordBar) {
+      let first: string;
+      if (layout.pageCount === 1) {
+        // With no encoded break, Verovio can wrap at regular spacing inside the first page.
+        first = await probe(layout, true, verovioOptions(100000, true));
+        const fits = naturalWidthOf(first) * layout.zoom <= firstLineWidth(layout.zoom) - BAR_FIT_SLACK;
+        single = layout.natural && fits;
+        if (!fits && !explicitBars && layout.bars > 1) {
+          layout = layoutAt(requestedZoom, layout.bars - 1);
+          first = await probe(layout, true, naturalLineOptions());
+        }
+      } else {
+        first = await probe(layout, true, naturalLineOptions());
+      }
+      if (single) firstSvg = first;
+      else {
+        const widest = await measureLaterLines(layout);
+        const cap = zoom === 'fit' && !barsFit && staffCount > HEIGHT_FIT_STAVES
+          ? Math.min(layout.zoom, Math.max(options.fitFloor ?? 0, heightFit(naturalHeightOf(first)))) : layout.zoom;
+        layout = fitLines({ ...layout, natural: false, centred: false }, naturalWidthOf(first), widest, cap);
+      }
+    } else if (layout.natural) {
       firstSvg = await probe(layout, true);
       single = !wraps(firstSvg) && naturalWidthOf(firstSvg) <= layout.firstWidth + .5;
-    }
-    if (chordBar && !single) {
-      if (layout.natural) layout = { ...layout, natural: false, centred: false };
-      const first = await probe(layout, true, naturalLineOptions());
-      const widest = await measureLaterLines(layout);
-      const cap = zoom === 'fit' && !barsFit && staffCount > HEIGHT_FIT_STAVES
-        ? Math.min(layout.zoom, Math.max(options.fitFloor ?? 0, heightFit(naturalHeightOf(first)))) : layout.zoom;
-      layout = fitLines(layout, naturalWidthOf(first), widest, cap);
     }
     if (!single) {
       firstSvg = await probe(layout);

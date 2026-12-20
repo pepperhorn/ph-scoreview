@@ -150,6 +150,79 @@ async function lineLayout(browser, port, focus) {
   }
 }
 
+async function shortLines(browser, port) {
+  const cases = [
+    { bars: 8, setting: 8, expected: [8] },
+    { bars: 3, setting: 3, expected: [3], lyrics: true },
+    { bars: 4, setting: 4, expected: [4], repeat: true },
+    { bars: 1, setting: 'auto', expected: [1], centred: true },
+    { bars: 2, setting: 'auto', expected: [2] },
+    { bars: 3, setting: 'auto', expected: [2, 1] },
+    { bars: 4, setting: 'auto', expected: [3, 1] },
+  ];
+  const results = [];
+  for (const width of [768, 1280]) {
+    for (const { bars, setting, expected, lyrics, repeat, centred } of cases) {
+      const data = quarterSong(repeat);
+      const xml = data.xml.replace(/<measure number="(\d+)">.*?<\/measure>/g, (measure, number) =>
+        Number(number) > bars ? '' : lyrics ? measure.replaceAll('</note>', '<lyric><text>la</text></lyric></note>') : measure);
+      const roles = visible => rolesForTab(xml, { ...data, face: 'ukulele', visible });
+      await readerPage(browser, port, { musicXml: xml, viewport: { width, height: 820 }, partRoles: roles(false),
+        settings: { barsPerLine: setting, noteNames: true, beatCounts: true } }, async page => {
+        const written = (await melodyLines(page)).flatMap(line => line.bars);
+        assert.equal(written.length, bars);
+        await updateRoles(page, roles(true));
+        await waitForTab(page);
+        const name = `short-${width}-${bars}-${setting}`;
+        const lines = await page.locator('.score-system').evaluateAll(blocks => blocks.map(block => {
+          const notes = [...block.querySelectorAll('g.staff[data-n="1"] g.notehead')];
+          const staffBottom = Math.max(...[...block.querySelectorAll('g.staff[data-n="1"] > path')]
+            .map(path => path.getBoundingClientRect().bottom));
+          const annotations = selector => [...block.querySelectorAll(selector)].map((label, index) => {
+            const box = label.getBoundingClientRect();
+            const head = notes[index]?.getBoundingClientRect();
+            return { text: label.textContent, aligns: !!head &&
+              Math.abs((box.left + box.right - head.left - head.right) / 2) <= 1 && box.top > staffBottom };
+          });
+          const { left, width } = block.getBoundingClientRect();
+          const canvas = block.parentElement.getBoundingClientRect();
+          return { systems: block.querySelectorAll('g.system').length,
+            bars: [...block.querySelectorAll('g.measure')].map(measure => measure.id),
+            notes: notes.length, names: annotations('.note-label'), counts: annotations('.count-label'),
+            left: left - canvas.left, width, available: canvas.width,
+          };
+        }));
+        if (output) await page.screenshot({ path: join(output, name + '.png') });
+        console.log(name, 'engraved systems per block', lines.map(line => line.systems), 'written bars per block', lines.map(line => line.bars.length));
+        results.push({ name, lines, written, expected, centred });
+        if (repeat && lines.every(line => line.systems === 1)) {
+          const groups = await tabBounds(page);
+          for (const i of [2, 3]) assertWrittenGroups(groups[i], i + 1, 1, ['1×', '2×']);
+        }
+      });
+    }
+  }
+  for (const { name, lines, written, expected, centred } of results) {
+    assert.deepEqual(lines.map(line => line.systems), expected.map(() => 1), name + ' one engraved system per block');
+    let firstBar = 0;
+    for (const [index, bars] of expected.entries()) {
+      const line = lines[index];
+      assert.deepEqual(line.bars, written.slice(firstBar, firstBar + bars), name + ' written bar membership');
+      firstBar += bars;
+      assert.equal(line.notes, 4 * bars, name + ' melody notes');
+      for (const [labels, text] of [[line.names, ['E', 'F', 'G', 'E']], [line.counts, ['1', '2', '3', '4']]]) {
+        assert.deepEqual(labels.map(label => label.text), Array.from({ length: bars }, () => text).flat(), name + ' annotation text');
+        assert.ok(labels.every(label => label.aligns), name + ' annotations follow their notes below this staff');
+      }
+    }
+    if (centred) {
+      const [line] = lines;
+      assert.ok(line.width < line.available, name + ' natural width');
+      assert.ok(Math.abs(line.left - (line.available - line.width) / 2) <= 2, name + ' centred natural system');
+    }
+  }
+}
+
 const center = box => (box.left + box.right) / 2;
 const sideGap = (one, next) => next.left - one.right;
 
@@ -361,6 +434,62 @@ async function measuredDense(browser, port, focus) {
       console.log(name, 'stave px', melody.map(height => height.toFixed(1)).join(', '));
       if (output && width === 390) await page.screenshot({ path: join(output, name + '.png') });
     });
+  }
+}
+
+async function narrowRepeat(browser, port) {
+  const openRepeat = '<barline location="left"><repeat direction="forward"/></barline>';
+  const closeRepeat = '<barline location="right"><repeat direction="backward"/></barline>';
+  const data = quarterSong(false);
+  const melody = data.xml.replace('</attributes>', '</attributes>' + openRepeat)
+    .replace('</measure>', closeRepeat + '</measure>');
+  const results = [];
+  for (const parts of [2, 3, 6]) {
+    const ensemble = longScore(8, parts);
+    const extraDefinitions = ensemble.match(/<score-part id="P2">.*(?=<\/part-list>)/)[0];
+    const extraParts = ensemble.match(/<part id="P2">.*(?=<\/score-partwise>)/)[0];
+    const xml = melody.replace('</part-list>', extraDefinitions + '</part-list>')
+      .replace('</score-partwise>', extraParts + '</score-partwise>');
+    const overrides = [{ ...alternatives[1], eventId: 'change-0' }];
+    for (const reference of [false, true]) {
+      const name = `phone-320-${parts}-${reference ? 'reference' : 'no-reference'}`;
+      await readerPage(browser, port, { musicXml: xml, viewport: { width: 320, height: 820 },
+        partRoles: rolesForTab(xml, { ...data, face: 'ukulele', parts, reference, overrides }) }, async page => {
+        await waitForTab(page);
+        const [bar] = await tabBounds(page);
+        const screenFit = await page.evaluate(() => {
+          const viewport = document.querySelector('.score-viewport');
+          const measure = viewport.querySelector('.score-system g.measure');
+          const dots = [...measure.querySelectorAll('g.barLine use')]
+            .filter(node => node.getAttribute('xlink:href')?.startsWith('#E044-'));
+          return { overflow: viewport.scrollWidth - viewport.clientWidth,
+            right: viewport.getBoundingClientRect().right,
+            dots: dots.map(dot => {
+              const { left, right } = dot.getBoundingClientRect();
+              return { left, right };
+            }),
+          };
+        });
+        if (output) await page.screenshot({ path: join(output, name + '.png') });
+        assert.equal(bar.marks.length, 2, name + ' two pass markers');
+        assert.equal(bar.groups.length, 2, name + ' two fret groups');
+        const markerGap = sideGap(bar.marks[0].lines[0], bar.marks[1].lines[0]);
+        const fretGap = sideGap(...bar.groups);
+        const leftDots = screenFit.dots.filter(dot => center(dot) < center(bar.measure));
+        const rightDots = screenFit.dots.filter(dot => center(dot) > center(bar.measure));
+        const dotGap = Math.min(...leftDots.map(dot => sideGap(dot, bar.groups[0])),
+          ...rightDots.map(dot => sideGap(bar.groups[1], dot)));
+        console.log(name, 'marker/fret/dot gaps', [markerGap, fretGap, dotGap].map(gap => gap.toFixed(2)).join('/'),
+          'repeat dots', screenFit.dots.length, 'overflow', screenFit.overflow);
+        results.push({ name, bar, screenFit, leftDots, rightDots, dotGap });
+      });
+    }
+  }
+  for (const { name, bar, screenFit, leftDots, rightDots, dotGap } of results) {
+    assertWrittenGroups(bar, 1, 1, ['1×', '2×']);
+    assert.ok(leftDots.length >= 2 && rightDots.length >= 2, name + ' repeat dots on both edges');
+    assert.ok(dotGap > 0, name + ' clearance from repeat dots');
+    assert.ok(bar.system.right <= screenFit.right && screenFit.overflow === 0, name + ' no horizontal overflow');
   }
 }
 
@@ -866,6 +995,8 @@ export async function checkChordsTab(browser, port, focus = '') {
   if (!focus || focus === 'counts') await countStaves(browser, port);
   if (!focus || focus === 'spacing') await spacing(browser, port);
   if (!focus || focus === 'screen-lines' || focus === 'pdf-lines') await lineLayout(browser, port, focus);
+  if (!focus || focus === 'short-lines') await shortLines(browser, port);
+  if (!focus || focus === 'narrow-repeat') await narrowRepeat(browser, port);
   if (!focus || focus === 'measured-dense' || focus === 'reference-width') await measuredDense(browser, port, focus);
   if (!focus || focus === 'measured-print') await measuredPrint(browser, port);
   if (!focus || focus === 'measured-later') await measuredLater(browser, port);
