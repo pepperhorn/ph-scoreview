@@ -128,7 +128,7 @@ describe('string instrument TAB', () => {
 
 it('uses the profile string identity and preserves existing open and out-of-chart behavior', () => {
   const source = score([part('Melody', 1)]);
-  const plan = planTab(withTabSettings(source, { Melody: 'bass5' }, undefined, { staffId: 'Melody', tab: 'ukulele-soprano' }),
+  const plan = planTab(withTabSettings(source, { Melody: 'bass5' }, [50, 55, 59, 64], { staffId: 'Melody', tab: 'ukulele-soprano' }),
     new Map([['Melody', '1']]), 'both', options);
   expect(plan.spec?.tunings?.['1']).toEqual([67, 60, 64, 69]);
   expect(assignFrets([{ onset: 0, pitches: [87], durations: [1] }], { octaveFold: false })).toEqual([[{ unplayable: true }]]);

@@ -136,8 +136,11 @@ export function planTab(score: Score, staffOf: Map<string, string>, view: TabVie
       const instrument = instrumentFor(score, part, switchedParts(score).has(part.id));
       if (instrument === 'violin' || instrument === 'cello') fingers[n] = instrument;
       const configured = (score as TabScore).tabSettings;
+      const profile = configured?.profile;
+      // The ukulele teaching profile uses fixed re-entrant courses.
+      const fixedTuning = profile?.staffId === part.id && profile.tab === 'ukulele-soprano';
       // A custom tuning applies only to identities with the same physical string count. Legacy standard means auto.
-      const explicit = configured?.tuning ?? (options.tuning.join() !== STANDARD_TUNING.join() ? options.tuning : undefined);
+      const explicit = fixedTuning ? undefined : configured?.tuning ?? (options.tuning.join() !== STANDARD_TUNING.join() ? options.tuning : undefined);
       const defaults = instrument ? [...STRING_INSTRUMENTS[instrument].tuning] : options.tuning;
       try {
         if (process.env.NODE_ENV !== 'production' && explicit && explicit.length !== defaults.length && !warnedTuningParts.has(part.id)) {

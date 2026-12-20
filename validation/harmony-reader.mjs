@@ -636,10 +636,10 @@ export async function checkProfileLevels(browser, port) {
     await page.evaluate(() => reader.play());
     await page.waitForFunction(() => reader.attacks.length >= 5);
     const before = await page.evaluate(() => ({ attacks: reader.attacks.slice(), starts: reader.starts.slice(), stops: reader.state.stops }));
-    await waitForRedraw(page, () => enable(page, profileRoles('trumpet')));
+    await waitForRedraw(page, () => enable(page, profileRoles('clarinet')));
     assert.deepEqual(await notes(), ['c5', 'e5', 'g5'], 'falls back to the reader advanced level');
     assert.deepEqual(await page.evaluate(() => ({ attacks: reader.attacks, starts: reader.starts, stops: reader.state.stops })), before,
-      'changing the profile level mid-hold leaves native attacks and transport intact');
+      'changing the profile mid-hold leaves native attacks and transport intact');
     await page.evaluate(() => reader.handle.stop());
     await waitForRedraw(page, () => page.evaluate(() => reader.render({ settings: { chordSymbols: true } })));
     assert.deepEqual(await notes(), ['c4', 'e4', 'g4'], 'falls back to intermediate when the reader level is absent');
