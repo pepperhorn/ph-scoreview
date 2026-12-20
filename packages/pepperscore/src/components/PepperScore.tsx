@@ -1804,7 +1804,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
         if (!current()) return false;
         if (first.held) {
           partKeys.delete(trackVoice(first));
-          console.warn(`Could not load ${first.id} (${playbackSound(first)}): ${e instanceof Error ? e.message : String(e)}`);
+          const voice = face && first.id === CHORDS ? ` ${playbackSound(first)}:` : '';
+          console.warn(`Could not load ${first.id}:${voice} ${e instanceof Error ? e.message : String(e)}`);
           return true;
         }
         if (!plan.sourceId.startsWith('builtin:')) throw e;

@@ -1131,6 +1131,12 @@ export async function checkCardVoices(browser, port) {
         assert.deepEqual(await page.evaluate(() => reader.attacks), []);
         assert.equal((await mix(page)).tracks.find(t => t.id === bassId).mute, true);
         assert.equal((await mix(page)).tracks.find(t => t.id === chordId).gain, 55);
+        const beforeMute = await schedule(page);
+        await openMixer(page);
+        await mute(page, chordId);
+        await closeMixer(page);
+        assert.equal((await mix(page)).tracks.find(t => t.id === chordId).mute, true);
+        assert.deepEqual(await schedule(page), beforeMute);
         return;
       }
       await page.waitForFunction(() => reader.attacks.filter(attack => attack.sound === 'acoustic_guitar_nylon').length === 3);
@@ -1206,9 +1212,12 @@ export async function checkPendingCardChanges(browser, port) {
 
 export async function checkCardOwnersAndPick(browser, port) {
   const withProfile = cardRoles(voices.accompaniment.shapes, { profile: 'flute' });
-  await readerPage(browser, port, { musicXml: twoVoices, partRoles: withProfile, clock: true, settings: { bpm: 30 } }, async page => {
+  await readerPage(browser, port, { musicXml: twoVoices, partRoles: voices, clock: true, settings: { bpm: 30 } }, async page => {
     await waitForCards(page);
     const before = await schedule(page);
+    await waitForRedraw(page, () => enable(page, withProfile));
+    await waitForCards(page);
+    assert.deepEqual(await schedule(page), before);
     const melody = (await mix(page)).tracks.find(track => track.id === 'P1-1');
     await pickMelody(page, 'Trombone', 'Flute');
     await page.waitForFunction(() => reader.mix.tracks.some(track => track.id === 'P1-1' && track.instrument === 'trombone'));
@@ -1218,6 +1227,9 @@ export async function checkCardOwnersAndPick(browser, port) {
     assert.deepEqual(after.events.filter(e => e.id !== 'P1-1'), before.events.filter(e => e.id !== 'P1-1'));
     assert.deepEqual(after.harmony, before.harmony);
     assert.equal((await mix(page)).diagnostics.find(d => d.missingShape).missingShape.chord, 'C');
+    await page.evaluate(() => reader.render({ settings: { bpm: 30, scorePitch: 'concert', tabTuning: [52, 57, 62, 67] } }));
+    await waitForCards(page);
+    assert.deepEqual(await cardEvents(page), before.events.filter(e => e.id === chordId));
   });
 
   const silence = cardXml.replaceAll('<kind>major</kind>', '<kind text="N.C.">none</kind>');

@@ -81,7 +81,9 @@ export function partMix(roles: ReaderRoles, parts: Part[], changes: Changes, car
       bound, generated, controlled, instrument, gmSoundfont };
   });
   const diagnostics = [...roles.diagnostics, ...(cardDiagnostics ?? [])];
-  for (const { event, diagnostic } of changes) {
+  for (const [i, { event, diagnostic }] of changes.entries()) {
+    const next = changes[i + 1]?.event.position;
+    if (roles.chordFace && next?.bar === event.position.bar && next.beat === event.position.beat) continue;
     if (diagnostic) diagnostics.push({ origin: 'generation', target: event.id, reason: diagnostic });
   }
   return { ...roles.identity, tracks, diagnostics, cursor: roles.cursor, reference: roles.reference, printReference: roles.printReference };
