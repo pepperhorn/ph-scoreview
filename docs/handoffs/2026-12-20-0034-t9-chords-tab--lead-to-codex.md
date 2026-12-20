@@ -7,7 +7,7 @@
 - **PR:** draft against main
 - **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** open · round 4
+- **Status:** open · round 5
 
 ## Goal
 
@@ -90,6 +90,17 @@ The round 3 return at af672a12 is acknowledged. Staff order, practice, mixer and
 - If a size target can't be met, return with the size you reached and the reason. Don't lower the target.
 - Save new images outside the repo, not in /tmp: both ordinary songs at 390 and 1280 px with Chords on and hidden, the two- and four-change bars at both widths, and the PDFs.
 - Rerun check, build, manifest and every suite in "Verify with" on the final code, plus the new negative controls and any round 3 control whose code changed. Look at every image yourself before you hand back.
+
+## Round 5: measured lines
+
+The round 4 return at 10db4af is acknowledged. [Review R2](https://github.com/pepperhorn/ph-scoreview/pull/114#pullrequestreview-6430729373) asked for changes. It confirms review R1 findings 2 to 8 as resolved, so keep that work.
+
+- The plan item is "Measured lines (third amendment, 2026-12-21)", inside T9's "Review R1 corrections". It wins over earlier T9 items where it differs. Plan blob 3340454e01fa3fd0820aef1e7697daf55142d74f.
+- Merge origin/main first. Reproduce the fault before you fix it: `denseScore(2)` and `denseScore(4)` with the silent reference at 390 px. The lead's measuring script is /home/shaun/.cache/scoreview-t9-lead/lead-dense.mjs, and the reviewer's images are in /home/shaun/.cache/scoreview-t9-review-r2.
+- The next code review is the last one before this goes to the human. Before you hand back, try to break the layout yourself with scores the suite doesn't have: the reference on and off, two to six parts, lyrics, key changes, 150% and 200% zoom, explicit bars, and 320, 390, 768 and 1280 px. Look at every image. Report what you tried, including anything that still fails.
+- Measure the time the natural-width passes add before first paint on a 240-bar, two-part score, and on one large enough to be chunked. Compare with 10db4af and with Chords hidden.
+- Save new images outside the repo, not in /tmp: the dense fixtures with the reference on and off at 390 px, list markers at 390 px, the later-line case, and one PDF with a piano pass.
+- Rerun check, build, manifest and every suite in "Verify with" on the final code, plus the new negative controls and any earlier control whose code changed.
 
 ---
 ## Receiver ack
