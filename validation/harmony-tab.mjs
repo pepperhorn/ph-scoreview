@@ -533,12 +533,13 @@ async function practice(browser, port) {
         generated: { chords: { ...preset.bindings.generated.chords, [field]: true } } } }, field === 'visible', field === 'print', true]),
       [partRoles, true, true, false],
     ]) {
+      const before = await page.evaluate(() => reader.mixes.length);
       await updateRoles(page, roles);
-      await page.waitForFunction(({ visible, print }) => {
-        const chords = reader.mix?.tracks.find(track => track.id === 'backing:chords');
-        return chords?.visible === visible && chords.print === print && !document.querySelector('.is-painting')
-          && !!document.querySelector('g.tabGrp[id^="ps-chords-tab-"]') === visible;
-      }, { visible, print });
+      await page.waitForFunction(before => reader.mixes.length > before, before);
+      const chords = await track(page);
+      assert.deepEqual([chords.visible, chords.print], [visible, print], 'practice resolves Show and Print separately');
+      await page.waitForFunction(visible => !document.querySelector('.is-painting')
+        && !!document.querySelector('g.tabGrp[id^="ps-chords-tab-"]') === visible, visible);
       assert.equal((await screen(page))[0].staves.includes(103), visible, 'practice screen override');
       const pdf = await printTab(page);
       assert.equal(pdf.content[0].staves.includes(103), print, 'practice print override');
