@@ -91,3 +91,72 @@ git diff --check main...HEAD && git diff --stat main...HEAD
 - **Evidence boundary:** The T9 journeys used local Chromium and digital PDFs. Physical phone use, physical printing, and T9-specific Firefox and WebKit journeys are unverified.
 - **Open questions:** None.
 - **For GBrain:** Verovio natural spacing holds the repeat marker and fret gaps through both views. Fit inline systems after engraving and keep the original authored timestamp when moving a chord name to a Chords-only view.
+
+## Round 4 · Line layout
+
+- **Dispatch:** `49a06fc` · **Plan blob:** `3d2d1f495fa76db75fff46e23bf0bc88d7fd2f99`
+- **Acknowledgement:** `1084170` · **Tested source:** `66b287b50847f47381b08537be683ae8f96acf7c`
+
+### Proof of done
+
+In local Chromium, the paired eight-bar songs use quarter notes and one chord per bar. The repeat variant has two alternate fingerings for each chord in the two-bar repeat. The paired run toggles only Chords visibility. Ordered measure IDs, the right staff endpoints and the left endpoints of later systems agree within 2 CSS px. The first system clears the label and controls. Stave height varies by at most 1 CSS px within each score and retains at least 85% of its paired hidden height.
+
+| Fixture | 390 px Chords on | 390 px hidden | 1280 px Chords on | 1280 px hidden |
+| --- | ---: | ---: | ---: | ---: |
+| Quarter-note song | 40.0 px on all 8 lines | 40.0 px | 84.5 px on both lines | 84.5 px |
+| Two-bar repeat | 40.0 px on all 8 lines | 40.0 px | 76.0 px on both lines | 84.5 px |
+| Two changes, two passes | 37.2 and 37.1 px | — | 84.5 px | — |
+| Four changes, two passes | 26.8 px on both lines | — | 84.5 px on both lines | — |
+
+Both narrow dense cases meet their existing 36 and 26 px targets. The same tests check fret and marker clearance, the piano line, per-group centring, a common marker baseline, explicit counts, Endless, and a short centred Auto score. At 390 px, the forced three-bar stress case with 48 markers fits at a much smaller scale. Its check covers grouping and gaps.
+
+The ordinary Letter PDF preview and downloaded engraving both hold `[3, 3, 2]` bars with Chords on and hidden. At 144 dpi, saved-PDF right staff endpoints agree within 2 raster px, including the partial last line. The later left endpoints are 68 px in both views. With the Chords label, the first left endpoint is 114 px in both Chords-on files and 68 px in the hidden files. The oversized bar prints on its own line within the printable margins. Its stave is 22 raster px tall and the following regular stave is 37 raster px, the nominal 6.5 mm at 144 dpi. The marker aspect and gaps survive. [Round 3 broken layout](/home/shaun/.cache/scoreview-t9-r4/red.log)
+
+### Evidence
+
+- Quarter-note song at 390 px [Chords hidden](/home/shaun/.cache/scoreview-t9-r4/art-final/song-390-hidden.png) · [Chords shown](/home/shaun/.cache/scoreview-t9-r4/art-final/song-390-on.png). At 1280 px [Chords hidden](/home/shaun/.cache/scoreview-t9-r4/art-final/song-1280-hidden.png) · [Chords shown](/home/shaun/.cache/scoreview-t9-r4/art-final/song-1280-on.png).
+- Two-bar repeat at 390 px [Chords hidden](/home/shaun/.cache/scoreview-t9-r4/art-final/repeat-song-390-hidden.png) · [Chords shown](/home/shaun/.cache/scoreview-t9-r4/art-final/repeat-song-390-on.png). At 1280 px [Chords hidden](/home/shaun/.cache/scoreview-t9-r4/art-final/repeat-song-1280-hidden.png) · [Chords shown](/home/shaun/.cache/scoreview-t9-r4/art-final/repeat-song-1280-on.png).
+- Dense with two changes at [390 px](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-2-390.png) and [1280 px](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-2-1280.png), with [narrow export](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-2-390-print.png) and [wide export](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-2-1280-print.png).
+- Dense with four changes at [390 px](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-4-390.png) and [1280 px](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-4-1280.png), with [narrow export](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-4-390-print.png) and [wide export](/home/shaun/.cache/scoreview-t9-r4/art-final/dense-4-1280-print.png).
+- Downloaded PDF rasters for the quarter-note song [Chords hidden](/home/shaun/.cache/scoreview-t9-r4/art-final/song-1280-hidden-print.png) · [Chords shown](/home/shaun/.cache/scoreview-t9-r4/art-final/song-1280-on-print.png) and repeat [Chords hidden](/home/shaun/.cache/scoreview-t9-r4/art-final/repeat-song-1280-hidden-print.png) · [Chords shown](/home/shaun/.cache/scoreview-t9-r4/art-final/repeat-song-1280-on-print.png).
+- [Twelve passes on screen](/home/shaun/.cache/scoreview-t9-r4/art-final/twelve-passes.png) · [Width-fitted PDF raster](/home/shaun/.cache/scoreview-t9-r4/art-final/oversize-bar-print.png) · [Downloaded PDF](/home/shaun/.cache/scoreview-t9-r4/art-final/oversize-bar.pdf).
+
+### Decisions made
+
+- Shared MEI spacing uses two nonbreaking spaces with a font size set to the required width. The model counts the native gap once, giving about 53 layout units for `1×` over a single-digit fret. A two-alternative change with a fretless pass gives the first display-only group five eighths of its original interval. The written onset, total interval, pass association and sounding timeline stay intact.
+- Vertical negotiates a common scale across the lines, preserving the first gutter and physical page margins. When the paired hidden layout has the same bar plan and ends with a short final line, the existing renderer call provides the target width so Chords can justify to that endpoint.
+- PDF preflight consumes natural system extents and the Poppins allowance. A PDF system containing an oversized bar uses its natural markup with one uniform transform. The following regular system uses the selected paper geometry. Generated-Chords pages align native measure numbers into the printable margin.
+
+### Negative controls
+
+| Fault | Assertion that failed |
+| --- | --- |
+| Disable Vertical justification | Right staff endpoint in the 390 px ordinary song |
+| Disable final PDF justification | Downloaded staff endpoint with the paired hidden baseline |
+| Restore independent first-system shrink | Width-limited first stave and later staves differ in size |
+| Remove within-bar spacers | Two consecutive marker boxes touch or overlap |
+| Omit the Vertical label allowance | Narrow Vertical boundary draws at full nominal size |
+| Omit the Poppins allowance | PDF preflight changes from `[3, 1]` to `[4]` |
+
+The restored run passed each control. The first independent-fit mutation stayed green because it retained the common fitted zoom. The refined fault restores the old first-system-only cap. The first gap controls stayed green at the smaller marker size. An added twelve-pass case with alternating non-consecutive pass lists fails without the spacer and passes with it. No sizing threshold changed. [Vertical justification](/home/shaun/.cache/scoreview-t9-r4/control-a-controls.log) · [PDF and fit allowances](/home/shaun/.cache/scoreview-t9-r4/control-b-controls.log) · [Independent shrink](/home/shaun/.cache/scoreview-t9-r4/control-fit-controls.log) · [Within-bar spacing](/home/shaun/.cache/scoreview-t9-r4/control-gap-final-controls.log)
+
+Earlier focused runs found narrow marker overlap, an incorrectly stretched final line, a raster buffer limit and a Vite reload. The oversized PDF replay then caught debug bounding boxes in the replacement markup and a measure number crossing the printable margin. The passing focused run uses the final SVG path and corrected measure number anchor. [Focused replay](/home/shaun/.cache/scoreview-t9-r4/spacing-final3.log) · [Development and control attempts](/home/shaun/.cache/scoreview-t9-r4)
+
+The affected Round 3 controls also failed their own assertions and passed after restoration. They remove the Chords-only names, sort ukulele courses by pitch, and drop the second repeat pass. [Round 3 control replay](/home/shaun/.cache/scoreview-t9-r4/control-r3-final-controls.log)
+
+### Verification
+
+- The final check, build and manifest passed after orch-deslop. The declaration gate used a fresh build of the exact dispatch commit `670930d4c7e6cc8028de45237af3bb544f1213a4`. With the T9 allowlist, it matched 57 root, 23 audio and 28 instrument exports across 438 reachable declarations. The strict host fixture passed. [Check, build and manifest](/home/shaun/.cache/scoreview-t9-r4/build-final.log) · [Exact dispatch build](/home/shaun/.cache/scoreview-t9-r4/dispatch-base-build.log) · [Exact declaration comparison](/home/shaun/.cache/scoreview-t9-r4/declarations-exact.log)
+- Full Harmony passed on the unchanged isolated rerun. The first run exceeded the wait in the legacy visibility toggle during a held note. [First attempt](/home/shaun/.cache/scoreview-t9-r4/full-harmony.log) · [Isolated rerun](/home/shaun/.cache/scoreview-t9-r4/full-harmony-alone.log)
+- With both flags hidden, the exact dispatch and candidate captures agree on score HTML, mixer, cursor, schedule, native attacks, downloaded PDF words and pixels, and the saved record with its last-opened timestamp removed. The earlier direct `planStaves` comparison covered Harmony, Part Roles, guitar and imported TAB, instrument switching, and ABC PDF and import fixtures. [Dispatch capture](/home/shaun/.cache/scoreview-t9-r4/off-base.log) · [Candidate capture](/home/shaun/.cache/scoreview-t9-r4/off-candidate.log) · [Round 2 planner evidence](https://github.com/pepperhorn/ph-scoreview/blob/7495125/docs/handoffs/2026-12-20-0034-t9-chords-tab--codex-to-lead.md#comparison-with-the-dispatch-base)
+- The PDF figures come from the downloaded files. [Raster measurements](/home/shaun/.cache/scoreview-t9-r4/pdf-raster-final.log)
+- TAB, TAB bake, chunks, layout, API and PepperScore passed. TAB bake ran 784 checks. PepperScore ran 830 tests in 25 files. [TAB](/home/shaun/.cache/scoreview-t9-r4/suite-tab-1.log) · [TAB bake](/home/shaun/.cache/scoreview-t9-r4/suite-tab-bake-1.log) · [Chunks](/home/shaun/.cache/scoreview-t9-r4/suite-chunks-1.log) · [Layout](/home/shaun/.cache/scoreview-t9-r4/suite-layout-1.log) · [API](/home/shaun/.cache/scoreview-t9-r4/suite-api-1.log) · [PepperScore](/home/shaun/.cache/scoreview-t9-r4/suite-pepperscore-1.log)
+- The full Chromium PDF suite passed. The 30-part, 12-bar export had a 465 ms maximum timer gap against the 500 ms limit. Cancellation took 0, 43 and 27 ms. [PDF regression](/home/shaun/.cache/scoreview-t9-r4/suite-pdf-1.log)
+- The whitespace and ownership checks passed. The complete repository validation command also runs in CI. [Scope audit](/home/shaun/.cache/scoreview-t9-r4/scope.log) · [Local aggregate validation log](/home/shaun/.cache/scoreview-t9-r4/validation-final.log)
+
+### Round 4 return
+
+- **Outcome:** Done for the T9 dispatch checks. The draft is ready for independent review.
+- **Verification boundary:** Local Chromium and digital PDFs. Physical phone use, physical printing, and T9-specific Firefox and WebKit journeys are unverified. The full repository aggregate was still running when this handoff was written.
+- **Open questions:** None.
+- **For GBrain:** Exact native spacing and a common final scale preserve the paired endpoints, with a separate fit only for oversized PDF systems.
