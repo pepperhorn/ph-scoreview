@@ -27,6 +27,12 @@ packages/pepperscore/src/components/PepperScore.tsx, packages/pepperscore/src/li
 - [ ] A sound chosen in the Sound tab keeps today's behaviour. If it conflicts with a pick under a profile, follow what happens with no profile and say so in the return.
 - [ ] No public type or export changes. No profile means output identical to the dispatch commit.
 
+### Added after review round 1 (2026-12-20)
+
+- [ ] One set of octave moves drives both the drawn and the sounding melody once an instrument is picked, so moves made or saved before the pick stay in both. The octave tool and Reset work from that set. This replaces the dispatch notation for that case only, where a pick dropped the moves from the score.
+- [ ] A pick sounds at the range level shown on screen: the app's `rangeLevel`, or the reader's choice if they change it (human decision). With no pick, levels still don't change the sound.
+- [ ] As-written octave pins that a transposition makes stale are removed from the session pick, as they are without a profile.
+
 ## Verify with
 
 ```bash
