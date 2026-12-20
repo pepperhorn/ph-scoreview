@@ -4,6 +4,7 @@
  * hidden; the Verovio worker then injects the TAB staves (notation/mei-tab.ts).
  */
 import type { Measure, Part, Pitch, Score, ScoreNote } from '../score';
+import type { ChordsTab } from '../harmony/chord-tab';
 import type { TabSpec } from '../notation/mei-tab';
 import type { PartState } from '../file-state';
 import { instrumentFor, STRING_INSTRUMENTS, type TabScore } from './string-instruments';
@@ -82,6 +83,9 @@ export function tabParts(score: Score): Part[] {
 /** Whether the Notation / TAB / Both switch has anything to switch. */
 export const canShowTab = (score: Score) => tabParts(score).length > 0;
 
+export const standaloneChordsTab = (tab: ChordsTab, authored: string[]): NonNullable<TabSpec['chords']> =>
+  ({ ...tab, staff: String(101 + Math.max(0, ...authored.map(Number))) });
+
 export type TabPlan = {
   /** For the worker; absent when nothing is injected or retargeted. */
   spec?: TabSpec;
@@ -114,7 +118,7 @@ export function hiddenReaderParts(score: Score, parts: Record<string, PartState 
  * none (it is no longer a TAB part, and its imported TAB staff is hidden). `sounding` lists staves whose spelled notes are at sounding pitch (their
  * `trans.semi` no longer applies).
  */
-export function planTab(score: Score, staffOf: Map<string, string>, view: TabView, options: { tuning: number[]; capo: number; stale: boolean; semitones?: number; sounding?: string[]; hiddenIds?: Set<string> }): TabPlan {
+export function planTab(score: Score, staffOf: Map<string, string>, view: TabView, options: { tuning: number[]; capo: number; stale: boolean; semitones?: number; sounding?: string[]; hiddenIds?: Set<string>; chords?: TabSpec['chords'] }): TabPlan {
   const hiddenIds = options.hiddenIds ?? new Set<string>();
   const plan: TabPlan = { hidden: [], added: [], display: new Map(), importedFor: new Map() };
   const imported = score.parts.filter(part => part.tabOf);
@@ -178,8 +182,17 @@ export function planTab(score: Score, staffOf: Map<string, string>, view: TabVie
     const n = staffOf.get(part.id);
     if (n && generate.includes(n) && score.instrumentView?.staves[part.id]?.clef) switched[n] = (part.transposition?.semitones ?? 0) + (score.instrumentView?.staves[part.id]?.clef === 'treble8vb' ? 12 : 0);
   }
+  let chords = options.chords;
+  if (chords) {
+    const source = staffOf.get(chords.sourcePartId);
+    const partner = plan.importedFor.get(chords.sourcePartId);
+    const cloned = source && generate.includes(source);
+    const after = partner ? staffOf.get(partner.id) : cloned ? tabStaffNumber(source) : undefined;
+    if (after) chords = { ...chords, after };
+    generate.push(chords.staff);
+  }
   if (generate.length || Object.keys(retarget).length || Object.keys(refret).length) {
-    plan.spec = { generate, retarget, fingers, tuning: options.tuning, tunings, capo: options.capo, fixed: !options.stale, ...(sounding.length ? { sounding } : {}), ...(Object.keys(switched).length ? { switched } : {}), ...(unfixed.length && !options.stale ? { unfixed } : {}), ...(Object.keys(refret).length ? { refret } : {}) };
+    plan.spec = { generate, ...(chords ? { chords } : {}), retarget, fingers, tuning: options.tuning, tunings, capo: options.capo, fixed: !options.stale, ...(sounding.length ? { sounding } : {}), ...(Object.keys(switched).length ? { switched } : {}), ...(unfixed.length && !options.stale ? { unfixed } : {}), ...(Object.keys(refret).length ? { refret } : {}) };
   }
   return plan;
 }

@@ -1,5 +1,6 @@
 import { tagPitchColours } from './pitch-colours';
 import type { Part, Score, ScoreNote } from './score';
+import type { ChordsTab } from './harmony/chord-tab';
 import { inferChordSymbol } from './chords';
 import { spellChordSymbol } from './spelling';
 import { measureKey, scoreForView, spellingSpecFor } from './transpose';
@@ -8,7 +9,7 @@ import { staffDefXmlId, type SourceDocument } from './notation/document';
 import type { BaselineInfo, ViewSpec } from './notation/mei-view';
 import { musicFontOptions } from './music-fonts';
 import { clampBarsPerLine, clampCapo, validTabTuning } from './prefs';
-import { planTab, soundingKeyOf, type TabView } from './tab/tab-parts';
+import { planTab, soundingKeyOf, standaloneChordsTab, type TabView } from './tab/tab-parts';
 import { STANDARD_TUNING } from './tab/fret-assign';
 import { BARS_FIT_MAX_STAVE_SCALE, DEFAULT_VERTICAL_BARS, HEIGHT_FIT_STAVES, STAVE_SCALE_FLOOR, STAVE_SCALE_MAX, STAVE_SCALE_MIN } from './stave-scale';
 
@@ -67,7 +68,7 @@ export type RenderOptions = { font?: 'Bravura' | 'Petaluma'; textFont?: 'Sans' |
    */
   annotationScale?: AnnotationScale;
   /** Guitar TAB (docs/specs/guitar-tab.md): which staves guitar parts show, and the tuning and capo of generated TAB. */
-  tab?: { view: TabView; tuning?: number[]; capo?: number } };
+  tab?: { view: TabView; tuning?: number[]; capo?: number; chords?: ChordsTab } };
 export type AnnotationScale = { names?: number; chordSymbols?: number; counts?: number; subdivisions?: number };
 
 const latestGeneration = new WeakMap<HTMLElement, number>();
@@ -210,8 +211,9 @@ export function staffNumbers(info: BaselineInfo, score: Score): { byPart: Map<st
  */
 export function planStaves(info: BaselineInfo, score: Score, hiddenIds: ReadonlySet<string>, tab?: RenderOptions['tab']) {
   const { byPart: staffOf, engraved } = staffNumbers(info, score);
+  const chords = tab?.chords && standaloneChordsTab(tab.chords, engraved);
   let visibleParts = score.parts.filter(part => !part.tabOf && !hiddenIds.has(part.id) && staffOf.has(part.id));
-  if (!visibleParts.length) visibleParts = score.parts.filter(part => !part.tabOf && staffOf.has(part.id)).slice(0, 1);
+  if (!visibleParts.length && !chords) visibleParts = score.parts.filter(part => !part.tabOf && staffOf.has(part.id)).slice(0, 1);
   const shown = new Set(visibleParts.map(part => staffOf.get(part.id)!));
   // Transposition and spelling: the worker moves and respells the baseline (notation/mei-spelling.ts) with the plan
   // `scoreForView` used for this Score view, so the view is loaded untransposed.
@@ -225,16 +227,19 @@ export function planStaves(info: BaselineInfo, score: Score, hiddenIds: Readonly
     // Only transposition moves sounding pitches (a concert view shows written notes at the pitch they already sound).
     stale: spelling.semitones !== 0, semitones: spelling.semitones,
     sounding: Object.entries(spelling.staves).filter(([, staff]) => staff.moved).map(([n]) => n),
-    hiddenIds: new Set(score.parts.filter(part => !visibleParts.includes(part)).map(part => part.id)),
+    hiddenIds: new Set(score.parts.filter(part => !visibleParts.includes(part)).map(part => part.id)), chords,
   });
   for (const part of tabPlan.importedFor.values()) shown.add(staffOf.get(part.id)!);
   // Staves without a Score part (for example rest-only template parts that import dropped) are hidden reversibly here.
-  const hiddenStaves = shown.size ? [...new Set([...engraved.filter(n => !shown.has(n)), ...tabPlan.hidden])] : [];
+  const hiddenStaves = shown.size || chords ? [...new Set([...engraved.filter(n => !shown.has(n)), ...tabPlan.hidden])] : [];
   if (!shown.size) visibleParts = [];
   /** TAB staves of this view: generated, and imported ones shown (their bands are measured differently). */
   const tabStaves = new Set([...tabPlan.added, ...[...tabPlan.importedFor.values()].map(part => staffOf.get(part.id) || '')]);
   /** Staves engraved per system (generated and imported TAB staves in the Both view count); every part when none maps. */
-  const staffCount = (visibleParts.length || score.parts.length || 1) + (tabView === 'both' ? tabPlan.added.length + tabPlan.importedFor.size : 0);
+  if (chords) tabStaves.add(chords.staff);
+  const authoredCount = chords ? visibleParts.length : visibleParts.length || score.parts.length || 1;
+  const doubledCount = tabView === 'both' ? tabPlan.added.length + tabPlan.importedFor.size : 0;
+  const staffCount = authoredCount + doubledCount + (chords ? 1 : 0);
   // A part shown through an imported TAB staff highlights that staff's events: the TAB part's note at the same onset
   // and sounding pitches (read from the untransposed Score: imported TAB only shows when the view keeps pitches).
   const tabAlias = new Map<string, ScoreNote>();
@@ -425,8 +430,6 @@ export async function renderScore(
   const viewportWidth = Math.max(240, container.clientWidth);
   const count = Math.max(1, score.parts[0]?.measures.length || 1);
   const measureTotal = info.measureIds.length || count;
-  // A chunked score is long or wide: Endless keeps one system only when that is still a small document.
-  const endlessSingle = mode === 'landscape' && count <= ENDLESS_SINGLE_SYSTEM_LIMIT && !(info.chunked && score.parts.length * count > EAGER_STAFF_MEASURES);
   const { nameScale, chordScale, beatScale, offbeatScale } = annotationLayout(score.parts, { subdivisions, scale: options.annotationScale });
   // Label sizes never change the bar layout or stave scale (the default zoom fits bars by width): only the lanes grow.
   const minimumBar = Math.max(portraitMinimumBarWidth(score), lyricBarWidth(info.lyricDensity));
@@ -441,8 +444,11 @@ export async function renderScore(
   const { staffOf, hiddenStaves, spelling, tabView, tabPlan, tabStaves, staffCount: sourceCount, tabAlias, ...planned } = planStaves(info, score, hiddenIds, options.tab);
   const chordReference = options.referenceLayers && { staff: Math.max(...info.staffDefs.map(def => Number(def.n))) + 1, layers: options.referenceLayers };
   const staffCount = sourceCount + (chordReference ? 1 : 0);
+  // A chunked score is long or wide: Endless keeps one system only when that is still a small document.
+  const endlessCount = tabPlan.spec?.chords ? staffCount : score.parts.length;
+  const endlessSingle = mode === 'landscape' && count <= ENDLESS_SINGLE_SYSTEM_LIMIT && !(info.chunked && endlessCount * count > EAGER_STAFF_MEASURES);
   let { visibleParts } = planned;
-  if (!visibleParts.length) visibleParts = score.parts;
+  if (!visibleParts.length && !tabPlan.spec?.chords) visibleParts = score.parts;
   const visibleIndex = new Map(visibleParts.map((part, index) => [part.id, index]));
   /** The staff a part is read from in this view: its notation staff, or its TAB staff in TAB view. */
   const displayStaff = (part: Part) => tabPlan.display.get(part.id) ?? staffOf.get(part.id) ?? '';
@@ -719,7 +725,7 @@ export async function renderScore(
   const lined = firstBands.find(band => band.lines && !band.tab) ?? firstBands.find(band => band.lines);
   const staffNatural = lined ? (lined.bottom - lined.top) * (lined.tab ? 4 / 5 : 1) : 72;
   const centers = firstBands.map(band => band.center).sort((a, b) => a - b);
-  const pitchNatural = centers.slice(1).reduce((least, center, index) => Math.min(least, center - centers[index]), Infinity);
+  const pitchNatural = !centers.length && tabPlan.spec?.chords ? staffNatural : centers.slice(1).reduce((least, center, index) => Math.min(least, center - centers[index]), Infinity);
   // Systems draw at the stave scale; a portrait system is only width-fitted when its bars cannot fit at their minimum width.
   const widthLimitFor = (index: number, gutter: number) => index === 0 ? Math.max(180, viewportWidth - gutter) : viewportWidth;
   const scaleFor = (slot: Slot, gutter: number) => mode === 'portrait' ? Math.min(layout.zoom, widthLimitFor(slot.index, gutter) / slot.naturalWidth) : layout.zoom;

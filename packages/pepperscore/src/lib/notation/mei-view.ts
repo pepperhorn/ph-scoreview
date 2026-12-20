@@ -196,8 +196,24 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   const harmSize = spec.chordSymbols && spec.harmSize && spec.harmSize !== 100 ? Math.round(spec.harmSize) : 0;
   let harmWraps = 0;
   let referenceDefined = false, referenceDrawn = false;
+  const chords = spec.tab?.chords;
+  let chordsDefined = false, chordsDrawn = false;
+  const chordsDef = chords
+    ? `<staffDef n="${chords.staff}" lines="${chords.lines}" notationtype="tab.guitar" keysig="0"><label>Chords</label><clef shape="TAB" line="${chords.lines - 1}"/></staffDef>`
+    : '';
+  const appendChordsDef = (insideGroup: boolean) => {
+    if (!chords || chordsDefined) return;
+    out.push(insideGroup ? chordsDef : `<staffGrp>${chordsDef}</staffGrp>`);
+    chordsDefined = true;
+  };
+  const chordMeasure = () => chords?.measures[breakOffset + measureIndex - 1];
+  const appendChords = () => {
+    if (!chords || chordsDrawn) return;
+    out.push(`<staff n="${chords.staff}"><layer n="1">${chordMeasure()?.layer ?? '<mSpace/>'}</layer></staff>`);
+    chordsDrawn = true;
+  };
   const written = spec.reference && spec.spelling?.reference;
-  const anchor = written && (spec.tab?.retarget[written.sourceStaff] ?? written.sourceStaff);
+  const anchor = written && (chords?.after ?? spec.tab?.retarget[written.sourceStaff] ?? written.sourceStaff);
   const referenceKey = (bar: number) => {
     const key = written && spec.spelling && staffKeyAt(spec.spelling, written.sourceStaff, bar);
     return key ? keySigTag(key) : '';
@@ -213,6 +229,7 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   };
   const appendReference = () => {
     if (!spec.reference || referenceDrawn) return;
+    appendChords();
     const bar = breakOffset + measureIndex - 1;
     const { staff, layers } = spec.reference;
     out.push(`<staff n="${staff}"><layer n="1">${layers[bar] ?? '<mRest/>'}</layer></staff>`);
@@ -220,6 +237,7 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   };
   const appendReferenceDef = () => {
     if (!spec.reference || referenceDefined) return;
+    appendChordsDef(true);
     const label = '<label>Chord reference</label>';
     out.push(written
       ? `<staffDef n="${spec.reference.staff}" lines="5">${label}${clefElement(written.clef, null)}${referenceKey(breakOffset)}</staffDef>`
@@ -236,10 +254,18 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       if (name === 'harm' && harmWraps && open.at(-1) === 'rend') { open.pop(); harmWraps--; out.push('</rend>'); }
       if (name === 'staffGrp') {
         if (!anchor || hidden.has(anchor)) appendReferenceDef();
+        if (!spec.reference && open.at(-2) === 'scoreDef') appendChordsDef(true);
         if (written && measureIndex > 0 && open.at(-2) === 'scoreDef') boundaryGroupEnd = out.length;
       }
       if (written && measureIndex > 0 && name === 'scoreDef') boundaryDefEnd = out.length;
-      if (name === 'measure') appendReference();
+      if (name === 'scoreDef') appendChordsDef(false);
+      if (name === 'measure') {
+        appendReference();
+        appendChords();
+        if (chords) for (const { id, lines } of chordMeasure()?.labels ?? []) {
+          out.push(`<dir xml:id="${id}-label" staff="${chords.staff}" startid="#${id}" place="above"><rend fontsize="65%" halign="center">${lines.join(' <lb/>')}</rend></dir>`);
+        }
+      }
       open.pop();
       wrapperStart = -1;
       out.push(tag);
@@ -298,6 +324,7 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       boundaryGroupEnd = boundaryDefEnd = undefined;
       measureIndex++;
       referenceDrawn = false;
+      chordsDrawn = false;
     }
     if ((name === 'ending' || name === 'section') && !selfClosing) { if (wrapperStart < 0) wrapperStart = out.length; }
     else wrapperStart = -1;

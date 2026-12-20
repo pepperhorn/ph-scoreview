@@ -6,7 +6,7 @@ export type PartRoleDiagnostic = Diagnostic;
 export type PartRoleBindings = {
   version: 1;
   parts?: Record<string, PartRoleRule & { staves?: Record<string, PartRoleRule> }>;
-  generated?: { [F in Backing]?: PartRoleRule & { role: 'accompaniment'; function: F; visible?: false; print?: false } };
+  generated?: { [F in Backing]?: PartRoleRule & { role: 'accompaniment'; function: F; visible?: F extends 'chords' ? boolean : false; print?: F extends 'chords' ? boolean : false } };
 };
 export type PartPractice = {
   targets: readonly { partId: string; staff?: number }[];

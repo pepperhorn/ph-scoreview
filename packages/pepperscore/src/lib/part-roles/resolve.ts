@@ -153,10 +153,12 @@ function backing(tracks: ReturnType<typeof authored>[], options: Options, sessio
   return (['chords', 'bass'] as const).filter(fn => requested.has(fn) && generated.get(fn) !== null).map(fn => {
     const key = JSON.stringify([options.arrangement, options.edition, options.revision, 'generated', fn]);
     const voice = fn === 'chords' && options.chordFace ? cardVoice : backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
+    const canDisplay = fn === 'chords' && !!options.chordFace;
+    const controls = { ...accompaniment, ...session.edits.get(key), ...generated.get(fn) };
     return {
       ...voice, generated: true, controlled: controlled(generated.get(fn)), key, bound: true, name: fn === 'chords' ? 'Chords' : 'Bass',
-      ...accompaniment, ...session.edits.get(key), ...generated.get(fn),
-      role: 'accompaniment' as const, function: fn, visible: false, print: false,
+      ...controls,
+      role: 'accompaniment' as const, function: fn, visible: canDisplay && controls.visible, print: canDisplay && controls.print,
     };
   });
 }
@@ -178,7 +180,7 @@ export function resolvePartRoles(score: Score, options: Options) {
     const scope = JSON.stringify([options.arrangement, options.edition, options.revision]);
     session = options.session?.document === score.document && options.session?.scope === scope
       ? options.session : { document: score.document!, scope, edits: new Map() };
-    const host = decodeRoles(options.host === undefined ? { version: 1 } : options.host, diagnostics);
+    const host = decodeRoles(options.host === undefined ? { version: 1 } : options.host, diagnostics, undefined, !!options.chordFace);
     for (const [id, rules] of host.parts) {
       const part = source.parts.get(id);
       if (!part) diagnostics.push({ origin: 'host', target: id, reason: 'Missing or ambiguous part' });
@@ -207,7 +209,7 @@ export function resolvePartRoles(score: Score, options: Options) {
   const print = staves.filter(track => track.print);
   const music = screen.filter(track => track.role !== 'reference');
   const cursor = music.find(track => selected?.ids.has(track.id)) ?? music.find(track => track.role === 'melody') ?? music[0];
-  if (source && !print.length) diagnostics.push({ origin: 'source', target: 'print', reason: 'No printable staff' });
+  if (source && !print.length && !extra.some(track => track.print)) diagnostics.push({ origin: 'source', target: 'print', reason: 'No printable staff' });
   return {
     tracks, session, diagnostics, practicing: !!selected, printReferences: selected?.printReferences === true, cursor: cursor?.id,
     screen: screen.map(track => track.id), print: print.map(track => track.id),

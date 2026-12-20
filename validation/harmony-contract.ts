@@ -22,7 +22,13 @@ const combined: PepperScoreProps = {
 const rolesOnly: PepperScoreProps = { ...combined, partRoles: { ...partRoles, accompaniment: undefined } };
 // @ts-expect-error Generated functions must match their keys.
 const wrong: PartRoleBindings = { version: 1, generated: { bass: { role: 'accompaniment', function: 'chords' } } };
-// @ts-expect-error A generated track cannot print.
+const chordsTab: PartRoleBindings = { version: 1, generated: {
+  chords: { role: 'accompaniment', function: 'chords', visible: true, print: true },
+} };
+void chordsTab;
+// @ts-expect-error Generated bass cannot be visible.
+const visibleBass: PartRoleBindings = { version: 1, generated: { bass: { role: 'accompaniment', function: 'bass', visible: true } } };
+// @ts-expect-error Generated bass cannot print.
 const printable: PartRoleBindings = { version: 1, generated: { bass: { role: 'accompaniment', function: 'bass', print: true } } };
 
 const profile: AccompanimentProfile = 'ukulele';

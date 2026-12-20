@@ -26,17 +26,19 @@ async function volume(page, id, value) {
   }, value);
 }
 
-async function readerPage(browser, port, props, run, init) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
+export async function readerPage(browser, port, props, run, init, setup) {
+  const { viewport = { width: 1280, height: 820 }, ...input } = props;
+  const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   if (init) await page.addInitScript(init);
+  if (setup) await setup(page);
   if (props.chunkBudget) await page.addInitScript(budget =>
     localStorage.setItem('scoreflow-chunking', JSON.stringify({ force: true, budget })), props.chunkBudget);
   const load = async patch => {
     await page.goto('http://127.0.0.1:' + port + '/validation/harmony-reader.html');
     await page.waitForFunction(() => window.reader);
-    await page.evaluate(props => reader.render(props), { ...props, ...patch });
+    await page.evaluate(props => reader.render(props), { ...input, ...patch });
     await page.waitForFunction(() => reader.state.ready.length && !document.querySelector('.is-painting'));
   };
   try {
