@@ -65,6 +65,13 @@ function chosenInstruments(score: Score, settings: InstrumentSettings): Map<stri
 /** As written with the defaults and no octave moves: no entry needed. */
 const plain = (entry: PartSwitch, defaults: SwitchDefaults) => !entry.instrument && !entry.sound && !Object.keys(entry.octaves).length && entry.level === defaults.level && entry.autoRange === defaults.autoRange;
 
+/** Apply the ordinary instrument and sound precedence to one staff's switch. */
+export function staffSwitch(current: PartSwitch | undefined, patch: Partial<PartSwitch>, defaults: SwitchDefaults): PartSwitch | undefined {
+  const entry: PartSwitch = { ...(current ?? { instrument: undefined, ...defaults, octaves: {} }), ...patch };
+  if ('instrument' in patch && patch.instrument !== current?.instrument) delete entry.sound;
+  return plain(entry, defaults) ? undefined : entry;
+}
+
 /**
  * Change one source part's switch on every staff part it has (a grand staff switches together). Choosing another
  * instrument (or As written) drops a picked sound: the instrument's main sound plays again. Choosing the current one
@@ -75,9 +82,8 @@ export function withSourceSwitch(score: Score, switches: Switches, sourcePart: s
   const out = { ...switches };
   for (const part of score.parts) {
     if (sourcePartOf(part) !== sourcePart || part.tabOf || !switchablePart(part)) continue;
-    const entry: PartSwitch = { ...(out[part.id] ?? { instrument: undefined, ...defaults, octaves: {} }), ...patch };
-    if ('instrument' in patch && patch.instrument !== out[part.id]?.instrument) delete entry.sound;
-    if (plain(entry, defaults)) delete out[part.id]; else out[part.id] = entry;
+    const entry = staffSwitch(out[part.id], patch, defaults);
+    if (entry) out[part.id] = entry; else delete out[part.id];
   }
   return out;
 }
@@ -97,8 +103,8 @@ export function withOctaves(switches: Switches, partId: string, octaves: Record<
  * note again later. A 0 on a note the plan still moves (8vb on an auto-raised phrase: as written) stays, as do 8va / 8vb
  * moves. The view is the reader's: `scoreForView` at `semitones`, in the pitch view `readerPitch` gives these switches.
  */
-export function withoutStalePins(score: Score, switches: Switches, view: { scorePitch: 'written' | 'concert'; semitones: number; keyFlip?: boolean }, defaults: SwitchDefaults): Switches {
-  const pinned = Object.entries(switches).filter(([, entry]) => Object.values(entry.octaves).some(value => value === 0));
+export function withoutStalePins(score: Score, switches: Switches, view: { scorePitch: 'written' | 'concert'; semitones: number; keyFlip?: boolean }, defaults: SwitchDefaults, staffId?: string): Switches {
+  const pinned = Object.entries(switches).filter(([id, entry]) => (!staffId || id === staffId) && Object.values(entry.octaves).some(value => value === 0));
   if (!pinned.length) return switches;
   const { scorePitch } = readerPitch(score, switches, view.scorePitch);
   const { planned } = switchedView(scoreForView(score, scorePitch, view.semitones, view.keyFlip ?? false), switches, scorePitch);
