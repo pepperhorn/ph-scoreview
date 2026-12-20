@@ -44,4 +44,6 @@ Write the failing case first for the throwing bundle, the status region and S63,
 ---
 ## Receiver ack
 
-<!-- Fill in first and commit on your branch. -->
+I will make unreadable card bundles fall back without interrupting melody playback, keep the card status live across updates in both chromes, and expire stale session-pick octave pins when the host changes the range. I will verify the README rules against the parser and card validator, and show each regression failing at the dispatch commit before changing production code.
+
+I will edit only the owned files, compare declarations to a separate build of `f079e34821e8931e6a2179e1fe49b1efbc7f896d`, and return a draft PR against main. No open questions. GBrain context: `projects/scoreflow-music-reader`.
