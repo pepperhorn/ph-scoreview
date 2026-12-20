@@ -55,6 +55,7 @@ GitHub CI covers the full validation suite. Attach screenshots of the narrow scr
 
 ## Known gotchas / decisions already made
 
+- One small README fix rides along: in "Encode the card", the sentence about a finger on a muted string should say "a muted or open string". The validator already rejects both ([#113 R1](https://github.com/pepperhorn/ph-scoreview/pull/113#pullrequestreview-6429486033), finding 2).
 - Rebuild before testing a PDF change, since the PDF suite serves built output.
 - This machine is often heavily loaded and its GitHub connection drops now and then. Never change a threshold or stop other projects' processes. Rerun a timing-only miss alone, and record every attempt.
 
