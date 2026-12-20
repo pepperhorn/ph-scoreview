@@ -7,7 +7,7 @@
 - **PR:** draft against main
 - **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** open · round 3
+- **Status:** open · round 4
 
 ## Goal
 
@@ -79,6 +79,17 @@ Review R1 of 7495125 asked for changes: [review](https://github.com/pepperhorn/p
 - The reviewer's failing scores are described in the review. Its images are in /home/shaun/.cache/scoreview-t9-review-r1/art, for comparison.
 - Save new images outside the repo, not in /tmp, and link them from the return: two and four changes in the first bar at 390 px, 1280 px and in the PDF, a piano pass, twelve passes, a second part under the melody, and a Chords-only page with a missing shape.
 - Update the return handoff and the PR body. Push, and leave the PR as a draft. A fresh reviewer will check the result.
+
+## Round 4: line layout
+
+The round 3 return at af672a12 is acknowledged. Staff order, practice, mixer and chord names are kept for the next review. The spacing works, but the lead's check found that Chords on leaves lines unjustified and at different stave sizes, in an ordinary song too. Part of the cause was the lead's own wording in round 3, so this isn't a fault in how you followed it.
+
+- The plan item is "Line layout (second amendment, 2026-12-20)", inside T9's "Review R1 corrections". It wins over "Room for alternatives" and "PDF". Plan blob 3d2d1f495fa76db75fff46e23bf0bc88d7fd2f99.
+- Merge origin/main first. Change only what that item needs, and keep the round 3 fixes for the other findings.
+- Images of the problem are in /home/shaun/.cache/scoreview-t9-lead/art, made by /home/shaun/.cache/scoreview-t9-lead/lead-song.mjs. The script is a starting point only. It lacks a hidden repeat baseline and measures the wrong right edge, so write the plan's checks in the harmony suite.
+- If a size target can't be met, return with the size you reached and the reason. Don't lower the target.
+- Save new images outside the repo, not in /tmp: both ordinary songs at 390 and 1280 px with Chords on and hidden, the two- and four-change bars at both widths, and the PDFs.
+- Rerun check, build, manifest and every suite in "Verify with" on the final code, plus the new negative controls and any round 3 control whose code changed. Look at every image yourself before you hand back.
 
 ---
 ## Receiver ack
