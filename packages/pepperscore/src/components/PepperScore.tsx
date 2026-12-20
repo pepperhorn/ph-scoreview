@@ -585,21 +585,25 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const referenceClef = shownMelody && shownMelody.clef !== 'tab'
     ? (target === 'piano' ? profileModel?.referenceClef : shownMelody.clef as InstrumentClef)
     : undefined;
+  const wantsReference = roles?.reference || roles?.printReference;
+  const referenceKeyAt = useMemo(() => wantsReference && shownMelody && writtenStaffKey(instrumentView.score, shownMelody.id),
+    [instrumentView.score, shownMelody, wantsReference]);
   const writtenChanges = useMemo(() => {
-    if (!shownMelody || !profileModel) return changes;
+    if (!shownMelody || !profileModel || !referenceKeyAt) return changes;
     return profiledReference(changes, {
       range: target ? profileModel.referenceRange : profileModel.melodyRange,
       maxSpan: target ? profileModel.maxSpan : Infinity,
-      written: bar => {
+      keyAt: referenceKeyAt,
+      writtenSemitones: bar => {
+        if (referenceClef === 'treble8vb' || shownMelody.pitchBasis === 'concert') return 0;
         const transposition = shownMelody.measures[bar]?.transposition ?? shownMelody.transposition;
-        if (referenceClef === 'treble8vb' || shownMelody.pitchBasis === 'concert' || !transposition) return { chromatic: 0, diatonic: 0 };
-        return { chromatic: -transposition.semitones, diatonic: -(transposition.diatonic ?? Math.round(transposition.semitones * 7 / 12)) };
+        return -(transposition?.semitones ?? 0);
       },
     });
-  }, [changes, profileModel, shownMelody, referenceClef, target]);
+  }, [changes, profileModel, shownMelody, referenceClef, referenceKeyAt, target]);
   const layers = useMemo(() => (roles?.reference || roles?.printReference) && melody && writtenChanges.length
-    ? referenceLayers(melody, writtenChanges, !!shownMelody, shownMelody && writtenStaffKey(instrumentView.score, shownMelody.id))
-    : undefined, [roles?.reference, roles?.printReference, melody, writtenChanges, shownMelody, instrumentView.score]);
+    ? referenceLayers(melody, writtenChanges, !!shownMelody, referenceKeyAt || undefined)
+    : undefined, [roles?.reference, roles?.printReference, melody, writtenChanges, shownMelody, referenceKeyAt]);
   const reference = roles?.reference ? layers : undefined;
   const printLayers = roles?.printReference ? layers : undefined;
   useEffect(() => {
@@ -2120,9 +2124,14 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
 
   const heightMode = height === 'fill' ? 'fill' : height ? 'fixed' : natural ? 'natural' : 'auto';
   const compactLabel = playing || loadingAudio ? 'Stop playback' : 'Play score';
-  /** One row per switchable source part (a grand staff's staves share one), in score order. */
   const switchParts = projected ? visibleScore.parts : readerParts;
-  const switchSources = switchParts.filter((part, index) => switchablePart(part) && switchParts.findIndex(other => sourcePartOf(other) === sourcePartOf(part)) === index);
+  const profiledSwitch = switchParts.find(part => part.id === profileStaff);
+  // The profile staff represents its source part in the compact picker.
+  const switchSources = switchParts.filter((part, index) => {
+    if (!switchablePart(part)) return false;
+    if (profiledSwitch && sourcePartOf(profiledSwitch) === sourcePartOf(part)) return part === profiledSwitch;
+    return switchParts.findIndex(other => sourcePartOf(other) === sourcePartOf(part)) === index;
+  });
   const switchSource = switchSources.find(part => sourcePartOf(part) === switchSourceId) ?? switchSources[0];
   /** Focus leaving both the menu and its button closes the menu (focus has already moved on, so nothing is restored). */
   const closeSwitchOnFocusOut = (event: React.FocusEvent) => {

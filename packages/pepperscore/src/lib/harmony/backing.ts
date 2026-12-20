@@ -1,6 +1,6 @@
 import { pitch, type Part, type Pitch, type Score, type ScoreNote } from '../score';
 import { referenceLayer } from '../notation/document';
-import { accidentalDisplay, parseInterval, transposeSpelled, type Interval } from '../notation/respell';
+import { accidentalDisplay, chordSpellingInterval, parseInterval, transposeSpelled } from '../notation/respell';
 import { transposeInterval, type SpellingKey } from '../spelling';
 import { referencePlan, type ScorePitchView } from '../transpose';
 import { compareFraction, fractionValue, parseFraction } from '../playback/fraction';
@@ -36,7 +36,8 @@ type Change = ReturnType<typeof harmonyChanges>[number];
 type ReferenceView = {
   range: { low: number; high: number };
   maxSpan: number;
-  written: (bar: number) => Interval;
+  writtenSemitones: (bar: number) => number;
+  keyAt: (bar: number) => SpellingKey;
 };
 
 export function profiledReference(changes: Change[], view: ReferenceView) {
@@ -47,11 +48,15 @@ export function profiledReference(changes: Change[], view: ReferenceView) {
     const replaced = next?.bar === bar && compareFraction(next.beat, beat) === 0;
     const chord = replaced ? undefined : referenceChord(event, change.move);
     const stack = chord && selectReference(chord, view.range, view.maxSpan, previous);
-    if (stack) previous = stack.map(note => note.midi);
-    const reference = stack?.map(note => {
-      const result = transposeSpelled(note, view.written(bar));
-      return pitch(result.step, result.octave, result.alter);
-    });
+    let reference: Pitch[] | undefined;
+    if (stack && chord) {
+      previous = stack.map(note => note.midi);
+      const written = chordSpellingInterval(chord.root, view.writtenSemitones(bar), view.keyAt(bar));
+      reference = stack.map(note => {
+        const result = transposeSpelled(note, written);
+        return pitch(result.step, result.octave, result.alter);
+      });
+    }
     const diagnostic = chord && !reference ? `Chord reference outside the profile limits (${event.id})` : change.diagnostic;
     return { ...change, reference, diagnostic };
   });

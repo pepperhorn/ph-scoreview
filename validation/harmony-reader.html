@@ -65,13 +65,31 @@
       })),
     }));
   }
+  const keyGroups = svg => [...svg.querySelectorAll('g.measure')].map(measure =>
+    [...measure.querySelectorAll('g.staff')].map(staff => {
+      const signatures = [...staff.querySelectorAll('g.keySig')].filter(sig => sig.querySelector('use'));
+      return {
+        staff: staff.dataset.n,
+        lastInSystem: [...measure.closest('g.system').querySelectorAll('g.measure')].at(-1) === measure,
+        boundary: signatures.filter(sig => !sig.closest('g.layer')).map(glyphs),
+        inline: signatures.filter(sig => sig.closest('g.layer')).map(glyphs),
+      };
+    }));
+  const chunkRenders = [];
+  let chunkedImport = false;
   window.Worker = class extends Worker {
+    postMessage(data, transfer) {
+      if (data.kind === 'render') chunkRenders.push({ budget: data.chunkBudget, pages: data.pages });
+      super.postMessage(data, transfer);
+    }
+
     constructor(...args) {
       super(...args);
       this.addEventListener('message', ({ data }) => {
+        chunkedImport ||= data.value?.chunked === true;
         for (const page of data.value?.pages ?? []) {
           const svg = new DOMParser().parseFromString(page, 'image/svg+xml');
-          pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent, engraving: engraving(svg) });
+          pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent, engraving: engraving(svg), keyGroups: keyGroups(svg) });
         }
       });
     }
@@ -83,7 +101,10 @@
     return db.read({ sha256 });
   }
   window.reader = {
-    render, record, state, engraving: () => engraving(document.querySelector('.pepperscore')), mixes, requests, schedules, pages, attacks, starts,
+    render, record, state, chunkRenders,
+    get chunkedImport() { return chunkedImport; },
+    keyGroups: () => keyGroups(document.querySelector('.pepperscore')),
+    engraving: () => engraving(document.querySelector('.pepperscore')), mixes, requests, schedules, pages, attacks, starts,
     get handle() { return ref.current; }, get mix() { return mixes.at(-1); }, get schedule() { return schedules.at(-1); },
     gains: () => gains.map(node => node.gain.value),
     play() {

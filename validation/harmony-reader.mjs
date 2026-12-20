@@ -28,6 +28,8 @@ async function readerPage(browser, port, props, run) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  if (props.chunkBudget) await page.addInitScript(budget =>
+    localStorage.setItem('scoreflow-chunking', JSON.stringify({ force: true, budget })), props.chunkBudget);
   const load = async patch => {
     await page.goto('http://127.0.0.1:' + port + '/validation/harmony-reader.html');
     await page.waitForFunction(() => window.reader);
@@ -469,9 +471,150 @@ const profileRoles = (profile, rangeLevel) => ({
   accompaniment: { ...accompaniment, profile, rangeLevel },
 });
 const schedule = page => page.evaluate(() => reader.schedule);
+const plainChord = label => label.replaceAll('\uEA65', '').replaceAll('♭', 'b').replaceAll('♯', '#');
 const withoutPitchMetadata = ({ labels, staves }) => ({
   labels, staves: staves.map(({ notes, ...staff }) => staff),
 });
+
+function reviewScore(bars, { grand = false } = {}) {
+  const attributes = `<divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+    ${grand ? '<staves>2</staves>' : ''}<clef number="1"><sign>G</sign><line>2</line></clef>
+    ${grand ? '<clef number="2"><sign>F</sign><line>4</line></clef>' : ''}`;
+  return `<?xml version="1.0"?><score-partwise version="4.0">
+    <defaults><concert-score/></defaults>
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+    <part id="P1">${bars.map(({ fifths, root, alter = 0, bass, bassAlter = 0 }, index) => `<measure number="${index + 1}">
+      <attributes><key><fifths>${fifths}</fifths><mode>major</mode></key>${index === 0 ? attributes : ''}</attributes>
+      ${grand ? '<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type><staff>1</staff></note><backup><duration>4</duration></backup>' : ''}
+      <harmony id="harmony-${index}"><root><root-step>${root}</root-step><root-alter>${alter}</root-alter></root><kind>major</kind>
+      ${bass ? `<bass><bass-step>${bass}</bass-step><bass-alter>${bassAlter}</bass-alter></bass>` : ''}${grand ? '<staff>2</staff>' : ''}</harmony>
+      <note><pitch><step>${root}</step><alter>${alter}</alter><octave>4</octave></pitch><duration>4</duration><type>whole</type>${grand ? '<staff>2</staff>' : ''}</note>
+    </measure>`).join('')}</part></score-partwise>`;
+}
+
+export async function checkEnharmonicProfiles(browser, port, only) {
+  const cases = [
+    ['alto B', 'alto-saxophone', 0, { fifths: 5, root: 'B', bass: 'C', bassAlter: 1 }, 'Ab/Bb', ['a4', 'c5', 'e5'], 'E260', 4],
+    ['trumpet F sharp', 'trumpet', 0, { fifths: 6, root: 'F', alter: 1, bass: 'G', bassAlter: 1 }, 'Ab/Bb', ['c4', 'e4', 'a4'], 'E260', 4],
+    ['alto C plus six', 'alto-saxophone', 6, { fifths: 0, root: 'C', bass: 'D' }, 'Eb/F', ['e4', 'g4', 'b4'], 'E260', 3],
+    ['trumpet E flat', 'trumpet', 0, { fifths: -3, root: 'E', alter: -1, bass: 'A', bassAlter: -1 }, 'F/Bb', ['f4', 'a4', 'c5'], 'E260', 1],
+  ];
+  for (const [name, profile, semitones, bar, label, notes, keyGlyph, count] of cases) {
+    if (only && only !== name) continue;
+    await readerPage(browser, port, { musicXml: reviewScore([bar]), clock: true, partRoles: profileBase,
+      settings: { chordSymbols: true, semitones } }, async page => {
+      await page.waitForFunction(() => reader.schedule);
+      const baseline = await schedule(page);
+      await waitForRedraw(page, () => enable(page, profileRoles(profile, 'beginner')));
+      const [shown] = await page.evaluate(() => reader.engraving());
+      assert.deepEqual(shown.labels.map(plainChord), [label], name + ' label and slash');
+      assert.deepEqual(shown.staves[1].notes, notes, name + ' reference letters and register');
+      assert.deepEqual(shown.staves.map(staff => staff.key), Array.from({ length: 2 }, () => Array(count).fill(keyGlyph)));
+      assert.ok(shown.staves[1].stacks[0].every(note => note.length === 1), name + ' reference takes its accidentals from the key');
+      assert.deepEqual(await schedule(page), baseline, name + ' sounding events');
+      await print(page, [1, 2]);
+      const [pdf] = await page.evaluate(() => reader.pages.at(-1).engraving);
+      assert.deepEqual(pdf, withoutPitchMetadata(shown), name + ' PDF');
+    });
+  }
+  console.log('Fixed reference letters, slash labels, PDF geometry and sounding-event parity passed.');
+}
+
+export async function checkReferenceKeyChanges(browser, port, only) {
+  const musicXml = reviewScore([
+    { fifths: -1, root: 'F' }, { fifths: 2, root: 'D' }, { fifths: -3, root: 'E', alter: -1 },
+  ]);
+  const cases = [
+    ['trumpet whole', 'trumpet', undefined, 'notation', ['E262', 'E262', 'E260'], [1, 4, 1]],
+    ['piano whole', 'piano', undefined, 'notation', ['E260', 'E262', 'E260'], [1, 2, 3]],
+    ['trumpet chunks', 'trumpet', 2, 'notation', ['E262', 'E262', 'E260'], [1, 4, 1]],
+    ['piano chunks', 'piano', 2, 'notation', ['E260', 'E262', 'E260'], [1, 2, 3]],
+    ['guitar TAB both', 'guitar', 4, 'both', ['E260', 'E262', 'E260'], [1, 2, 3]],
+    ['guitar hidden notation anchor', 'guitar', 4, 'tab', ['E260', 'E262', 'E260'], [1, 2, 3]],
+  ];
+  for (const [name, profile, chunkBudget, tabView, glyphs, counts] of cases) {
+    if (only && name !== only) continue;
+    const signature = (staff, index, label) => {
+      const [current, courtesy, ...extra] = staff.boundary;
+      assert.deepEqual(extra, [], label + ' has no duplicate boundary signatures');
+      assert.deepEqual(current?.filter(item => item !== 'E261'), Array(counts[index]).fill(glyphs[index]), label + ' key glyphs');
+      if (courtesy) {
+        assert.ok(staff.lastInSystem && index + 1 < glyphs.length, label + ' only previews the next system’s key');
+        assert.deepEqual(courtesy.filter(item => item !== 'E261'), Array(counts[index + 1]).fill(glyphs[index + 1]), label + ' courtesy key glyphs');
+      }
+    };
+    await readerPage(browser, port, { musicXml, chunkBudget, clock: true, partRoles: profileRoles(profile),
+      settings: { chordSymbols: true, barsPerLine: 1, zoom: 0.55, tabView } }, async page => {
+      const staves = tabView === 'both' ? [1, 2, 101] : tabView === 'tab' ? [101, 2] : [1, 2];
+      await view(page, [...staves, ...staves, ...staves]);
+      const keys = await page.evaluate(() => reader.keyGroups());
+      const screen = await page.evaluate(() => reader.engraving());
+      const references = keys.map(bar => bar.find(staff => staff.staff === '2'));
+      references.forEach((ref, index) => assert.deepEqual(ref.inline, [], name + ' bar ' + (index + 1) + ' has no inline signature'));
+      references.forEach((ref, index) => signature(ref, index, name + ' bar ' + (index + 1)));
+      if (chunkBudget) assert.ok(await page.evaluate(budget => reader.chunkedImport &&
+        [2, 3].every(page => reader.chunkRenders.some(render => render.budget === budget && render.pages.includes(page))), chunkBudget));
+      await print(page, [...staves, ...staves, ...staves]);
+      const pdf = await page.evaluate(() => reader.pages.at(-1));
+      for (const [index, bar] of pdf.keyGroups.entries()) {
+        const ref = bar.find(staff => staff.staff === '2');
+        assert.deepEqual(ref.inline, [], name + ' PDF bar ' + (index + 1) + ' has no inline signature');
+        signature(ref, index, name + ' PDF bar ' + (index + 1));
+        assert.deepEqual(pdf.engraving[index].staves.find(staff => staff.staff === '2').stacks,
+          screen[index].staves.find(staff => staff.staff === '2').stacks);
+      }
+    });
+  }
+  console.log('Boundary key signatures passed on screen, in forced chunks, in TAB views and in downloaded PDFs.');
+}
+
+export async function checkSecondStaffProfilePicker(browser, port) {
+  const partRoles = { ...profileRoles('trumpet'), accompaniment: { ...profileRoles('trumpet').accompaniment, staffId: 'P1-2' } };
+  const musicXml = reviewScore([{ fifths: -1, root: 'F' }], { grand: true });
+  await readerPage(browser, port, { musicXml, chrome: 'minimal', controls: { instrumentSwitch: true },
+    clock: true, partRoles, settings: { chordSymbols: true } }, async page => {
+    const engraving = () => page.evaluate(() => reader.engraving()[0]);
+    assert.deepEqual((await engraving()).labels.map(plainChord), ['G']);
+    await page.waitForFunction(() => reader.schedule);
+    const baseline = await schedule(page);
+    await page.getByRole('button', { name: 'Choose your instrument' }).click();
+    const picker = page.getByRole('dialog', { name: 'Choose your instrument' });
+    assert.equal(await picker.getByRole('button', { name: 'Trumpet', exact: true }).getAttribute('aria-pressed'), 'true');
+    await waitForRedraw(page, () => picker.getByRole('button', { name: 'Trombone', exact: true }).click());
+    const bar = await engraving();
+    assert.deepEqual(bar.labels.map(plainChord), ['F']);
+    assert.deepEqual(bar.staves.map(staff => [staff.staff, staff.clef]), [['1', ['E050']], ['2', ['E062']], ['3', ['E062']]]);
+    assert.deepEqual(await schedule(page), baseline);
+  });
+  console.log('Minimal picker reached the profiled second staff and left playback intact.');
+}
+
+export async function checkProfileDiagnosticVisibility(browser, port) {
+  const musicXml = await fixture('harmony/profiles');
+  const piano = profileRoles('piano', 'beginner');
+  const disabled = { ...piano, accompaniment: { ...piano.accompaniment, reference: false } };
+  const span = state => state.diagnostics.some(item => item.target === 'span');
+  await readerPage(browser, port, { musicXml, clock: true, partRoles: disabled }, async page => {
+    await page.waitForFunction(() => reader.mix && reader.schedule);
+    assert.equal(span(await mix(page)), false, 'unrequested reference does not emit a span diagnostic');
+    const baseline = await schedule(page);
+    const printOnly = { ...disabled, accompaniment: { ...disabled.accompaniment, printReference: true } };
+    const practicePrint = { ...piano, bindings: bind({ P1: { role: 'melody', visible: false } }),
+      practice: { ...student(1), printReferences: true } };
+    for (const [partRoles, screen] of [[piano, true], [printOnly, false], [practicePrint, false]]) {
+      await enable(page, partRoles);
+      await page.waitForFunction(() => reader.mix?.diagnostics.some(item => item.target === 'span'));
+      assert.deepEqual(await schedule(page), baseline);
+      const state = await mix(page);
+      assert.equal(state.reference, screen);
+      assert.equal(state.printReference, true);
+      await enable(page, disabled);
+      await page.waitForFunction(() => reader.mix && !reader.mix.printReference && !reader.mix.reference);
+      assert.equal(span(await mix(page)), false);
+    }
+  });
+  console.log('Reference diagnostics follow screen and print requests.');
+}
 
 export async function checkWrittenProfiles(browser, port) {
   const musicXml = await fixture('harmony/profiles');
@@ -674,4 +817,8 @@ export async function checkReaderRoles(browser, port) {
   await checkProfileOverlay(browser, port);
   await checkAuthoredLeftHand(browser, port);
   await checkProfileLevels(browser, port);
+  await checkEnharmonicProfiles(browser, port);
+  await checkReferenceKeyChanges(browser, port);
+  await checkSecondStaffProfilePicker(browser, port);
+  await checkProfileDiagnosticVisibility(browser, port);
 }

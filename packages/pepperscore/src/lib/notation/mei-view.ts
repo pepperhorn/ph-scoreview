@@ -202,12 +202,20 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     const key = written && spec.spelling && staffKeyAt(spec.spelling, written.sourceStaff, bar);
     return key ? keySigTag(key) : '';
   };
+  let boundaryGroupEnd: number | undefined, boundaryDefEnd: number | undefined;
+  let lastReferenceKey = referenceKey(breakOffset);
+  const referenceKeyChange = () => {
+    if (!written || !spec.reference) return '';
+    const next = referenceKey(breakOffset + measureIndex);
+    if (next === lastReferenceKey) return '';
+    lastReferenceKey = next;
+    return `<staffDef n="${spec.reference.staff}">${next}</staffDef>`;
+  };
   const appendReference = () => {
     if (!spec.reference || referenceDrawn) return;
     const bar = breakOffset + measureIndex - 1;
-    const sig = written && measureIndex > 1 && referenceKey(bar) !== referenceKey(bar - 1) ? referenceKey(bar) : '';
     const { staff, layers } = spec.reference;
-    out.push(`<staff n="${staff}"><layer n="1">${sig}${layers[bar] ?? '<mRest/>'}</layer></staff>`);
+    out.push(`<staff n="${staff}"><layer n="1">${layers[bar] ?? '<mRest/>'}</layer></staff>`);
     referenceDrawn = true;
   };
   const appendReferenceDef = () => {
@@ -226,7 +234,11 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     if (closing) {
       if (skip) { skip--; return; }
       if (name === 'harm' && harmWraps && open.at(-1) === 'rend') { open.pop(); harmWraps--; out.push('</rend>'); }
-      if (name === 'staffGrp' && (!anchor || hidden.has(anchor))) appendReferenceDef();
+      if (name === 'staffGrp') {
+        if (!anchor || hidden.has(anchor)) appendReferenceDef();
+        if (written && measureIndex > 0 && open.at(-2) === 'scoreDef') boundaryGroupEnd = out.length;
+      }
+      if (written && measureIndex > 0 && name === 'scoreDef') boundaryDefEnd = out.length;
       if (name === 'measure') appendReference();
       open.pop();
       wrapperStart = -1;
@@ -264,11 +276,26 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       return;
     }
     if (name === 'staffDef' || name === 'staffGrp') rewritten = withoutAttribute(withoutAttribute(rewritten, 'label'), 'label.abbr');
+    if (written && measureIndex > 0 && name === 'scoreDef') {
+      boundaryGroupEnd = boundaryDefEnd = undefined;
+    }
     if (name === 'measure') {
+      const changedReference = referenceKeyChange();
+      const boundary = boundaryGroupEnd ?? boundaryDefEnd;
+      // Use the boundary scoreDef even if pruning removed its last staff definition.
+      if (changedReference && boundary !== undefined) {
+        const definition = boundaryGroupEnd === undefined ? `<staffGrp>${changedReference}</staffGrp>` : changedReference;
+        out.splice(boundary, 0, definition);
+        if (wrapperStart >= boundary) wrapperStart++;
+      }
       if (measureIndex > 0 && (breakBefore ? breakBefore.has(measureIndex + breakOffset) : spec.breakEvery > 0 && (measureIndex + breakOffset) % spec.breakEvery === 0)) {
         const marker = breakBefore ? '<sb/>' : '<pb/>';
         if (wrapperStart >= 0) out.splice(wrapperStart, 0, marker); else out.push(marker);
       }
+      if (changedReference && boundary === undefined) {
+        out.push(`<scoreDef><staffGrp>${changedReference}</staffGrp></scoreDef>`);
+      }
+      boundaryGroupEnd = boundaryDefEnd = undefined;
       measureIndex++;
       referenceDrawn = false;
     }

@@ -58,7 +58,7 @@ export function referenceChord(event: HarmonyEvent, move: Interval) {
     transpose(pitch(concertRoot.step, concertRoot.octave + (bottom - concertRoot.midi) / 12, concertRoot.alter),
       { diatonic: degree - 1, chromatic })).sort((a, b) => a.midi - b.midi);
   const bassTone = sounding(bass ?? root);
-  return { tones: chord, bass: bass ? bassTone : undefined, bassMidi: inRegister(bassTone.midi, 36), concert };
+  return { root: concertRoot, tones: chord, bass: bass ? bassTone : undefined, bassMidi: inRegister(bassTone.midi, 36), concert };
 }
 
 export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReference: boolean) {

@@ -39,6 +39,13 @@ export function transposeSpelled(pitch: SpelledPitch, interval: Interval): Spell
   return { step, octave, alter: midi - midiOf({ step, octave, alter: 0 }) };
 }
 
+/** Keep the chord's intervals while spelling its root as the chord label does. */
+export function chordSpellingInterval(root: SpelledPitch, chromatic: number, key: SpellingKey): Interval {
+  const written = spellPitch(midiOf(root) + chromatic, key);
+  const diatonic = LETTERS.indexOf(written.step) - LETTERS.indexOf(root.step) + (written.octave - root.octave) * 7;
+  return { chromatic, diatonic };
+}
+
 export const midiOf = (pitch: SpelledPitch) => (pitch.octave + 1) * 12 + NATURAL_PC[LETTERS.indexOf(pitch.step)] + pitch.alter;
 
 /** MEI key signature value ('3s', '2f', '0') as fifths; null when absent or not a plain count. */
