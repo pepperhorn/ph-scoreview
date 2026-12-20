@@ -15,7 +15,7 @@ Next ID: 0044
 | 0037 | Sibelius guitar TAB mirrors after 0034 | specced | human: mirror opt-in and staff mapping proposal | lead | — | — | — | — | specs/0037-sibelius-tab-mirrors.md | — | — | 2026-12-18 |
 | 0036 | Halve PepperScore component load time | parked | human: calibration R3 deferred ("not now"), resume on request | codex/gpt-6.3-astra | orch/0036-t7-reveal-measurement | local only | gone, branch kept at ddb217c | thread:delegated-task:command%3Amcp%3A372458c6-1be2-4578-815a-9e1282e61501%3Adelegate-task%3A0036-t7-impl-r1 | specs/0036-component-load.md | plans/0036-component-load.md | handoffs/2026-12-18-0036-t7-reveal-measurement--lead-to-codex.md | 2026-12-18 |
 | 0031 | MusicXML expression | parked | human: separate resumption after 0034 integration | existing owner | orch/0031-musicxml-playback-expression | | existing local checkout | | local draft only | | | 2026-12-17 |
-| 0034 | Timed harmony, backing and chord references | changes-requested (T9) | lead: dispatch authorised final round | codex/gpt-6.2-sol | orch/0034-t9-chords-tab | [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) | t3-c2229dc5-568333c8e9e0bb38 | 0034-t9-impl-r1 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-20-0034-t9-chords-tab--lead-to-codex.md | 2026-12-21 |
+| 0034 | Timed harmony, backing and chord references | changes-requested (T9) | child 0034-t9-impl-r6 | codex/gpt-6.2-sol | orch/0034-t9-chords-tab | [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) | t3-64262b45-e4a99e0703541759 | 0034-t9-impl-r6 | specs/0034-timed-harmony.md | plans/0034-timed-harmony.md | handoffs/2026-12-20-0034-t9-chords-tab--lead-to-codex.md | 2026-12-21 |
 | 0042 | CRF Admin log and daily email for missing chord cards | blocked | blocked on a pepperscore release with T5, then hand off to CRF Admin and BeCreative leads | lead | — | — | — | — | specs/0034-timed-harmony.md | — | — | 2026-12-20 |
 | 0003 | Teaching layer (part 1: goal picker and setup tour) | planned (t4–t6; t1 #68, t2 #69, t3 #76 merged) | human: key rotation + editor publish (0025 merged), then dispatch T4 in pepperhorn/pepperscore-pt | codex/gpt-6.1-sol |  |  |  |  | specs/0003-teaching-layer.md | plans/0003-teaching-layer.md |  | 2026-11-10 |
 | 0015 | PDF overlay templates (stamping, PepperHorn stamp schema v1) | specced (draft) | human: shared stamp schema v1 in pepperhorn-platform first (handoff sent) | lead |  |  |  |  | specs/0015-pdf-overlay-templates.md |  | handoffs/2026-11-11-adhoc-stamp-template-schema-v1--pepperscore-to-pepperhorn-platform.md | 2026-11-11 |
@@ -159,6 +159,8 @@ Next ID: 0044
 Last health scan: never
 
 ## Log
+
+2026-12-21 0034 T9 — Replacement implementer dispatched from #114 at 3afba40 with dispatch 0149a00. OpenAI gpt-6.2-sol high, local orch/0034-t9-chords-tab-r6, taskId node:delegated-task:command%3Amcp%3A7eb5102f-530c-4ebe-8992-7b494d33806d%3Adelegate-task%3A0034-t9-impl-r6, childThreadId thread:delegated-task:command%3Amcp%3A7eb5102f-530c-4ebe-8992-7b494d33806d%3Adelegate-task%3A0034-t9-impl-r6. Fresh independent R4 follows the return.
 
 2026-12-21 0034 T9 — Human approved one extra fix and review round for #114. Accept R3 findings 1 and 2. The compact probe misses regular spacing and the minimum width consumes margins. Defer 3 to S67 under the common-scale rule and reject 4 as a defect because zoom is a cap. Existing T9 scope and plan unchanged. Merge still needs human approval.
 
