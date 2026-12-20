@@ -138,5 +138,34 @@
     "pitch/1|41,48,53,57,60,65",
     "[\"cards/1\",[[\"F\",\"C\",0,[\"v_01AY23YE9E0RY5S86W9GH7RMNG\",\"1\",\"guitar\",\"Fmaj\",\"sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9\",\"sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130\",1,[[6,40,1,null],[5,45,3,3],[4,50,3,4],[3,55,2,2],[2,59,1,null],[1,64,1,null]],[[6,1,1,1]]]]]]",
     "[\"overrides/1\",[],[[\"P1-1-h0-1\",0,\"F\",\"C\",0,[\"v_01AY23YE9E0RY5S86W9GH7RMNG\",\"1\",\"guitar\",\"Fmaj\",\"sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9\",\"sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130\",1,[[6,40,1,null],[5,45,3,3],[4,50,3,4],[3,55,2,2],[2,59,1,null],[1,64,1,null]],[[6,1,1,1]]]]]]"
+  ],
+  "tampered": [
+    {
+      "field": "sourceHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Rejected shape bundle"
+    },
+    {
+      "field": "cardIndexHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Rejected shape bundle"
+    },
+    {
+      "field": "overridesHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Rejected shape bundle"
+    },
+    {
+      "field": "overrides[0].shape.shapeHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "overridesHash": "sha256:35d1b5120ec6f0cc5e52f408bba946518e8a412a56ffee822328f4f9a74386e3",
+      "reason": "Invalid shape"
+    },
+    {
+      "field": "overrides[0].shape.pitchHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "overridesHash": "sha256:754d6cdbd78b6836bab08e0b56f654415fd06adc3f2d16fd0c68a62cf70c605e",
+      "reason": "Invalid shape"
+    }
   ]
 }

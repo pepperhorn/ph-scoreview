@@ -111,5 +111,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [shapeText, pitchText] = shapeStrings(shape, 0);
     if (hash(shapeText) !== shape.shapeHash || hash(pitchText) !== shape.pitchHash) throw Error('Pinned record changed: ' + shape.cardId);
   }
-  console.log(JSON.stringify({ source, bundle: golden, canonical: [...shapeStrings(corpus.fSix, 0), ...bundleStrings(golden)] }, null, 2));
+  const replacement = 'sha256:' + '0'.repeat(64);
+  const rejected = ['sourceHash', 'cardIndexHash', 'overridesHash'].map(field => ({
+    field, replacement, reason: 'Rejected shape bundle',
+  }));
+  const blocked = ['shapeHash', 'pitchHash'].map(field => {
+    const [override] = golden.overrides;
+    const altered = { ...override, shape: { ...override.shape, [field]: replacement } };
+    const { overridesHash } = bundle({ approvedCards: golden.approvedCards, overrides: [altered] });
+    return { field: 'overrides[0].shape.' + field, replacement, overridesHash, reason: 'Invalid shape' };
+  });
+  console.log(JSON.stringify({
+    source, bundle: golden, canonical: [...shapeStrings(corpus.fSix, 0), ...bundleStrings(golden)],
+    tampered: [...rejected, ...blocked],
+  }, null, 2));
 }
