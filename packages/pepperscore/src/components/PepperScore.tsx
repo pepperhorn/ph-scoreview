@@ -545,7 +545,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const [profilePick, setProfilePick] = useState<{
     scope: string;
     choice: Partial<PartSwitch>;
-    playback?: { settings?: Omit<PartSwitch, 'instrument'> };
+    picked?: boolean;
   }>();
   useLayoutEffect(() => { setProfilePick(undefined); }, [overlayScope]);
   const activePick = profilePick?.scope === overlayScope ? profilePick : undefined;
@@ -555,19 +555,18 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     instrument: profile !== 'ukulele' ? profile : undefined, level: profileLevel, autoRange: profileDefaults.autoRange, octaves: {},
     ...activePick?.choice,
   }), [activePick?.choice, profile, profileLevel, profileDefaults.autoRange]);
-  const ukuleleStaff = profile === 'ukulele' && !activePick?.playback ? profileStaff : undefined;
+  const ukuleleStaff = profile === 'ukulele' && !activePick?.picked ? profileStaff : undefined;
   const displaySwitches = useMemo(() => profileStaff ? { ...partSwitches, [profileStaff]: profileChoice } : partSwitches,
     [partSwitches, profileStaff, profileChoice]);
   const audioSwitches = useMemo(() => {
-    if (!profileStaff || !activePick?.playback) return partSwitches;
-    const settings = activePick.playback.settings;
-    const entry = settings && { instrument: activePick.choice.instrument, ...settings };
+    if (!profileStaff || !activePick?.picked) return partSwitches;
+    const entry = profileChoice.instrument || Object.keys(profileChoice.octaves).length ? profileChoice : undefined;
     if (JSON.stringify(entry) === JSON.stringify(partSwitches[profileStaff])) return partSwitches;
     const next = { ...partSwitches };
     if (entry) next[profileStaff] = entry;
     else delete next[profileStaff];
     return next;
-  }, [partSwitches, profileStaff, activePick]);
+  }, [partSwitches, profileStaff, activePick?.picked, profileChoice]);
   const volumes = useMemo(() => roles?.session ? Object.fromEntries(Array.from(roles.tracks.values(),
     track => [track.id, track.audible && !track.mute ? track.gain : 0])) : trackVolumes, [roles, trackVolumes]);
   const volumesRef = useRef(volumes);
@@ -782,20 +781,24 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const priorPick = useRef<{ staff: string; choice?: PartSwitch } | undefined>(undefined);
   useLayoutEffect(() => {
     const previous = priorPick.current;
-    const staff = activePick?.playback ? profileStaff : undefined;
+    const staff = activePick?.picked ? profileStaff : undefined;
     priorPick.current = staff ? { staff, choice: audioSwitches[staff] } : undefined;
     const changedStaff = staff ?? previous?.staff;
     if (!changedStaff || (!playRef.current && !loadingRunRef.current)) return;
     const before = previous?.staff === changedStaff ? previous.choice : partSwitches[changedStaff];
     if (JSON.stringify(before) !== JSON.stringify(audioSwitches[changedStaff])) stop(true);
-  }, [activePick?.playback, profileStaff, partSwitches, audioSwitches, stop]);
+  }, [activePick?.picked, profileStaff, partSwitches, audioSwitches, stop]);
   // A host clock owns the playhead: a transpose keeps it at the clock's time (it does not rebuild the timeline, so nothing would repaint it).
   const changePitch = (patch: Partial<Prefs>) => {
     if (!clockRef.current) stop(true);
     update(patch);
     // A transpose, key flip or pitch view changes the auto-fit plan too, so drop the "as written" pins it no longer overrides.
     const pitch = { scorePitch: patch.scorePitch ?? prefs.scorePitch, semitones: patch.semitones ?? prefs.semitones, keyFlip: patch.keyFlip ?? prefs.keyFlip };
-    changeSwitches(current => withoutStalePins(score, current, pitch, hostSwitchDefaults()));
+    changeSwitchPlan(current => current, activePick?.picked ? profileStaff : undefined, pitch);
+    if (profileStaff && activePick?.picked) {
+      const fitted = withoutStalePins(score, audioSwitches, pitch, hostSwitchDefaults(), profileStaff);
+      if (fitted !== audioSwitches) setProfilePick({ ...activePick, choice: { ...activePick.choice, octaves: fitted[profileStaff]?.octaves ?? {} } });
+    }
   };
   const transposeBy = (delta: number) => changePitch({ semitones: clampSemitones(prefs.semitones + delta) });
   /** Change the instrument switches (stops playback like a pitch change; nothing happens when they are unchanged). */
@@ -806,10 +809,9 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     setPartSwitches(next);
   };
   const hostSwitchDefaults = () => switchDefaults(instrumentSettingsRef.current);
-  const changeSwitchPlan = (change: (current: Record<string, PartSwitch>) => Record<string, PartSwitch>, keepPart?: string) => changeSwitches(current => {
-    const next = withoutStalePins(score, change(current), {
-      scorePitch: prefs.scorePitch, semitones: prefs.semitones, keyFlip: prefs.keyFlip,
-    }, hostSwitchDefaults());
+  const changeSwitchPlan = (change: (current: Record<string, PartSwitch>) => Record<string, PartSwitch>, keepPart?: string,
+    pitch: Pick<Prefs, 'scorePitch' | 'semitones' | 'keyFlip'> = prefs) => changeSwitches(current => {
+    const next = withoutStalePins(score, change(current), pitch, hostSwitchDefaults());
     if (!keepPart || next[keepPart] === current[keepPart]) return next;
     const kept = { ...next };
     if (current[keepPart]) kept[keepPart] = current[keepPart];
@@ -819,25 +821,26 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   const editProfile = (patch: Partial<PartSwitch>) => {
     if (!overlayScope || !profileStaff) return;
     const instrumentPick = 'instrument' in patch;
-    const choice = { ...activePick?.choice, ...patch, ...(instrumentPick ? { octaves: {} } : {}) };
-    if (!activePick?.playback && !instrumentPick) {
+    const choice = { ...activePick?.choice, ...patch };
+    if (!activePick?.picked && !instrumentPick) {
       setProfilePick({ scope: overlayScope, choice });
       return;
     }
     const defaults = hostSwitchDefaults();
-    const edits = activePick?.playback ? patch : { ...activePick?.choice, ...patch };
+    const saved = partSwitches[profileStaff];
+    const current = activePick?.picked ? profileChoice : {
+      ...profileChoice, instrument: saved?.instrument, sound: saved?.sound,
+      octaves: { ...saved?.octaves, ...profileChoice.octaves },
+    };
     const next = { ...audioSwitches };
-    const entry = staffSwitch(next[profileStaff], edits, defaults);
+    const entry = staffSwitch(current, patch, defaults);
     if (entry) next[profileStaff] = entry;
     else delete next[profileStaff];
     const fitted = 'octaves' in patch ? next : withoutStalePins(score, next, {
       scorePitch: prefs.scorePitch, semitones: prefs.semitones, keyFlip: prefs.keyFlip,
     }, defaults, profileStaff);
     const resolved = fitted[profileStaff];
-    if (resolved) {
-      const { instrument, ...settings } = resolved;
-      setProfilePick({ scope: overlayScope, choice, playback: { settings } });
-    } else setProfilePick({ scope: overlayScope, choice, playback: {} });
+    setProfilePick({ scope: overlayScope, picked: true, choice: { ...choice, octaves: resolved?.octaves ?? {}, sound: resolved?.sound } });
   };
   const editDisplaySwitch = (part: Part, patch: Partial<PartSwitch>) => {
     if (part.id === profileStaff) { editProfile(patch); return; }
@@ -2114,11 +2117,10 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   };
   /** A Sound pick: on a switched part it only replaces the instrument's main sound (the switch stays). */
   const changeInstrument = (partId: string, sound: GmSound) => {
-    const sessionSwitch = overlayScope && partId === profileStaff && activePick?.playback;
+    const sessionSwitch = overlayScope && partId === profileStaff && activePick?.picked;
     const picked = withSound(sessionSwitch ? audioSwitches : partSwitches, partId, { instrument: sound.iconId, gmSoundfont: sound.soundfont || undefined });
     if (picked && sessionSwitch) {
-      const { instrument, ...settings } = picked[partId];
-      setProfilePick({ scope: overlayScope, choice: activePick.choice, playback: { settings } });
+      setProfilePick({ ...activePick, choice: { ...activePick.choice, sound: picked[partId].sound } });
       setPickerPartId(null);
       return;
     }

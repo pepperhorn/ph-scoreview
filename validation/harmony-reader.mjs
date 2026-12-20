@@ -749,6 +749,100 @@ async function pickMelody(page, name, partName = 'Piano') {
   await page.waitForFunction(() => reader.schedule);
 }
 
+export async function checkProfilePickOctaves(browser, port, only) {
+  const musicXml = await fixture('harmony/profiles');
+  const high = musicXml.replaceAll('<octave>5', '<octave>6').replaceAll('<octave>4', '<octave>5');
+  for (const name of ['before pick', 'saved move', 'between picks', 'reset', 'transpose pin', 'beginner level']) {
+    if (only && only !== name) continue;
+    const level = name === 'beginner level' ? 'beginner' : 'intermediate';
+    let ordinary;
+    for (const profiled of [false, true]) {
+      const roles = profiled ? profileRoles('trumpet', level) : profileBase;
+      const partRoles = name === 'saved move' ? profileBase : roles;
+      const props = { musicXml: name === 'transpose pin' || name === 'beginner level' ? high : musicXml,
+        partRoles, clock: true, persist: 'profile-octaves', settings: { rangeLevel: profiled ? 'intermediate' : level } };
+      const result = await readerPage(browser, port, props, async (page, load) => {
+        const toolbar = page.locator('.octave-toolbar');
+        const openTool = async () => {
+          const closePicker = page.getByRole('button', { name: 'Close voice picker' });
+          if (await closePicker.isVisible()) await closePicker.click();
+          await page.getByRole('button', { name: 'Options', exact: true }).click();
+          await page.locator('.pitch-panel .octave-tool-toggle').click();
+          await toolbar.waitFor();
+        };
+        const move = async index => {
+          await openTool();
+          await page.locator(`.score-system .reader-note[data-note-id="P1-1-${index}-0"]`).dispatchEvent('click');
+          await toolbar.getByText(/1 note selected/).waitFor();
+          await waitForRedraw(page, () => toolbar.locator('.octave-up').click());
+          await toolbar.locator('.octave-done').click();
+        };
+        const snapshot = async () => {
+          await page.waitForFunction(() => reader.schedule);
+          const playback = await melodyPlayback(page);
+          const notes = await page.evaluate(() => reader.engraving().flatMap(bar => bar.staves.find(staff => staff.staff === '1').notes));
+          return { playback, notes };
+        };
+        let saved = await record(page);
+        const steps = [];
+        if (['before pick', 'saved move', 'reset'].includes(name)) await move(0);
+        if (name === 'saved move') {
+          saved = await record(page);
+          assert.deepEqual(Object.values(saved['P1-1'].switch.octaves), [12]);
+          await load({ partRoles: roles });
+        }
+        await pickMelody(page, name === 'transpose pin' ? 'Trombone' : 'Trumpet');
+        steps.push(await snapshot());
+        if (name === 'before pick' || name === 'saved move') await move(2);
+        if (name === 'between picks') {
+          await move(0);
+          await move(2);
+          await pickMelody(page, 'Flute');
+          steps.push(await snapshot());
+          await move(1);
+        }
+        if (name === 'reset') {
+          await openTool();
+          const reset = toolbar.locator('.octave-reset');
+          if (await reset.getAttribute('aria-disabled') === 'true') steps.push({ resetDisabled: true });
+          else await waitForRedraw(page, () => reset.click());
+        }
+        if (name === 'transpose pin') {
+          await move(0);
+          steps.push(await snapshot());
+          for (const semitones of [-12, 12]) {
+            await waitForRedraw(page, () => page.evaluate(semitones => reader.handle.transpose(semitones), semitones));
+            steps.push(await snapshot());
+          }
+        }
+        if (name === 'beginner level') {
+          await pickMelody(page, 'Advanced');
+          const advanced = await snapshot();
+          assert.deepEqual(advanced.playback.events.map(event => event.midi), [77, 79, 81, 86]);
+          steps.push(advanced);
+          await pickMelody(page, 'As written');
+          const written = await snapshot();
+          assert.equal(written.playback.instrument, 'piano');
+          assert.deepEqual(written.playback.events.map(event => event.midi), [77, 79, 81, 86]);
+        }
+        steps.push(await snapshot());
+        if (profiled) assert.deepEqual(await record(page), saved, `${name}: saved parts`);
+        return steps;
+      });
+      const pitches = result.map(step => step.playback?.events.map(event => event.midi) ?? step);
+      console.log(name, profiled ? 'profile' : 'ordinary', JSON.stringify(pitches), JSON.stringify(result.map(step => step.notes)));
+      if (profiled) assert.deepEqual(result, ordinary, `${name}: drawn notes and sounding schedule match the ordinary picker`);
+      else {
+        const expected = { 'before pick': [77, 67, 81, 74], 'saved move': [77, 67, 81, 74],
+          'between picks': [77, 79, 81, 74], reset: [65, 67, 69, 74] }[name];
+        if (expected) assert.deepEqual(pitches.at(-1), expected);
+        if (name === 'transpose pin') assert.equal(pitches.at(-1)[0], 77);
+        ordinary = result;
+      }
+    }
+  }
+}
+
 export async function checkProfilePickPlayback(browser, port) {
   const writtenSource = (await fixture('harmony/profiles')).replaceAll('<octave>5', '<octave>6').replaceAll('<octave>4', '<octave>5');
   const sources = [
@@ -758,7 +852,7 @@ export async function checkProfilePickPlayback(browser, port) {
   ];
   for (const [basis, musicXml, partName] of sources) {
     for (const [name, instrument] of [['Trumpet', 'trumpet'], ['Trombone', 'trombone']]) {
-      const expected = await readerPage(browser, port, { musicXml, partRoles: profileBase, clock: true }, async page => {
+      const expected = await readerPage(browser, port, { musicXml, partRoles: profileBase, clock: true, settings: { rangeLevel: 'beginner' } }, async page => {
         await pickMelody(page, name, partName);
         const playback = await melodyPlayback(page);
         assert.equal(playback.instrument, instrument);
@@ -968,6 +1062,7 @@ export async function checkReaderRoles(browser, port) {
   await checkFallback(browser, port);
   await checkWrittenProfiles(browser, port);
   await checkProfilePickPlayback(browser, port);
+  await checkProfilePickOctaves(browser, port);
   await checkProfilePickTransport(browser, port);
   await checkProfileOverlay(browser, port);
   await checkAuthoredLeftHand(browser, port);
