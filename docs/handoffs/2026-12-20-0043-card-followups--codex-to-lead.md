@@ -6,7 +6,7 @@
 - **Base:** `f079e34821e8931e6a2179e1fe49b1efbc7f896d`
 - **Implementation:** `c2b61057134fb1eaf5e092e9b64ef9c02c462c05`
 - **Outcome:** done
-- **PR:** Draft against `main` from `orch/0043-card-followups`.
+- **PR:** [#113](https://github.com/pepperhorn/ph-scoreview/pull/113), draft against `main`.
 
 ## Proof of done
 
