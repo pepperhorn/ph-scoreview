@@ -155,6 +155,7 @@ Last health scan: never
 
 ## Log
 
+2026-12-20 0041 closed — Main CI run 50595640316 passed on c4315f5, first attempt. Firefox and WebKit are skipped on main by design and passed on the PR.
 2026-12-20 0034 T5 dispatched — OpenAI gpt-6.2-sol high, branch orch/0034-t5-shapes, clientRequestId 0034-t5-impl-r1, from the commit that adds this entry. Approved plan e50888f5. Merge needs human approval (public API).
 2026-12-20 0041 merged — [#111 R2](https://github.com/pepperhorn/ph-scoreview/pull/111#pullrequestreview-6428904401) APPROVED by Anthropic claude-opus-5-5 high on efc6ec7, CI 3/3. Merged at c4315f59b3943e97127654f91c139624806196a0 with --match-head-commit, under the quick-lane rule. Code on main is identical to the reviewed head. Recorded S63 and S64. Post-merge CI on main is being watched.
 2026-12-20 0041 in-review — #111 round 2 at efc6ec712e253bd440dca0c306a439bcf397a6c9 (code 6529703). Return acknowledged: partial. All six review cases fail on 67c5e99 and pass now, scope clean. Locally the unit suite missed the 5 s reference-spelling timeout and test:harmony missed its real-time hold check under load 29–48, each passing alone. CI pending and must pass. Fresh Anthropic claude-opus-5-5 high review, clientRequestId 0041-review-r2.
