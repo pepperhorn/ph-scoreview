@@ -49,16 +49,43 @@ export function quarterSong(repeat) {
   return { xml, cards, overrides };
 }
 
-export function denseScore(changes, { passes = 2, fallback = false, bars = 2, distinct = false } = {}) {
+export function denseScore(changes, { passes = 2, fallback = false, bars = 2, distinct = false, face = 'ukulele' } = {}) {
   const roots = fallback ? ['C', 'D', 'G', 'F'] : ['C', 'F', 'G', 'A'];
   const ids = roots.slice(0, changes).map(root => 'chord-' + root);
   const chordNotes = roots.slice(0, changes).map(root => harmony(root) + guitarNote(4 / changes, changes === 2 ? 'half' : 'quarter')).join('');
   const first = forward + chordNotes + backward.replace('direction="backward"', `direction="backward" times="${passes}"`);
   const xml = melodyScore([['', ''], ...Array.from({ length: bars - 1 }, () => ['', ''])]).replace(note, first);
+  const card = (i, pass) => synthetic(face === 'ukulele' ? [2 + pass, 4, 1 + i, 7] : [0, 2 + pass, 4, 1 + i, 7, 0], face);
   const variants = distinct ? Array.from({ length: passes }, (_, pass) => pass) : [0, 1];
   const overrides = ids.flatMap((eventId, i) => variants.filter(pass => !fallback || i !== 1 || pass === 0)
-    .map(pass => ({ eventId, occurrence: pass, ...choice(roots[i], synthetic([2 + pass, 4, 1 + i, 7], 'ukulele')) })));
-  return { xml, overrides, cards: roots.flatMap((root, i) => fallback && i === 1 ? [] : [choice(root, synthetic([2, 4, 1 + i, 7], 'ukulele'))]) };
+    .map(pass => ({ eventId, occurrence: pass, ...choice(roots[i], card(i, pass)) })));
+  return { xml, overrides, cards: roots.flatMap((root, i) => fallback && i === 1 ? [] : [choice(root, card(i, 0))]) };
+}
+
+export function laterLineScore() {
+  const roots = ['C', 'F', 'G', 'A'];
+  const repeats = (bar, changes) => roots.slice(0, changes).map(root => ({
+    root, id: `later-${bar}-${root}`,
+    xml: harmony(root).replace('chord-' + root, `later-${bar}-${root}`),
+  }));
+  const early = repeats(2, 4), late = repeats(5, 2);
+  const shortNotes = Array.from({ length: 16 }, (_, i) => guitarNote(1, '16th')
+    .replace('<step>E</step>', `<step>${['C', 'D', 'F', 'G'][i % 4]}</step><alter>${i % 2 ? -1 : 1}</alter>`)
+    .replace('</type>', `</type><accidental>${i % 2 ? 'flat' : 'sharp'}</accidental>`));
+  const changedKey = '<attributes><key><fifths>-2</fifths></key></attributes>';
+  const body = melodyScore(Array.from({ length: 8 }, () => ['', '']), 2)
+    .replaceAll('<divisions>1</divisions>', '<divisions>4</divisions>')
+    .replaceAll(note, guitarNote(16, 'whole'));
+  const xml = body.replace(/<part id="P1">[\s\S]*?<\/part>/, part => part
+    .replace(/<measure number="2">.*?<\/measure>/, `<measure number="2">${forward}${early.map(event => event.xml + guitarNote(4, 'quarter')).join('')}${backward}</measure>`)
+    .replace(/<measure number="5">.*?<\/measure>/, `<measure number="5">${changedKey}${forward}${late.map((event, index) =>
+      event.xml + shortNotes[index]).join('') + shortNotes.slice(late.length).join('')}${backward}</measure>`));
+  const shape = (i, pass) => synthetic([2 + pass, 4, 1 + i, 7], 'ukulele');
+  const cards = roots.flatMap((root, index) => ['C', 'Bb'].map(key => choice(root, shape(index, 0), 0, key)));
+  const overrides = [...early, ...late].map(({ root, id }) => ({
+    eventId: id, occurrence: 1, ...choice(root, shape(roots.indexOf(root), 1), 0, id.startsWith('later-5') ? 'Bb' : 'C'),
+  }));
+  return { xml, cards, overrides };
 }
 
 export function ensembleScore(grand = false) {

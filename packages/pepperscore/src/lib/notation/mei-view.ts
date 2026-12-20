@@ -243,7 +243,8 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   const appendReferenceDef = () => {
     if (!spec.reference || referenceDefined) return;
     appendChordsDef(true);
-    const label = '<label>Chord reference</label>';
+    // The embedded print face is wider than Verovio's label measurement.
+    const label = chords ? '<label><rend fontsize="45%">&#160;Chord reference</rend></label>' : '<label>Chord reference</label>';
     out.push(written
       ? `<staffDef n="${spec.reference.staff}" lines="5">${label}${clefElement(written.clef, null)}${referenceKey(breakOffset)}</staffDef>`
       : `<staffDef n="${spec.reference.staff}" lines="5" clef.shape="G" clef.line="2">${label}</staffDef>`);

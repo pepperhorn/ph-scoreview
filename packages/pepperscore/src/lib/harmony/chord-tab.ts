@@ -12,7 +12,7 @@ export type ChordsTab = {
 };
 
 export const CHORD_MARKER_SIZE = 44;
-export const CHORD_FALLBACK_SIZE = 26;
+export const CHORD_FALLBACK_SIZE = 36;
 // Two non-breaking spaces at 100% in Verovio. Changing their font size reserves sub-unit widths.
 const SPACER_WIDTH = 70.8;
 const MARKER_EM = 31.2;

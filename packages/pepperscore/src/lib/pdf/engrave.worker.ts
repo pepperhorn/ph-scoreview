@@ -240,7 +240,7 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
       load(buildViewMei(mei, hiddenView), pageOptions);
       const hidden = measureSvg(tk.renderToSVG(tk.getPageCount())).systems.at(-1);
       const shown = measureSvg(justified.at(-1)!).systems.at(-1);
-      if (hidden && shown && Math.abs(shown.right - hidden.right) > 1) {
+      if (hidden && shown && lines.at(-1)!.width + markerAllowance <= hidden.right && Math.abs(shown.right - hidden.right) > 1) {
         load(plannedMei, { ...pageOptions, breaks: 'encoded', minLastJustification: 0,
           pageWidth: Math.round(hidden.right + 2 * geometry.margin) });
         lastPage = substituteFingerLabels(tk.renderToSVG(tk.getPageCount()));
