@@ -521,6 +521,8 @@
 .pepperscore .mixer-mute[aria-pressed=true]{background:var(--ps-accent-wash,#f2f7f1);font-weight:600}
 
 .pepperscore .shape-status {
+  position: relative;
+  z-index: 6;
   margin: 0 0 8px;
   padding: 8px 12px;
   color: var(--ps-text-secondary, #303c32);
