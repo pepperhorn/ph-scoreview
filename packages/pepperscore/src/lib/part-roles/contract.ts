@@ -15,6 +15,37 @@ export type PartPractice = {
 export type AccompanimentProfile =
   | 'piano' | 'guitar' | 'bassguitar' | 'ukulele' | 'violin' | 'cello'
   | 'flute' | 'clarinet' | 'alto-saxophone' | 'tenor-saxophone' | 'trumpet' | 'trombone';
+export type CardFace = 'guitar-top3' | 'guitar' | 'ukulele';
+type Digit = 1 | 2 | 3 | 4;
+export type CardShape = {
+  cardId: string;
+  cardRevision: string;
+  face: CardFace;
+  cardSymbol: string;
+  shapeHash: string;
+  pitchHash: string;
+  baseFret: number;
+  strings: readonly { string: number; openMidi: number; fret: number | null; finger?: Digit }[];
+  barres: readonly { fromString: number; toString: number; fret: number; finger: Digit }[];
+};
+export type ShapeChoice = {
+  chord: string;
+  concertKey: string;
+  capo: number;
+  shape: CardShape;
+};
+export type ShapeBundle = PartArrangement & {
+  version: 1;
+  songId: string;
+  sourceHash: string;
+  generatorHash: string;
+  cardIndexHash: string;
+  overridesHash: string;
+  libraryVersion: string;
+  overrides: readonly (ShapeChoice & { eventId: string; occurrence: number })[];
+  songDefaults: readonly ShapeChoice[];
+  approvedCards: readonly ShapeChoice[];
+};
 export type Accompaniment = {
   /** Reader ID of the authored melody carrying harmony, from onReady. */
   staffId: string;
@@ -23,6 +54,8 @@ export type Accompaniment = {
   printReference?: boolean;
   profile?: AccompanimentProfile;
   rangeLevel?: RangeLevel;
+  chordVoice?: 'piano' | CardFace;
+  shapes?: ShapeBundle;
 };
 export type PartArrangement = { arrangement: string; edition: string; revision: string };
 export type PepperScorePartRoles = PartArrangement & {
@@ -61,6 +94,7 @@ export type PartPlaybackEvent = {
   velocity: number;
   startSeconds: number;
   soundEndSeconds: number;
+  gmSoundfont?: string;
 };
 export type PartPlayback = PartArrangement & {
   bpm: number;

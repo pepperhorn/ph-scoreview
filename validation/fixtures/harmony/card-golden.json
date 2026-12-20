@@ -1,0 +1,171 @@
+{
+  "source": "<score-partwise version=\"4.0\">\n  <work><work-title>Prélude</work-title></work>\n  <part-list><score-part id=\"P1\"><part-name>Piano</part-name></score-part></part-list>\n  <part id=\"P1\">\n    <measure number=\"1\">\n      <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes>\n      <harmony id=\"c\"><root><root-step>C</root-step></root><kind>major</kind></harmony>\n      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration></note>\n      <harmony><root><root-step>F</root-step></root><kind>major</kind><offset>1</offset></harmony>\n    </measure>\n    <measure number=\"2\">\n      <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration></note>\n    </measure>\n  </part>\n</score-partwise>",
+  "bundle": {
+    "arrangement": "first-songs",
+    "edition": "concert",
+    "revision": "1",
+    "version": 1,
+    "songId": "prélude",
+    "libraryVersion": "cards@0.3.0/guitar@0.3.1",
+    "generatorHash": "sha256:82200f9027aee9ba620f0d7058a853673f3784ced3a5ffa180d89db1ec673ab1",
+    "sourceHash": "sha256:ac2bd8f6ccef34d590f5504f098059444a5c14b8f254fde4bda452b1f408e357",
+    "cardIndexHash": "sha256:968ccbd9a50be2369ad416f53984b8406c64bb1cef531bdb9a28e324297f957e",
+    "overridesHash": "sha256:c099fceb6060f1498c777a35f33da7f1005bc8af7f4957fb7abf68c69c9ce741",
+    "approvedCards": [
+      {
+        "chord": "F",
+        "concertKey": "C",
+        "capo": 0,
+        "shape": {
+          "cardId": "v_01AY23YE9E0RY5S86W9GH7RMNG",
+          "cardRevision": "1",
+          "face": "guitar",
+          "cardSymbol": "Fmaj",
+          "baseFret": 1,
+          "strings": [
+            {
+              "string": 6,
+              "openMidi": 40,
+              "fret": 1
+            },
+            {
+              "string": 5,
+              "openMidi": 45,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "openMidi": 50,
+              "fret": 3,
+              "finger": 4
+            },
+            {
+              "string": 3,
+              "openMidi": 55,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "openMidi": 59,
+              "fret": 1
+            },
+            {
+              "string": 1,
+              "openMidi": 64,
+              "fret": 1
+            }
+          ],
+          "barres": [
+            {
+              "fromString": 6,
+              "toString": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "shapeHash": "sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9",
+          "pitchHash": "sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130"
+        }
+      }
+    ],
+    "songDefaults": [],
+    "overrides": [
+      {
+        "eventId": "P1-1-h0-1",
+        "occurrence": 0,
+        "chord": "F",
+        "concertKey": "C",
+        "capo": 0,
+        "shape": {
+          "cardId": "v_01AY23YE9E0RY5S86W9GH7RMNG",
+          "cardRevision": "1",
+          "face": "guitar",
+          "cardSymbol": "Fmaj",
+          "baseFret": 1,
+          "strings": [
+            {
+              "string": 6,
+              "openMidi": 40,
+              "fret": 1
+            },
+            {
+              "string": 5,
+              "openMidi": 45,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "openMidi": 50,
+              "fret": 3,
+              "finger": 4
+            },
+            {
+              "string": 3,
+              "openMidi": 55,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "openMidi": 59,
+              "fret": 1
+            },
+            {
+              "string": 1,
+              "openMidi": 64,
+              "fret": 1
+            }
+          ],
+          "barres": [
+            {
+              "fromString": 6,
+              "toString": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "shapeHash": "sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9",
+          "pitchHash": "sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130"
+        }
+      }
+    ]
+  },
+  "canonical": [
+    "shape/1|fretted|guitar|40,45,50,55,59,64|capo=0|1,3,3,2,1,1",
+    "pitch/1|41,48,53,57,60,65",
+    "[\"cards/1\",[[\"F\",\"C\",0,[\"v_01AY23YE9E0RY5S86W9GH7RMNG\",\"1\",\"guitar\",\"Fmaj\",\"sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9\",\"sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130\",1,[[6,40,1,null],[5,45,3,3],[4,50,3,4],[3,55,2,2],[2,59,1,null],[1,64,1,null]],[[6,1,1,1]]]]]]",
+    "[\"overrides/1\",[],[[\"P1-1-h0-1\",0,\"F\",\"C\",0,[\"v_01AY23YE9E0RY5S86W9GH7RMNG\",\"1\",\"guitar\",\"Fmaj\",\"sha256:6945fbeef4f502c07bf9aee9d3a52467a4c9ebb8cd44c023734b7e8cd82f2df9\",\"sha256:4cc5f0124695cc0fad7c9694d9464c8ce6bb55614e35ff87e72970ed61b17130\",1,[[6,40,1,null],[5,45,3,3],[4,50,3,4],[3,55,2,2],[2,59,1,null],[1,64,1,null]],[[6,1,1,1]]]]]]"
+  ],
+  "tampered": [
+    {
+      "field": "sourceHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Rejected shape bundle"
+    },
+    {
+      "field": "cardIndexHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Rejected shape bundle"
+    },
+    {
+      "field": "overridesHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "Rejected shape bundle"
+    },
+    {
+      "field": "overrides[0].shape.shapeHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "overridesHash": "sha256:35d1b5120ec6f0cc5e52f408bba946518e8a412a56ffee822328f4f9a74386e3",
+      "reason": "Invalid shape"
+    },
+    {
+      "field": "overrides[0].shape.pitchHash",
+      "replacement": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "overridesHash": "sha256:754d6cdbd78b6836bab08e0b56f654415fd06adc3f2d16fd0c68a62cf70c605e",
+      "reason": "Invalid shape"
+    }
+  ]
+}

@@ -9,6 +9,9 @@ import { playbackScale, type BaseTimeline, type PerformanceEvent, type PlaybackP
 import { selectReference } from './profile-reference';
 import { pianoVoicing, referenceChord } from './piano';
 import { harmonyFor } from './source';
+import { cardKeys } from './card-key';
+import { CARD_SOUND, cardResolver, missingShape, PIANO_SOUND } from './cards';
+import type { CardFace } from '../part-roles/contract';
 
 export const CHORDS = 'backing:chords', BASS = 'backing:bass';
 export type SoundPart = Pick<Part, 'id' | 'instrument' | 'gmSoundfont'> & { held?: boolean };
@@ -16,6 +19,8 @@ export const backingParts: SoundPart[] = [
   { id: CHORDS, instrument: 'piano', gmSoundfont: 'acoustic_grand_piano', held: true },
   { id: BASS, instrument: 'double-bass', gmSoundfont: 'acoustic_bass', held: true },
 ];
+
+export const cardVoice: SoundPart = { id: CHORDS, instrument: 'guitar', gmSoundfont: CARD_SOUND, held: true };
 
 export function harmonyChanges(score: Score, staffId: string, view: ScorePitchView, semitones: number, flip: boolean) {
   const authored = harmonyFor(score).filter(event => event.staffId === staffId);
@@ -103,8 +108,15 @@ export function referenceLayers(part: Part, changes: (Change & { reference?: Pit
   });
 }
 
-type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'> & { noteId?: string };
-type Visit = { change: Change | undefined; occurrence: number; startSeconds: number; restart: boolean };
+type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'> & { noteId?: string; gmSoundfont?: string };
+type Visit = {
+  change: Change | undefined;
+  occurrence: number;
+  startSeconds: number;
+  restart: boolean;
+  sourceOccurrence?: number;
+  onset?: boolean;
+};
 
 function timeAt(points: PlaybackPosition[], beat: number) {
   // At fermatas the duplicate position after the hold is the next onset.
@@ -132,6 +144,7 @@ export function harmonyVisits(changes: Change[], score: Score, timeline: BaseTim
   const scale = playbackScale(timeline, bpm);
   const visits: Visit[] = [];
   let current: Change | undefined;
+  const performed = new Map<Change, number>();
   let previous: ReturnType<typeof roadmapSlices>[number] | undefined;
   for (const slice of roadmapSlices(generatedSegments(timeline.roadmap), measureLengths(score))) {
     const { measureIndex, occurrence, from, to } = slice;
@@ -146,34 +159,94 @@ export function harmonyVisits(changes: Change[], score: Score, timeline: BaseTim
         current = changes.findLast(change => change.bar < measureIndex
           || (change.bar === measureIndex && compareFraction(change.beat, from) < 0));
       }
-      if (!atEntry) visits.push({ change: current, occurrence, startSeconds: points[0].seconds * scale, restart: backward });
+      if (!atEntry) visits.push({ change: current, occurrence, startSeconds: points[0].seconds * scale, restart: backward,
+        sourceOccurrence: current && performed.get(current) });
     }
-    for (const change of bar) {
+    for (const [i, change] of bar.entries()) {
       const entry = compareFraction(change.beat, from);
       if (entry < 0 || compareFraction(change.beat, to) >= 0) continue;
       current = change;
       const startSeconds = timeAt(points, fractionValue(change.beat)) * scale;
-      visits.push({ change, occurrence, startSeconds, restart: backward && entry === 0 });
+      const next = bar[i + 1];
+      const onset = !next || compareFraction(change.beat, next.beat) !== 0;
+      const sourceOccurrence = onset ? (performed.get(change) ?? -1) + 1 : undefined;
+      if (sourceOccurrence !== undefined) performed.set(change, sourceOccurrence);
+      visits.push({ change, occurrence, startSeconds, restart: backward && entry === 0, sourceOccurrence, onset });
     }
     previous = slice;
   }
   return visits;
 }
 
-export function backingEvents(changes: Change[], score: Score, timeline: BaseTimeline, bpm: number, from: number): Attack[] {
+export type CardContext = {
+  face: CardFace;
+  capo: number;
+  resolver: ReturnType<typeof cardResolver>;
+  staff: number;
+  attributes: Parameters<typeof cardKeys>[0];
+  semitones: number;
+  flip: boolean;
+  spellingIntervals?: Parameters<typeof cardKeys>[4];
+};
+
+export function cardPlayback(changes: Change[], score: Score, timeline: BaseTimeline, bpm: number, context: CardContext) {
+  const { face, capo, resolver, attributes, staff, semitones, flip, spellingIntervals } = context;
+  const keyFor = cardKeys(attributes, staff, semitones, flip, spellingIntervals);
+  const slots = new Map(changes.map(change => {
+    const key = keyFor(change.event);
+    return [change, key && { ...key, capo, face }] as const;
+  }));
+  const diagnostics = new Map<string, ReturnType<typeof missingShape>[1]>();
+  const onsets = new Map<string, NonNullable<ReturnType<typeof slots.get>>>();
+  const visits = harmonyVisits(changes, score, timeline, bpm);
+  const resolved = new Map<Visit, { notes: number[]; sound?: string; card?: ReturnType<typeof resolver.choose> }>();
+  for (const [i, visit] of visits.entries()) {
+    const { change, sourceOccurrence, onset } = visit;
+    if (!change || visits[i + 1]?.startSeconds === visit.startSeconds) continue;
+    const slot = slots.get(change);
+    if (!slot) continue;
+    if (onset) onsets.set(JSON.stringify([change.event.id, sourceOccurrence]), slot);
+    const card = resolver.choose(slot, change.event.id, sourceOccurrence);
+    if ('reason' in card) {
+      const [key, diagnostic] = missingShape(slot, card.reason, change.event.id);
+      diagnostics.set(key, diagnostic);
+      resolved.set(visit, { notes: pianoVoicing(change.event, change.move, true, true)?.chords ?? [], sound: PIANO_SOUND, card });
+    } else {
+      resolved.set(visit, { notes: card.pitches.map(pitch => pitch.midi), card });
+    }
+  }
+  const eventSlots = new Map<string, NonNullable<ReturnType<typeof slots.get>>>();
+  for (const [change, slot] of slots) if (slot) eventSlots.set(change.event.id, slot);
+  const shadowed = new Set<string>();
+  for (const [i, change] of changes.entries()) {
+    const next = changes[i + 1];
+    if (next?.bar === change.bar && compareFraction(change.beat, next.beat) === 0) shadowed.add(change.event.id);
+  }
+  const stale = resolver.stale(onsets, eventSlots, shadowed, capo, face);
+  return { visits, resolved, gaps: [...diagnostics.values()], stale, rejected: resolver.rejected };
+}
+
+export function backingEvents(changes: Change[], score: Score, timeline: BaseTimeline, bpm: number, from: number,
+  cards?: ReturnType<typeof cardPlayback>): Attack[] {
   const end = timeline.pieceEnd * playbackScale(timeline, bpm);
   const events: Attack[] = [];
   const held = new Map<string, Attack[]>();
-  const visits = harmonyVisits(changes, score, timeline, bpm);
-  for (const [i, { change, startSeconds, restart }] of visits.entries()) {
+  const visits = cards?.visits ?? harmonyVisits(changes, score, timeline, bpm);
+  for (const [i, visit] of visits.entries()) {
+    const { change, startSeconds, restart } = visit;
     if (visits[i + 1]?.startSeconds === startSeconds) continue;
+    // Bass and authored tracks keep their existing pitches. A missing card only changes the Chords voice.
     const notes = change?.notes;
-    for (const [partId, midis] of [[CHORDS, notes?.chords ?? []], [BASS, notes ? [notes.bass] : []]] as const) {
+    const resolved = cards?.resolved.get(visit);
+    const chordPitches = resolved?.notes ?? notes?.chords ?? [];
+    for (const [partId, midis, gmSoundfont] of [[CHORDS, chordPitches, resolved?.sound], [BASS, notes ? [notes.bass] : [], undefined]] as const) {
       const previous = held.get(partId) ?? [];
-      if (!restart && previous.length === midis.length && previous.every((attack, i) => attack.midi === midis[i])) continue;
+      if (!restart && previous.length === midis.length
+        && previous.every((attack, i) => attack.midi === midis[i] && attack.gmSoundfont === gmSoundfont)) continue;
       for (const attack of previous) attack.soundEndSeconds = startSeconds;
       const attacks = midis.map(midi => ({
         partId, midi, velocity: 82, startSeconds: Math.max(startSeconds, from), soundEndSeconds: end,
+        ...(gmSoundfont && { gmSoundfont }),
       }));
       held.set(partId, attacks);
       events.push(...attacks);

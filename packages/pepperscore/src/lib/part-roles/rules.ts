@@ -1,3 +1,4 @@
+import type { CardFace } from './contract';
 export type Role = 'melody' | 'accompaniment' | 'guide' | 'reference';
 export type Backing = 'chords' | 'bass';
 export type RoleRule = {
@@ -14,6 +15,7 @@ export type Diagnostic = {
   origin: 'source' | 'marker' | 'embedded' | 'host' | 'practice' | 'generation';
   target: string;
   reason: string;
+  missingShape?: { chord: string; concertKey: string; capo: number; face: CardFace };
 };
 export type RuleLayer = { fields?: RoleRule; silence?: RoleRule };
 export type PartRules = RuleLayer & { staves: Map<number, RuleLayer> };

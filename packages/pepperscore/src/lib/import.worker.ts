@@ -4,6 +4,7 @@ import type { ImportReply, ImportRequest } from './import-protocol';
 import { extractMxlScore, formatMb, MAX_SCORE_FILE_BYTES } from './mxl';
 import { IdentityBuilder, type SourceDocument } from './notation/document';
 import { readMusicXml } from './notation/musicxml-source';
+import { musicXmlSourceHash } from './part-roles/source';
 import { buildBaseTimeline } from './playback/timeline';
 
 /**
@@ -49,7 +50,10 @@ async function run(request: ImportRequest): Promise<void> {
     post({ kind: 'source', sha256: await sha256Digest(prefixed), size: prefixed.length - 'musicxml:'.length });
   }
 
+  // The file and MXL member decoders already consume one leading BOM.
+  const sourceHash = request.collectRoles ? musicXmlSourceHash(text, request.kind === 'file' || request.bomAlreadyHandled) : undefined;
   const read = readMusicXml(text, request.collectRoles);
+  if (read.roles) read.roles.sourceHash = sourceHash;
   const { score } = read;
   post({ kind: 'head', score: { ...score, parts: score.parts.map(part => ({ ...part, measures: [] })) }, roles: read.roles });
   score.parts.forEach((part, index) => {

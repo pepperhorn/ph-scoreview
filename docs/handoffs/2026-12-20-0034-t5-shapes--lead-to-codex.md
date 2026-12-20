@@ -67,4 +67,4 @@ None blocking.
 ---
 ## Receiver ack
 
-<!-- Fill in first and commit on your branch. -->
+Acknowledged on dispatch `59778bb1686c1e50531ee7bf144d8740dee4850b`. Both document blobs match. I will implement T5’s verified card lookup and per-visit playback within the assigned paths, preserve the profile pick from #111, and compare the omitted-voice behaviour and public declarations against dispatch. The return will record the independent vectors, each isolated negative control and any remaining evidence gaps. No blocking questions at acknowledgement.

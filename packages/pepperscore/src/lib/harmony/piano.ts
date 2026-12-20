@@ -62,7 +62,7 @@ export function referenceChord(event: HarmonyEvent, move: Interval) {
     authoredRoot: root, authoredBass: bass };
 }
 
-export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReference: boolean) {
+export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReference: boolean, allowUnspellable = false) {
   const stack = referenceChord(event, move);
   if (!stack) return;
   const { tones: chord, bass, bassMidi, concert } = stack;
@@ -80,6 +80,6 @@ export function pianoVoicing(event: HarmonyEvent, move: Interval, concertReferen
   }
   const reference = concertReference || !event.writtenToConcert ? chord : chord.map(note =>
     transpose(note, { chromatic: -concert.chromatic, diatonic: -concert.diatonic }));
-  if (reference.some(note => Math.abs(note.alter) > 2)) return;
+  if (!allowUnspellable && reference.some(note => Math.abs(note.alter) > 2)) return;
   return { chords: chord.map(note => note.midi), bass: bassMidi, reference };
 }

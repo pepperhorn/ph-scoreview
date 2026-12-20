@@ -1,6 +1,6 @@
-import { backingParts, BASS, CHORDS } from '../harmony/backing';
+import { backingParts, BASS, cardVoice, CHORDS } from '../harmony/backing';
 import type { Part, Score } from '../score';
-import type { PartEdit } from './contract';
+import type { CardFace, PartEdit } from './contract';
 import { conflictsWithReference, decodeRoles, record, type Backing, type Diagnostic, type GeneratedRules,
   type PartRules, type Role, type RoleRule, type RuleLayer } from './rules';
 import { rolesFor, type RolePart, type RoleStaff } from './source';
@@ -17,6 +17,7 @@ type Options = {
   edition?: string;
   host?: unknown;
   generate?: readonly Backing[];
+  chordFace?: CardFace;
   reference?: boolean;
   harmonyStaffId?: string;
   practice?: unknown;
@@ -151,7 +152,7 @@ function backing(tracks: ReturnType<typeof authored>[], options: Options, sessio
   if (!generated || ambiguous) return [];
   return (['chords', 'bass'] as const).filter(fn => requested.has(fn) && generated.get(fn) !== null).map(fn => {
     const key = JSON.stringify([options.arrangement, options.edition, options.revision, 'generated', fn]);
-    const voice = backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
+    const voice = fn === 'chords' && options.chordFace ? cardVoice : backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
     return {
       ...voice, generated: true, controlled: controlled(generated.get(fn)), key, bound: true, name: fn === 'chords' ? 'Chords' : 'Bass',
       ...accompaniment, ...session.edits.get(key), ...generated.get(fn),

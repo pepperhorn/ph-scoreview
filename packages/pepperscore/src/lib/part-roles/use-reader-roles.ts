@@ -21,7 +21,7 @@ export function useReaderRoles(file: Score, revision: number, options: PepperSco
     if (document.originalText === undefined) { setCollected(revision); return; }
     let cancelled = false;
     const id = -channel.current;
-    const job = importMusicXmlText(document.originalText, 'MusicXML', id, true);
+    const job = importMusicXmlText(document.originalText, 'MusicXML', id, true, !!document.filename);
     void job.score.then(score => {
       if (!cancelled) registerRoles(document, rolesFor(score));
     }, () => { /* The resolver reports a missing mapping and leaves the legacy reader usable. */ }).then(() => {

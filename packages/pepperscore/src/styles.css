@@ -519,3 +519,16 @@
 .pepperscore .pdf-actions .pdf-save{background:var(--ps-accent,#345642);color:var(--ps-on-accent,#fff);border-color:var(--ps-accent,#345642)}
 .pepperscore .mixer-mute{border:1px solid var(--ps-border,#dfe6dc);border-radius:7px;padding:5px 8px;color:var(--ps-accent,#345642);background:var(--ps-surface,#fff);font-size:11px}
 .pepperscore .mixer-mute[aria-pressed=true]{background:var(--ps-accent-wash,#f2f7f1);font-weight:600}
+
+.pepperscore .shape-status {
+  position: relative;
+  z-index: 6;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  color: var(--ps-text-secondary, #303c32);
+  background: var(--ps-surface-raised, #fafbf8);
+  border: 1px solid var(--ps-border, #c9d0c8);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

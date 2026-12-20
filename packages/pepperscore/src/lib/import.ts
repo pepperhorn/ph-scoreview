@@ -8,7 +8,7 @@ import { extractMxlScore, formatMb, MAX_SCORE_FILE_BYTES } from './mxl';
 import type { ImportReply, ImportRequest } from './import-protocol';
 import { registerBaseTimeline, type BaseTimeline } from './playback/timeline';
 import { registerHarmony, type HarmonyEvent } from './harmony/source';
-import { registerRoles, type RoleSource } from './part-roles/source';
+import { musicXmlSourceHash, registerRoles, type RoleSource } from './part-roles/source';
 
 import { resolveChoirNames } from './tab/string-instruments';
 
@@ -28,10 +28,12 @@ const empty = (index: number, beats: number): Measure => ({ index, beats, notes:
  * import worker instead (importScoreFile). Both use the same single-pass streaming reader.
  */
 export function parseMusicXml(text: string, collectRoles = false): Score {
+  const sourceHash = collectRoles ? musicXmlSourceHash(text) : undefined;
   const read = readMusicXml(text, collectRoles);
   const score = read.score;
   score.document = makeSourceDocument({ format: 'musicxml', engravingFormat: 'musicxml', originalText: text, engravingText: read.engravingText, identity: identityForScore(score), inventory: read.inventory, diagnostics: read.diagnostics });
   registerHarmony(score.document, read.harmony);
+  if (read.roles) read.roles.sourceHash = sourceHash;
   registerRoles(score.document, read.roles);
   return score;
 }
@@ -693,8 +695,8 @@ export function importFile(file: File): Promise<Score> {
  * source identity (the same as file-state.ts textSource, without hashing on the main thread). Superseded only by a
  * newer import on the same `channel`.
  */
-export function importMusicXmlText(text: string, name = 'MusicXML', channel = 0, collectRoles = false): ScoreImport {
-  const job = runImport({ kind: 'text', text, collectRoles }, undefined, channel);
+export function importMusicXmlText(text: string, name = 'MusicXML', channel = 0, collectRoles = false, bomAlreadyHandled = false): ScoreImport {
+  const job = runImport({ kind: 'text', text, collectRoles, bomAlreadyHandled }, undefined, channel);
   return handled({
     source: job.sha256.then(async sha256 => ({ name, size: (await job.size) ?? 0, sha256, format: 'musicxml' })),
     score: job.result.then(result => { if (result.kind !== 'score') throw new Error('This file is not a MusicXML score.'); return result.score; }),
