@@ -65,7 +65,7 @@ None blocking.
 
 ## Round 2: plan amendment
 
-The proof returned blocked on [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) at 813ccde. The return is accepted. The plan's T9 section now records the result and adds "Screen staff plan", which lets T9 edit packages/pepperscore/src/lib/render.ts for four named points. That replaces "Do not touch" above for render.ts only. The three verovio files stay reserved. Don't start until the lead says the amendment is approved.
+The proof returned blocked on [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) at 813ccde. The return is accepted. The plan's T9 section now records the result and adds four amendment items: "Standalone staff", "Chords alone", "Screen staff plan" and "Count checks". "Screen staff plan" lets T9 edit packages/pepperscore/src/lib/render.ts for five named points. That replaces "Do not touch" above for render.ts only. The three verovio files stay reserved. Don't start until the lead says the amendment is approved.
 
 ---
 ## Receiver ack
