@@ -25,7 +25,7 @@ import { buildFileState, clampBpm, MAX_BPM, MIN_BPM, textSource, type FileSource
 import { sampleSource, type ScoreDb } from '../lib/score-db';
 import { ANNOTATION_SCALE, ANNOTATION_SIZE_PREF_KEYS, ANNOTATION_SIZES, BARS_PER_LINE_MAX, defaults, sanitizeSavedPrefs, settingsToPrefs, viewToMode, type AnnotationSize, type AnnotationSizePref, type PepperScoreSettings, type Prefs } from '../lib/prefs';
 import { readerStorage, type PersistNamespace } from '../lib/storage';
-import { scoreForView, spokenKey, transposeReadout, writtenStaffKey, withWrittenReference } from '../lib/transpose';
+import { scoreForView, spokenKey, transposeReadout, writtenStaffSpelling, withWrittenReference } from '../lib/transpose';
 import type { SpellingKey } from '../lib/spelling';
 import { baseTimelineFor, deriveTimeline, playbackDuration, playbackMidis, playbackPositionAt, type BaseTimeline } from '../lib/playback/timeline';
 import { closeVerovioChannel, isOutOfMemory, isRestarted, isSuperseded, openVerovioChannel, prepareVerovio, reduceChunkSize, setVerovioBaseUrl, verovioBaseline, warmVerovio } from '../lib/verovio-runtime';
@@ -586,24 +586,24 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     ? (target === 'piano' ? profileModel?.referenceClef : shownMelody.clef as InstrumentClef)
     : undefined;
   const wantsReference = roles?.reference || roles?.printReference;
-  const referenceKeyAt = useMemo(() => wantsReference && shownMelody && writtenStaffKey(instrumentView.score, shownMelody.id),
+  const referenceSpelling = useMemo(() => wantsReference && shownMelody && writtenStaffSpelling(instrumentView.score, shownMelody.id),
     [instrumentView.score, shownMelody, wantsReference]);
   const writtenChanges = useMemo(() => {
-    if (!shownMelody || !profileModel || !referenceKeyAt) return changes;
+    if (!shownMelody || !profileModel || !referenceSpelling) return changes;
     return profiledReference(changes, {
       range: target ? profileModel.referenceRange : profileModel.melodyRange,
       maxSpan: target ? profileModel.maxSpan : Infinity,
-      keyAt: referenceKeyAt,
+      ...referenceSpelling,
       writtenSemitones: bar => {
         if (referenceClef === 'treble8vb' || shownMelody.pitchBasis === 'concert') return 0;
         const transposition = shownMelody.measures[bar]?.transposition ?? shownMelody.transposition;
         return -(transposition?.semitones ?? 0);
       },
     });
-  }, [changes, profileModel, shownMelody, referenceClef, referenceKeyAt, target]);
+  }, [changes, profileModel, shownMelody, referenceClef, referenceSpelling, target]);
   const layers = useMemo(() => (roles?.reference || roles?.printReference) && melody && writtenChanges.length
-    ? referenceLayers(melody, writtenChanges, !!shownMelody, referenceKeyAt || undefined)
-    : undefined, [roles?.reference, roles?.printReference, melody, writtenChanges, shownMelody, referenceKeyAt]);
+    ? referenceLayers(melody, writtenChanges, !!shownMelody, referenceSpelling ? referenceSpelling.keyAt : undefined)
+    : undefined, [roles?.reference, roles?.printReference, melody, writtenChanges, shownMelody, referenceSpelling]);
   const reference = roles?.reference ? layers : undefined;
   const printLayers = roles?.printReference ? layers : undefined;
   useEffect(() => {

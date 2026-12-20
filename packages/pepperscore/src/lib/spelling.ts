@@ -140,7 +140,7 @@ export function planTranspose(source: SpellingKey, semitones: number, options: K
   return { key, interval: transposeInterval(source.tonic, key.tonic, semitones) };
 }
 
-function withOctave(midi: number, spelled: Spelled): SpelledPitch {
+export function withOctave(midi: number, spelled: Spelled): SpelledPitch {
   return { ...spelled, octave: Math.round((midi - NATURAL_PC[spelled.step] - spelled.alter) / 12) - 1 };
 }
 const spells = (midi: number, spelled: Spelled) => mod(NATURAL_PC[spelled.step] + spelled.alter, 12) === mod(midi, 12);

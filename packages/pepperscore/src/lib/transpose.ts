@@ -1,7 +1,7 @@
 import { GM_SOUNDS, pitch, type KeyMode, type Measure, type Part, type Pitch, type Score, type Transposition } from './score';
 import { enharmonicFlip, keyFromFifths, spellChordSymbol, transposeInterval, spellingProfileFor, type SpellingKey, type SpellingProfile } from './spelling';
 import type { InstrumentClef } from './instrument-model';
-import { staffKeyAt, type SpellingSpec } from './notation/mei-spelling';
+import { staffKeyAt, staffRespells, type SpellingSpec } from './notation/mei-spelling';
 import { foldFifths, intervalFifths, moveChordSymbol, parseInterval, respellLine, transposeSpelled, viewKey, type Interval, type LineNote } from './notation/respell';
 
 export type ScorePitchView = 'written' | 'concert';
@@ -166,9 +166,12 @@ export function spellingSpecFor(score: Score, staffOf: Map<string, string>): Spe
     flip: !!pitchView?.flip, staves, ...(reference ? { reference } : {}) };
 }
 
-export function writtenStaffKey(score: Score, partId: string): (bar: number) => SpellingKey {
+export function writtenStaffSpelling(score: Score, partId: string) {
   const spelling = spellingSpecFor(score, new Map([[partId, '1']]));
-  return bar => staffKeyAt(spelling, '1', bar) ?? keyFromFifths(0);
+  return {
+    keyAt: (bar: number) => staffKeyAt(spelling, '1', bar) ?? keyFromFifths(0),
+    respells: staffRespells(spelling, '1'),
+  };
 }
 
 /** The key of a measure in a (view) Score, for app-side pitch text such as inferred chord symbols. */

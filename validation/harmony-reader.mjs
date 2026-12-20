@@ -471,7 +471,7 @@ const profileRoles = (profile, rangeLevel) => ({
   accompaniment: { ...accompaniment, profile, rangeLevel },
 });
 const schedule = page => page.evaluate(() => reader.schedule);
-const plainChord = label => label.replaceAll('\uEA65', '').replaceAll('♭', 'b').replaceAll('♯', '#');
+const plainChord = label => label.replaceAll('\uEA65', '').replace(/[♭\uEA64]/g, 'b').replaceAll('♯', '#');
 const withoutPitchMetadata = ({ labels, staves }) => ({
   labels, staves: staves.map(({ notes, ...staff }) => staff),
 });
@@ -518,6 +518,25 @@ export async function checkEnharmonicProfiles(browser, port, only) {
     });
   }
   console.log('Fixed reference letters, slash labels, PDF geometry and sounding-event parity passed.');
+}
+
+export async function checkBorrowedChordProfile(browser, port) {
+  const musicXml = reviewScore([{ fifths: 1, root: 'E', alter: -1 }]);
+  await readerPage(browser, port, { musicXml, clock: true, partRoles: profileBase,
+    settings: { chordSymbols: true } }, async page => {
+    await page.waitForFunction(() => reader.schedule);
+    const baseline = await schedule(page);
+    await waitForRedraw(page, () => enable(page, profileRoles('piano', 'advanced')));
+    const [screen] = await page.evaluate(() => reader.engraving());
+    assert.deepEqual(screen.labels.map(plainChord), ['Eb']);
+    assert.deepEqual(screen.staves[1].notes, ['e3', 'g3', 'b3'], 'E-flat in G keeps its written letters');
+    assert.deepEqual(screen.staves[1].stacks[0].map(([, ...accidentals]) => accidentals), [['E260'], [], ['E260']]);
+    assert.deepEqual(await schedule(page), baseline);
+    await print(page, [1, 2]);
+    const [pdf] = await page.evaluate(() => reader.pages.at(-1).engraving);
+    assert.deepEqual(pdf, withoutPitchMetadata(screen));
+  });
+  console.log('Borrowed E-flat in G keeps its authored spelling on screen and in the PDF.');
 }
 
 export async function checkReferenceKeyChanges(browser, port, only) {
@@ -818,6 +837,7 @@ export async function checkReaderRoles(browser, port) {
   await checkAuthoredLeftHand(browser, port);
   await checkProfileLevels(browser, port);
   await checkEnharmonicProfiles(browser, port);
+  await checkBorrowedChordProfile(browser, port);
   await checkReferenceKeyChanges(browser, port);
   await checkSecondStaffProfilePicker(browser, port);
   await checkProfileDiagnosticVisibility(browser, port);

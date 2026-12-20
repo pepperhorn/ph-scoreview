@@ -38,6 +38,7 @@ type ReferenceView = {
   maxSpan: number;
   writtenSemitones: (bar: number) => number;
   keyAt: (bar: number) => SpellingKey;
+  respells: boolean;
 };
 
 export function profiledReference(changes: Change[], view: ReferenceView) {
@@ -51,10 +52,17 @@ export function profiledReference(changes: Change[], view: ReferenceView) {
     let reference: Pitch[] | undefined;
     if (stack && chord) {
       previous = stack.map(note => note.midi);
-      const written = chordSpellingInterval(chord.root, view.writtenSemitones(bar), view.keyAt(bar));
+      const semitones = view.writtenSemitones(bar);
+      const key = view.respells ? view.keyAt(bar) : undefined;
+      const written = chordSpellingInterval(chord.root, semitones, chord.authoredRoot, key);
+      const { bass, authoredBass } = chord;
       reference = stack.map(note => {
-        const result = transposeSpelled(note, written);
-        return pitch(result.step, result.octave, result.alter);
+        // The label spells a slash separately when it names another tone in the stack.
+        const interval = bass && authoredBass && (note.midi - bass.midi) % 12 === 0 && (note.midi - chord.root.midi) % 12 !== 0
+          ? chordSpellingInterval(note, semitones, authoredBass, key)
+          : written;
+        const shown = transposeSpelled(note, interval);
+        return pitch(shown.step, shown.octave, shown.alter);
       });
     }
     const diagnostic = chord && !reference ? `Chord reference outside the profile limits (${event.id})` : change.diagnostic;
