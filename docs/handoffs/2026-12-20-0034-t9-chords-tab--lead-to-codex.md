@@ -2,12 +2,12 @@
 
 - **Date:** 2026-12-20
 - **Type:** dispatch · Kind ui · Risk high
-- **Ledger:** 0034 · **Spec:** [timed harmony](../specs/0034-timed-harmony.md#accompaniment-tab) ("Accompaniment TAB" and "Repeats") · **Plan:** [T9](../plans/0034-timed-harmony.md), approved blob e50888f5657427cebcb3420b684852c315ad21e1
+- **Ledger:** 0034 · **Spec:** [timed harmony](../specs/0034-timed-harmony.md#accompaniment-tab) ("Accompaniment TAB" and "Repeats") · **Plan:** [T9](../plans/0034-timed-harmony.md), approved blob 9fff19cf17ada22e69e5b5d5322c1d1bacfe6475
 - **Branch:** orch/0034-t9-chords-tab · **Worktree:** created by T3
 - **PR:** draft against main
 - **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** open
+- **Status:** open · round 2
 
 ## Goal
 
@@ -62,6 +62,10 @@ GitHub CI covers the full validation suite. Attach screenshots of the narrow scr
 ## Open questions
 
 None blocking.
+
+## Round 2: plan amendment
+
+The proof returned blocked on [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) at 813ccde. The return is accepted. The plan's T9 section now records the result and adds four amendment items: "Standalone staff", "Chords alone", "Screen staff plan" and "Count checks". "Screen staff plan" lets T9 edit packages/pepperscore/src/lib/render.ts for five named points. That replaces "Do not touch" above for render.ts only. The three verovio files stay reserved. The amendment is approved. Continue on the same branch and PR after merging origin/main. The proof-first step is done, so build the feature. The comparison base for parity and the declaration gate stays 23998049ff2c6fe83ef40ad38f72ac98f31f507a.
 
 ---
 ## Receiver ack
