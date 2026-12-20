@@ -36,6 +36,7 @@ export type SpellingSpec = {
   flip: boolean;
   /** Per staff `@n`. Staves not listed are neutral and move only with the transposition. */
   staves: Record<string, StaffSpec>;
+  reference?: { sourceStaff: string; clef: InstrumentClef };
 };
 export type StaffSpec = StaffSpelling & {
   percussion?: boolean;
@@ -57,11 +58,23 @@ export type StaffSpec = StaffSpelling & {
   clef?: InstrumentClef;
 };
 
+export function staffKeyAt(spec: SpellingSpec, staff: string, measure: number): SpellingKey | undefined {
+  const source = spec.staves[staff];
+  const key = source?.keys?.findLast(([at]) => at <= measure);
+  return key && viewKey(key[1], spec.semitones, key[2], source, spec.flip);
+}
+
+/** Octave moves alone preserve authored spellings. */
+export function staffRespells(spec: SpellingSpec, staff: string, percussion = spec.staves[staff]?.percussion): boolean {
+  const source = spec.staves[staff];
+  return !percussion && Boolean(source?.moved || spec.semitones !== 0 || spec.flip || spec.interval || source?.shift?.[0] || source?.shift?.[1]);
+}
+
 /** MEI clef attributes of an instrument clef (none for percussion: a switch never targets it). */
 const CLEFS: Partial<Record<InstrumentClef, [string, string, string?]>> = { treble: ['G', '2'], bass: ['F', '4'], alto: ['C', '3'], tenor: ['C', '4'], treble8vb: ['G', '2', '8'] };
 const CLEF_ATTRIBUTES = ['clef.shape', 'clef.line', 'clef.dis', 'clef.dis.place'];
 /** A `<clef>` element for an instrument clef (keeping the replaced element's xml:id). */
-function clefElement(clef: InstrumentClef, id: string | null): string {
+export function clefElement(clef: InstrumentClef, id: string | null): string {
   const [shape, line, dis] = CLEFS[clef]!;
   return `<clef${id ? ` xml:id="${id}"` : ''} shape="${shape}" line="${line}"${dis ? ` dis="${dis}" dis.place="below"` : ''}/>`;
 }
@@ -109,7 +122,7 @@ function removeAttribute(tag: string, name: string): string {
 const KEY_ATTRIBUTES = ['keysig', 'key.sig', 'key.mode', 'key.pname', 'key.accid', 'key.sig.mixed'];
 const withoutKeyAttributes = (tag: string) => KEY_ATTRIBUTES.reduce(removeAttribute, tag);
 const openTag = (tag: string) => tag.replace(/\s*\/>$/, '>');
-const keySigTag = (key: SpellingKey) => `<keySig sig="${sigOf(key.fifths)}"${key.mode === 'minor' ? ' mode="minor"' : ''}/>`;
+export const keySigTag = (key: SpellingKey) => `<keySig sig="${sigOf(key.fifths)}"${key.mode === 'minor' ? ' mode="minor"' : ''}/>`;
 
 type Range = { start: number; end: number };
 type Edit = Range & { text: string };
@@ -173,9 +186,7 @@ export function respellMei(mei: string, spec: SpellingSpec, measureOffset = 0): 
   const percussion = new Set(Object.entries(spec.staves).filter(([, staff]) => staff.percussion).map(([n]) => n));
   const staffSpec = (n: string): StaffSpec => spec.staves[n] ?? { profile: 'neutral' as SpellingProfile, moved: spec.semitones !== 0 };
   const viewShift = (n: string) => { const value = staffSpec(n).shift; return value && (value[0] || value[1]) ? { diatonic: value[0], chromatic: value[1] } : undefined; };
-  // Any staff Verovio moved (an interval moves every staff) is respelled, as is every staff of a flipped view and a
-  // staff with its own shift. A staff with octave moves only keeps its spellings (its notes are read to move them).
-  const respelled = (n: string) => !percussion.has(n) && (staffSpec(n).moved || spec.semitones !== 0 || spec.flip || !!spec.interval || !!viewShift(n));
+  const respelled = (n: string) => staffRespells(spec, n, percussion.has(n));
   // A generated MEI (ABC, MIDI) draws a note's continuations and split pieces as notes of their own (`_cN`, `_sN`):
   // they move with the note.
   const octaveOf = (n: string, id: string) => {

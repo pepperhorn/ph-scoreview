@@ -5,7 +5,7 @@
  *
  * Pure: no DOM, no Verovio.
  */
-import { chooseKey, enharmonicFlip, keyFromFifths, spellPitch, type KeyMode, type Spelled, type SpelledPitch, type SpellingKey, type SpellingProfile } from '../spelling';
+import { chooseKey, enharmonicFlip, keyFromFifths, spellPitch, withOctave, type KeyMode, type Spelled, type SpelledPitch, type SpellingKey, type SpellingProfile } from '../spelling';
 
 export type Interval = { diatonic: number; chromatic: number };
 
@@ -37,6 +37,14 @@ export function transposeSpelled(pitch: SpelledPitch, interval: Interval): Spell
   const octave = pitch.octave + Math.floor(index / 7);
   const midi = midiOf(pitch) + interval.chromatic;
   return { step, octave, alter: midi - midiOf({ step, octave, alter: 0 }) };
+}
+
+/** Keep the chord's intervals while spelling its root as the chord label does. */
+export function chordSpellingInterval(tone: SpelledPitch, chromatic: number, authored: Spelled, key: SpellingKey | undefined): Interval {
+  const midi = midiOf(tone) + chromatic;
+  const written = key ? spellPitch(midi, key) : withOctave(midi, authored);
+  const diatonic = LETTERS.indexOf(written.step) - LETTERS.indexOf(tone.step) + (written.octave - tone.octave) * 7;
+  return { chromatic, diatonic };
 }
 
 export const midiOf = (pitch: SpelledPitch) => (pitch.octave + 1) * 12 + NATURAL_PC[LETTERS.indexOf(pitch.step)] + pitch.alter;

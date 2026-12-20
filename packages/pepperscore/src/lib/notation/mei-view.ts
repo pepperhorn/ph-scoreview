@@ -8,7 +8,7 @@
  * makes the engraving view (breaks, hidden staves, chord symbols) inside the worker.
  */
 
-import type { SpellingSpec } from './mei-spelling';
+import { clefElement, keySigTag, staffKeyAt, type SpellingSpec } from './mei-spelling';
 import type { TabSpec } from './mei-tab';
 
 /** A start tag, end tag or self-closing tag; comments, processing instructions, CDATA and DOCTYPE match without a name. */
@@ -131,7 +131,7 @@ export type ViewSpec = {
    * notation staves (TAB view) and unused imported TAB staves are in `hiddenStaves`.
    */
   tab?: TabSpec;
-  /** Pre-engraved concert treble layers, indexed by written measure. */
+  /** Pre-engraved layers, indexed by written measure. */
   reference?: { staff: number; layers: string[] };
 };
 
@@ -195,7 +195,38 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   // figured bass (`<fb>`, not allowed in `<rend>`) keep their size.
   const harmSize = spec.chordSymbols && spec.harmSize && spec.harmSize !== 100 ? Math.round(spec.harmSize) : 0;
   let harmWraps = 0;
-  let referenceDefined = false;
+  let referenceDefined = false, referenceDrawn = false;
+  const written = spec.reference && spec.spelling?.reference;
+  const anchor = written && (spec.tab?.retarget[written.sourceStaff] ?? written.sourceStaff);
+  const referenceKey = (bar: number) => {
+    const key = written && spec.spelling && staffKeyAt(spec.spelling, written.sourceStaff, bar);
+    return key ? keySigTag(key) : '';
+  };
+  let boundaryGroupEnd: number | undefined, boundaryDefEnd: number | undefined;
+  let lastReferenceKey = referenceKey(breakOffset);
+  const referenceKeyChange = () => {
+    if (!written || !spec.reference) return '';
+    const next = referenceKey(breakOffset + measureIndex);
+    if (next === lastReferenceKey) return '';
+    lastReferenceKey = next;
+    return `<staffDef n="${spec.reference.staff}">${next}</staffDef>`;
+  };
+  const appendReference = () => {
+    if (!spec.reference || referenceDrawn) return;
+    const bar = breakOffset + measureIndex - 1;
+    const { staff, layers } = spec.reference;
+    out.push(`<staff n="${staff}"><layer n="1">${layers[bar] ?? '<mRest/>'}</layer></staff>`);
+    referenceDrawn = true;
+  };
+  const appendReferenceDef = () => {
+    if (!spec.reference || referenceDefined) return;
+    const label = '<label>Chord reference</label>';
+    out.push(written
+      ? `<staffDef n="${spec.reference.staff}" lines="5">${label}${clefElement(written.clef, null)}${referenceKey(breakOffset)}</staffDef>`
+      : `<staffDef n="${spec.reference.staff}" lines="5" clef.shape="G" clef.line="2">${label}</staffDef>`);
+    referenceDefined = true;
+  };
+  let sourceStaffOpen = false, sourceDefOpen = false;
   scan(mei, ({ closing, name, attributes, selfClosing, index, length }) => {
     if (!skip) out.push(mei.slice(last, index));
     last = index + length;
@@ -203,19 +234,17 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     if (closing) {
       if (skip) { skip--; return; }
       if (name === 'harm' && harmWraps && open.at(-1) === 'rend') { open.pop(); harmWraps--; out.push('</rend>'); }
-      if (spec.reference) {
-        const { staff, layers } = spec.reference;
-        if (name === 'staffGrp' && !referenceDefined) {
-          out.push(`<staffDef n="${staff}" lines="5" clef.shape="G" clef.line="2"><label>Chord reference</label></staffDef>`);
-          referenceDefined = true;
-        }
-        if (name === 'measure') {
-          out.push(`<staff n="${staff}"><layer n="1">${layers[breakOffset + measureIndex - 1] ?? '<mRest/>'}</layer></staff>`);
-        }
+      if (name === 'staffGrp') {
+        if (!anchor || hidden.has(anchor)) appendReferenceDef();
+        if (written && measureIndex > 0 && open.at(-2) === 'scoreDef') boundaryGroupEnd = out.length;
       }
+      if (written && measureIndex > 0 && name === 'scoreDef') boundaryDefEnd = out.length;
+      if (name === 'measure') appendReference();
       open.pop();
       wrapperStart = -1;
       out.push(tag);
+      if (name === 'staffDef' && sourceDefOpen) { appendReferenceDef(); sourceDefOpen = false; }
+      if (name === 'staff' && sourceStaffOpen) { appendReference(); sourceStaffOpen = false; }
       if (name === 'measure' && closeMeasure()) { stoppedAt = last; return true; }
       return;
     }
@@ -247,16 +276,36 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       return;
     }
     if (name === 'staffDef' || name === 'staffGrp') rewritten = withoutAttribute(withoutAttribute(rewritten, 'label'), 'label.abbr');
+    if (written && measureIndex > 0 && name === 'scoreDef') {
+      boundaryGroupEnd = boundaryDefEnd = undefined;
+    }
     if (name === 'measure') {
+      const changedReference = referenceKeyChange();
+      const boundary = boundaryGroupEnd ?? boundaryDefEnd;
+      // Use the boundary scoreDef even if pruning removed its last staff definition.
+      if (changedReference && boundary !== undefined) {
+        const definition = boundaryGroupEnd === undefined ? `<staffGrp>${changedReference}</staffGrp>` : changedReference;
+        out.splice(boundary, 0, definition);
+        if (wrapperStart >= boundary) wrapperStart++;
+      }
       if (measureIndex > 0 && (breakBefore ? breakBefore.has(measureIndex + breakOffset) : spec.breakEvery > 0 && (measureIndex + breakOffset) % spec.breakEvery === 0)) {
         const marker = breakBefore ? '<sb/>' : '<pb/>';
         if (wrapperStart >= 0) out.splice(wrapperStart, 0, marker); else out.push(marker);
       }
+      if (changedReference && boundary === undefined) {
+        out.push(`<scoreDef><staffGrp>${changedReference}</staffGrp></scoreDef>`);
+      }
+      boundaryGroupEnd = boundaryDefEnd = undefined;
       measureIndex++;
+      referenceDrawn = false;
     }
     if ((name === 'ending' || name === 'section') && !selfClosing) { if (wrapperStart < 0) wrapperStart = out.length; }
     else wrapperStart = -1;
     out.push(rewritten);
+    if (anchor && attributeOf(attributes, 'n') === anchor) {
+      if (name === 'staffDef') { if (selfClosing) appendReferenceDef(); else sourceDefOpen = true; }
+      if (name === 'staff') { if (selfClosing) appendReference(); else sourceStaffOpen = true; }
+    }
     if (!selfClosing) open.push(/^<([^\s/>]+)/.exec(tag)![1]);
     else if (name === 'measure' && closeMeasure()) { stoppedAt = last; return true; }
     if (harmSize && name === 'harm' && !selfClosing) {

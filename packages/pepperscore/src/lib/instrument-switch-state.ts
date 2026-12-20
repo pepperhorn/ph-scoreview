@@ -324,9 +324,9 @@ export function pitchHint(view: ReturnType<typeof readerPitch>): string {
 }
 
 /** The switched view of `scoreForView`'s result (the switch runs last); with no switches, that result itself. */
-export function switchedView(viewed: Score, switches: Switches, scorePitch: 'written' | 'concert'): InstrumentViewResult {
+export function switchedView(viewed: Score, switches: Switches, scorePitch: 'written' | 'concert', ukuleleStaff?: string): InstrumentViewResult {
   if (!Object.keys(switches).length) return { score: viewed, moved: [], outOfRange: [], shifts: {}, planned: {}, staves: {}, hiddenTab: [] };
-  return applyInstrumentView(viewed, switches, scorePitch);
+  return applyInstrumentView(viewed, switches, scorePitch, ukuleleStaff);
 }
 
 /** Internal highlights of a switched view, applied before the host's. */

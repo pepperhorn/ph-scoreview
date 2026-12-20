@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Twelve optional accompaniment profiles fit the displayed melody by phrase and project the silent reference in the matching written key and clef on screen and in PDF. Piano uses a bass-clef left-hand reference. Ukulele uses re-entrant TAB. Profile and range edits leave the sounding schedule and saved part switches intact.
+
 ## 0.7.0 - 2026-12-18
 
 ### Added

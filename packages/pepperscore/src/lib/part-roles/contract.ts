@@ -1,4 +1,4 @@
-import type { InstrumentId } from '../instrument-model';
+import type { InstrumentId, RangeLevel } from '../instrument-model';
 import type { Backing, Diagnostic, RoleRule } from './rules';
 
 export type PartRoleRule = RoleRule;
@@ -12,12 +12,17 @@ export type PartPractice = {
   targets: readonly { partId: string; staff?: number }[];
   printReferences?: boolean;
 };
+export type AccompanimentProfile =
+  | 'piano' | 'guitar' | 'bassguitar' | 'ukulele' | 'violin' | 'cello'
+  | 'flute' | 'clarinet' | 'alto-saxophone' | 'tenor-saxophone' | 'trumpet' | 'trombone';
 export type Accompaniment = {
   /** Reader ID of the authored melody carrying harmony, from onReady. */
   staffId: string;
   generate?: readonly Backing[];
   reference?: boolean;
   printReference?: boolean;
+  profile?: AccompanimentProfile;
+  rangeLevel?: RangeLevel;
 };
 export type PartArrangement = { arrangement: string; edition: string; revision: string };
 export type PepperScorePartRoles = PartArrangement & {

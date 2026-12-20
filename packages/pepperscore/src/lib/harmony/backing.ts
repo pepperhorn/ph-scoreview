@@ -1,12 +1,13 @@
-import type { Part, Score, ScoreNote } from '../score';
+import { pitch, type Part, type Pitch, type Score, type ScoreNote } from '../score';
 import { referenceLayer } from '../notation/document';
-import { parseInterval } from '../notation/respell';
-import { transposeInterval } from '../spelling';
+import { accidentalDisplay, chordSpellingInterval, parseInterval, transposeSpelled } from '../notation/respell';
+import { transposeInterval, type SpellingKey } from '../spelling';
 import { referencePlan, type ScorePitchView } from '../transpose';
 import { compareFraction, fractionValue, parseFraction } from '../playback/fraction';
 import { generatedSegments, measureLengths, roadmapSlices } from '../playback/roadmap';
 import { playbackScale, type BaseTimeline, type PerformanceEvent, type PlaybackPosition } from '../playback/timeline';
-import { pianoVoicing } from './piano';
+import { selectReference } from './profile-reference';
+import { pianoVoicing, referenceChord } from './piano';
 import { harmonyFor } from './source';
 
 export const CHORDS = 'backing:chords', BASS = 'backing:bass';
@@ -26,33 +27,80 @@ export function harmonyChanges(score: Score, staffId: string, view: ScorePitchVi
     if (!beat) return [];
     const notes = event.kind === 'none' ? undefined : pianoVoicing(event, move, view === 'concert');
     const diagnostic = notes || event.kind === 'none' ? undefined : `Unsupported harmony ${event.symbol || event.kind} (${event.id})`;
-    return [{ event, bar: event.position.bar, beat, notes, diagnostic }];
+    return [{ event, bar: event.position.bar, beat, notes, diagnostic, move }];
   });
   return changes.sort((a, b) => a.bar - b.bar || compareFraction(a.beat, b.beat));
 }
 type Change = ReturnType<typeof harmonyChanges>[number];
 
+type ReferenceView = {
+  range: { low: number; high: number };
+  maxSpan: number;
+  writtenSemitones: (bar: number) => number;
+  keyAt: (bar: number) => SpellingKey;
+  respells: boolean;
+};
+
+export function profiledReference(changes: Change[], view: ReferenceView) {
+  let previous: number[] | undefined;
+  return changes.map((change, index) => {
+    const { event, bar, beat } = change;
+    const next = changes[index + 1];
+    const replaced = next?.bar === bar && compareFraction(next.beat, beat) === 0;
+    const chord = replaced ? undefined : referenceChord(event, change.move);
+    const stack = chord && selectReference(chord, view.range, view.maxSpan, previous);
+    let reference: Pitch[] | undefined;
+    if (stack && chord) {
+      previous = stack.map(note => note.midi);
+      const semitones = view.writtenSemitones(bar);
+      const key = view.respells ? view.keyAt(bar) : undefined;
+      const written = chordSpellingInterval(chord.root, semitones, chord.authoredRoot, key);
+      const { bass, authoredBass } = chord;
+      reference = stack.map(note => {
+        // The label spells a slash separately when it names another tone in the stack.
+        const interval = bass && authoredBass && (note.midi - bass.midi) % 12 === 0 && (note.midi - chord.root.midi) % 12 !== 0
+          ? chordSpellingInterval(note, semitones, authoredBass, key)
+          : written;
+        const shown = transposeSpelled(note, interval);
+        return pitch(shown.step, shown.octave, shown.alter);
+      });
+    }
+    const diagnostic = chord && !reference ? `Chord reference outside the profile limits (${event.id})` : change.diagnostic;
+    return { ...change, reference, diagnostic };
+  });
+}
+
 /** One visual stack per change. No synthetic part or note enters the source score. */
-export function referenceLayers(part: Part, changes: Change[]) {
+export function referenceLayers(part: Part, changes: (Change & { reference?: Pitch[] })[], profiled = false, keyAt?: (bar: number) => SpellingKey) {
   const measures = part.measures.map(({ beats }) => ({ beats, notes: new Array<ScoreNote>() }));
   let previous: string | undefined;
-  for (const [i, { bar, beat, notes }] of changes.entries()) {
+  for (const [i, change] of changes.entries()) {
+    const { bar, beat, notes } = change;
+    const stack = profiled ? change.reference : notes?.reference;
     const next = changes[i + 1];
     if (next?.bar === bar && compareFraction(next.beat, beat) === 0) continue;
-    const key = notes?.reference.map(note => [note.step, note.octave, note.alter].join('/')).join();
+    const key = stack?.map(note => [note.step, note.octave, note.alter].join('/')).join();
     if (key === previous) continue;
     previous = key;
     const measure = measures[bar];
     const start = fractionValue(beat);
-    if (!notes || !measure || start >= measure.beats) continue;
+    if (!stack || !measure || start >= measure.beats) continue;
     const last = measure.notes.at(-1);
     if (last) last.duration = Math.min(last.duration, start - last.start);
     measure.notes.push({
       id: `reference-${bar}-${measure.notes.length}`, start, duration: Math.min(1, measure.beats - start),
-      pitches: notes.reference.map(note => ({ ...note, accidental: note.alter < 0 ? 'flat' : note.alter > 0 ? 'sharp' : undefined })),
+      pitches: stack.map(note => ({ ...note, accidental: note.alter < 0 ? 'flat' : note.alter > 0 ? 'sharp' : undefined })),
     });
   }
-  return measures.map(measure => referenceLayer(measure.notes, measure.beats));
+  return measures.map((measure, bar) => {
+    if (keyAt && measure.notes.length) {
+      const entries = measure.notes.flatMap(note => note.pitches.map(pitch => ({ pitch, onset: note.start, key: keyAt(bar) })));
+      accidentalDisplay(entries).forEach((written, index) => {
+        entries[index].pitch.accidental = written ? 'written' : undefined;
+      });
+    }
+    return referenceLayer(measure.notes, measure.beats);
+  });
 }
 
 type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'> & { noteId?: string };

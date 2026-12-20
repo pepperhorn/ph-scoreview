@@ -1,4 +1,5 @@
 import { backingEvents, harmonyVisits, type harmonyChanges } from '../harmony/backing';
+import { isProfile, isRangeLevel } from '../harmony/profiles';
 import { harmonyFor } from '../harmony/source';
 import { playbackDuration, playbackEventsFrom, type BaseTimeline } from '../playback/timeline';
 import type { Part, Score } from '../score';
@@ -22,13 +23,14 @@ export function labelledScore(score: Score, picked: ReadonlySet<string>): Score 
 function requestFor(score: Score, input: unknown, diagnostics: Diagnostic[]): Accompaniment | undefined {
   if (input === undefined) return;
   const request = record(input);
-  const { generate, reference, printReference } = request ?? {};
+  const { generate, reference, printReference, profile, rangeLevel } = request ?? {};
   if (!request || typeof request.staffId !== 'string' || !request.staffId
-    || Object.keys(request).some(key => !['staffId', 'generate', 'reference', 'printReference'].includes(key))
+    || Object.keys(request).some(key => !['staffId', 'generate', 'reference', 'printReference', 'profile', 'rangeLevel'].includes(key))
     || (generate !== undefined && (!Array.isArray(generate)
       || !generate.every((fn): fn is Backing => fn === 'chords' || fn === 'bass')))
     || (reference !== undefined && typeof reference !== 'boolean')
-    || (printReference !== undefined && typeof printReference !== 'boolean')) {
+    || (printReference !== undefined && typeof printReference !== 'boolean')
+    || (profile !== undefined && !isProfile(profile)) || (rangeLevel !== undefined && !isRangeLevel(rangeLevel))) {
     diagnostics.push({ origin: 'generation', target: 'accompaniment', reason: 'Invalid accompaniment request' });
     return;
   }
@@ -36,7 +38,7 @@ function requestFor(score: Score, input: unknown, diagnostics: Diagnostic[]): Ac
     diagnostics.push({ origin: 'generation', target: request.staffId, reason: 'Missing harmony on requested staff' });
     return;
   }
-  return { staffId: request.staffId, generate, reference, printReference };
+  return { staffId: request.staffId, generate, reference, printReference, profile, rangeLevel };
 }
 
 export function readerRoles(score: Score, options: PepperScorePartRoles, session: Session | undefined,
@@ -59,7 +61,7 @@ export function readerRoles(score: Score, options: PepperScorePartRoles, session
   const printReference = result.reference && !!request && (request.printReference ??
     (result.practicing ? result.printReferences : !!request.reference)) && result.print.includes(request.staffId);
   return { ...result, identity, tracks, projected, reference, printReference,
-    diagnostics: [...result.diagnostics, ...diagnostics], staffId: result.harmonyStaffId };
+    diagnostics: [...result.diagnostics, ...diagnostics], staffId: result.harmonyStaffId, profile: result.harmonyStaffId ? request?.profile : undefined, rangeLevel: request?.rangeLevel };
 }
 
 export type ReaderRoles = ReturnType<typeof readerRoles>;

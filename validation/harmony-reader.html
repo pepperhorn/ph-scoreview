@@ -47,13 +47,49 @@
     starts.push(args[0]);
     return start.apply(this, args);
   };
+  const glyphs = element => [...element.querySelectorAll('use')].map(use => use.getAttribute('xlink:href')?.match(/E[0-9A-F]{3}/i)?.[0]?.toUpperCase());
+  function engraving(svg) {
+    return [...svg.querySelectorAll('g.measure')].map(measure => ({
+      labels: [...measure.querySelectorAll('g.harm')].map(harm => harm.textContent.trim().replace(/\s+/g, '')),
+      staves: [...measure.querySelectorAll('g.staff')].map(staff => ({
+        staff: staff.dataset.n, clef: [...staff.querySelectorAll('g.clef')].flatMap(glyphs),
+        key: [...staff.querySelectorAll('g.keySig')].flatMap(glyphs),
+        stacks: [...staff.querySelectorAll('g.chord')].map(group => [...group.querySelectorAll('g.note')].map(note => {
+          const topPath = staff.querySelector(':scope > path')?.getAttribute('d');
+          const top = Number(topPath?.match(/^M\s*-?\d+[, ]+(-?\d+)/)?.[1]);
+          const y = Number(note.querySelector('.notehead use')?.getAttribute('transform')?.match(/translate\([^, ]+[, ]+(-?\d+)/)?.[1]);
+          // PDF SVG omits pitch data attributes. Recover each staff position from the drawn notehead.
+          return [Number.isFinite(y - top) ? y - top : [topPath, note.querySelector('.notehead use')?.getAttribute('transform')], ...[...note.querySelectorAll('g.accid')].flatMap(glyphs)];
+        })),
+        ...(svg.ownerDocument === document ? { notes: [...staff.querySelectorAll('g.note[data-pname]')].map(note => note.dataset.pname + note.dataset.oct) } : {}),
+      })),
+    }));
+  }
+  const keyGroups = svg => [...svg.querySelectorAll('g.measure')].map(measure =>
+    [...measure.querySelectorAll('g.staff')].map(staff => {
+      const signatures = [...staff.querySelectorAll('g.keySig')].filter(sig => sig.querySelector('use'));
+      return {
+        staff: staff.dataset.n,
+        lastInSystem: [...measure.closest('g.system').querySelectorAll('g.measure')].at(-1) === measure,
+        boundary: signatures.filter(sig => !sig.closest('g.layer')).map(glyphs),
+        inline: signatures.filter(sig => sig.closest('g.layer')).map(glyphs),
+      };
+    }));
+  const chunkRenders = [];
+  let chunkedImport = false;
   window.Worker = class extends Worker {
+    postMessage(data, transfer) {
+      if (data.kind === 'render') chunkRenders.push({ budget: data.chunkBudget, pages: data.pages });
+      super.postMessage(data, transfer);
+    }
+
     constructor(...args) {
       super(...args);
       this.addEventListener('message', ({ data }) => {
+        chunkedImport ||= data.value?.chunked === true;
         for (const page of data.value?.pages ?? []) {
           const svg = new DOMParser().parseFromString(page, 'image/svg+xml');
-          pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent });
+          pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent, engraving: engraving(svg), keyGroups: keyGroups(svg) });
         }
       });
     }
@@ -65,7 +101,10 @@
     return db.read({ sha256 });
   }
   window.reader = {
-    render, record, state, mixes, requests, schedules, pages, attacks, starts,
+    render, record, state, chunkRenders,
+    get chunkedImport() { return chunkedImport; },
+    keyGroups: () => keyGroups(document.querySelector('.pepperscore')),
+    engraving: () => engraving(document.querySelector('.pepperscore')), mixes, requests, schedules, pages, attacks, starts,
     get handle() { return ref.current; }, get mix() { return mixes.at(-1); }, get schedule() { return schedules.at(-1); },
     gains: () => gains.map(node => node.gain.value),
     play() {
