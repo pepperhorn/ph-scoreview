@@ -7,7 +7,7 @@
 - **PR:** draft against main
 - **Base commit:** 23998049ff2c6fe83ef40ad38f72ac98f31f507a. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5549
-- **Status:** open
+- **Status:** blocked · waiting for approval of the plan amendment (see Round 2)
 
 ## Goal
 
@@ -62,6 +62,10 @@ GitHub CI covers the full validation suite. Attach screenshots of the narrow scr
 ## Open questions
 
 None blocking.
+
+## Round 2: plan amendment
+
+The proof returned blocked on [#114](https://github.com/pepperhorn/ph-scoreview/pull/114) at 813ccde. The return is accepted. The plan's T9 section now records the result and adds "Screen staff plan", which lets T9 edit packages/pepperscore/src/lib/render.ts for four named points. That replaces "Do not touch" above for render.ts only. The three verovio files stay reserved. Don't start until the lead says the amendment is approved.
 
 ---
 ## Receiver ack
