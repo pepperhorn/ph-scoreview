@@ -24,3 +24,9 @@ Run node validation/component-load.mjs trace and all five pinned negative contro
 ## Receiver ack and return
 
 No open product question for investigation. Commit acknowledgement first. Return separate handoff with scope audit, revisions, commands, proof, uncertainty, limitations and next decision. No delegation.
+
+### Receiver ack — 2026-12-18
+
+I verified the local and remote T5 tip at `30d8008c9149fa49d85b59e982689cb202d6e27e`, read the T5 return and read the ledger, spec, plan and dispatch at `153ec746c6cfbd7bad04a955a2036b28f8b967d9`. The approved plan blob matches. GBrain context came from `projects/scoreflow-music-reader` and `projects/scoreflow-music-reader/component-load-0036`.
+
+I own only validation/component-profile* and these two T6 handoffs. I will profile stock T5 without deferred T2, keeping production, harness, motion and clocks unchanged. I will first analyse saved evidence, author the profiler and run lightweight offline tests. I will return a checkpoint before heavy checks or timed collection unless the lead clears those steps. The later five matched rounds per device and path will measure instrumentation cost, stage overlap, transition and tail behaviour with all attempts retained. I will recommend T3 only with a credible 5% pre-visible saving across fixtures. Motion, metric and any changes to retained state or concurrency remain separate decisions. The eventual draft targets orch/0036-t5-paired-load. No merge or release.
