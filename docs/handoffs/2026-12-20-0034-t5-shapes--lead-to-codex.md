@@ -5,9 +5,9 @@
 - **Ledger:** 0034 · **Spec:** [timed harmony](../specs/0034-timed-harmony.md) (extension contract, "Shapes and frames", "Card verification and missing shapes"), blob b1ae5c107b4b23a3f53a080cd2be2872d8513ad1. It differs from the reviewed blob 089bf697 only in the "What sounds" rule, which the human changed for 0041 · **Plan:** [T5](../plans/0034-timed-harmony.md), approved blob e50888f5657427cebcb3420b684852c315ad21e1
 - **Branch:** orch/0034-t5-shapes · **Worktree:** created by T3
 - **PR:** draft against main
-- **Base commit:** main after #111 merges. Branch from the dispatch commit named in your brief.
+- **Base commit:** c4315f59b3943e97127654f91c139624806196a0. Branch from the dispatch commit named in your brief.
 - **Port (if running a server):** 5545
-- **Status:** prepared, waits for 0041 to merge
+- **Status:** open
 
 ## Goal
 

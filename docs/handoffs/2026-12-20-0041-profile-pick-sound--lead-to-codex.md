@@ -6,7 +6,7 @@
 - **Branch:** orch/0041-profile-pick-sound · **Worktree:** created by T3
 - **PR:** draft against main
 - **Base commit:** a72f118e3dc183964a7a15ab96f74fd48a119ed2. Branch from the dispatch commit named in your brief.
-- **Status:** open
+- **Status:** closed · merged c4315f5
 
 ## Goal
 
