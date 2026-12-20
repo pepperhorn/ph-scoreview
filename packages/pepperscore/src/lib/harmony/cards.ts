@@ -130,15 +130,27 @@ function tier(list: Entry[], override: boolean) {
   };
 }
 
+function readBundle(input: unknown) {
+  try {
+    const bundle = record(input);
+    if (!bundle || bundle.version !== 1 || !text(bundle.songId) || !text(bundle.libraryVersion)
+      || !hex(bundle.generatorHash) || !hex(bundle.sourceHash) || !hex(bundle.cardIndexHash) || !hex(bundle.overridesHash)) return;
+    const approved = entries(bundle.approvedCards), defaults = entries(bundle.songDefaults), overrides = entries(bundle.overrides, true);
+    if (approved && defaults && overrides) return { bundle, approved, defaults, overrides };
+  } catch {
+    // A host can supply a proxy or an array with accessors.
+    return;
+  }
+}
+
 export function cardResolver(input: unknown, identity: PartArrangement, sourceHash?: string) {
-  const bundle = record(input);
   const reject = { revision: input === undefined ? 'missing' : 'rejected', rejected: input !== undefined,
     choose: (): Choice => ({ reason: input === undefined ? 'Missing shape' : 'Rejected shape bundle' }),
     stale: (): Diagnostic[] => [] };
-  if (!bundle || bundle.version !== 1 || !text(bundle.songId) || !text(bundle.libraryVersion)
-    || !hex(bundle.generatorHash) || !hex(bundle.sourceHash) || !hex(bundle.cardIndexHash) || !hex(bundle.overridesHash)) return reject;
-  const approved = entries(bundle.approvedCards), defaults = entries(bundle.songDefaults), overrides = entries(bundle.overrides, true);
-  if (!approved || !defaults || !overrides || bundle.arrangement !== identity.arrangement || bundle.edition !== identity.edition
+  const parsed = readBundle(input);
+  if (!parsed) return reject;
+  const { bundle, approved, defaults, overrides } = parsed;
+  if (bundle.arrangement !== identity.arrangement || bundle.edition !== identity.edition
     || bundle.revision !== identity.revision || bundle.sourceHash !== sourceHash
     || bundle.cardIndexHash !== digest(JSON.stringify(['cards/1', ordered(approved)]))
     || bundle.overridesHash !== digest(JSON.stringify(['overrides/1', ordered(defaults), ordered(overrides)]))) return reject;

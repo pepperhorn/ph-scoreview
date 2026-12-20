@@ -99,6 +99,25 @@ describe('pinned card digests and lookup', () => {
     expect(cardResolver({ ...data, [field]: hash('tampered') }, identity, data.sourceHash).rejected).toBe(true);
   });
 
+  it.each<[string, (data: ShapeBundle) => unknown]>([
+    ['throwing proxy', data => new Proxy(data, { ownKeys() { throw new Error('Unreadable bundle'); } })],
+    ['revoked proxy', data => {
+      const { proxy, revoke } = Proxy.revocable(data, {});
+      revoke();
+      return proxy;
+    }],
+    ['throwing getter', data => ({ ...data, get version() { throw new Error('Unreadable version'); } })],
+    ['throwing list getter', data => ({
+      ...data,
+      approvedCards: Object.defineProperty([...data.approvedCards], 0, { get() { throw new Error('Unreadable card'); } }),
+    })],
+  ])('rejects an unreadable bundle with a %s', (_, unreadable) => {
+    const data = bundle({ approvedCards: [approved] });
+    const resolver = cardResolver(unreadable(data), identity, data.sourceHash);
+    expect(resolver.rejected).toBe(true);
+    expect(resolver.choose(slot, 'c', 0)).toEqual({ reason: 'Rejected shape bundle' });
+  });
+
   it('covers the finger in cardIndexHash independently of the shape and pitch', () => {
     const data = bundle({ approvedCards: [choice('C', corpus.cTop)] });
     expect(notes(select(data))).toEqual([55, 60, 64]);

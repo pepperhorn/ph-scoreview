@@ -532,3 +532,12 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.pepperscore .shape-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+}
