@@ -7,7 +7,7 @@
 
 ## Outcome
 
-Done. Round 1 fixes and local verification passed. Independent review and CI for the updated head are pending.
+Round 2 fixes the reference spelling regression and passes local verification. The new head needs independent review and CI.
 
 ## Goal and scope
 
@@ -19,7 +19,7 @@ Twelve profiles fit the displayed melody by phrase and draw the silent reference
 - With a profile active, a pick on one staff of a grand staff applies to that staff only. As written on a piano-sourced melody gives a treble reference. Choosing Piano gives the bass-clef left-hand reference.
 - `rangeLevel` without `profile` does nothing. With a profile, the level falls back to the reader setting and then intermediate.
 - The ukulele profile ignores a custom four-string tuning and uses fixed G4–C4–E4–A4 courses. The profile uses the existing phrase fitter and has no saved instrument value.
-- Select the stack at concert pitch. Spell the written chord as a unit using its root in the key the melody shows. An impossible stack reports the source event through `onMixChange` when the screen or print requests a reference. Its chord label and backing continue.
+- Select the stack at concert pitch. Move its interval letters with the displayed label's root. Use the authored spelling when the melody staff keeps its spelling, and the resolved key when it respells. An in-stack slash tone takes its spelling from the label's bass. An impossible stack reports the source event through `onMixChange` when the screen or print requests a reference. Its chord label and backing continue.
 
 ## Proof of done
 
@@ -89,7 +89,7 @@ Timing attempts used the repository budgets.
 
 | Finding | Failure on reviewed code | Result on `f9253f91ed56b7a599cb6f014988cda45d05197b` |
 | --- | --- | --- |
-| Enharmonic reference | Concert B on alto drew G♯–B♯–D♯. Concert F♯ on trumpet and C +6 on alto failed their fixed reference-letter assertions. The concert E♭ control passed. | The stack follows the same root spelling as the chord label in the resolved written key. The tests cover A♭/B♭ on alto and trumpet, E♭/F on alto, and the F/B♭ flat-side control. The accidentals, staff positions, slash labels and exported PDF agree. Playback schedules match the omitted-profile runs. |
+| Enharmonic reference | Concert B on alto drew G♯–B♯–D♯. Concert F♯ on trumpet and C +6 on alto failed their fixed reference-letter assertions. The concert E♭ control passed. | The moved staves use the resolved written key for their reference stacks. The tests cover A♭/B♭ on alto and trumpet, E♭/F on alto, and the F/B♭ flat-side control. The accidentals, staff positions, slash labels and exported PDF agree. Playback schedules match the omitted-profile runs. |
 | Key change inside the reference bar | At the second bar in F → D → E♭, the reference drew an inline four-sharp trumpet signature and an inline two-sharp piano signature. | The reference key goes in the between-measure score definition. Trumpet shows G → E → F and piano LH shows F → D → E♭ with one signature for the new key and no inline signature. Verified on screen, through forced chunk boundaries and in exported PDFs, including guitar TAB Both and TAB with its notation staff hidden. The unit test also hides the anchor without a TAB replacement and verifies the remaining definition. |
 | Second staff in minimal chrome | In a profiled grand staff the Trumpet button reported `aria-pressed=false` because the picker targeted the upper staff. | The visible profiled staff represents its source part in the compact picker. Choosing Trombone on the second staff changes its reference, clef and label and leaves the recorded schedule equal. |
 | Diagnostic visibility | A piano C(add9) reference diagnostic appeared with the reference turned off. | Selection runs only for an effective screen or print reference. The test covers screen, print-only, practice print with a hidden melody, and removal. Sounding events stay equal. |
@@ -106,5 +106,36 @@ All five original controls ran again in a disposable `f9253f9` archive. Each exi
 The `orch-deslop` pass tightened the review prose. The handoff and PR comment use the tested code above. Scope, whitespace and handoff links passed after the prose edit.
 
 The requested suites passed on their first round 1 attempt. The 30-part PDF fixture took 12,546 ms to export three pages, with a 163 ms maximum timer gap against the 500 ms budget. Local logs use `/tmp/ps-t4-r1-verify-*.log`, `/tmp/ps-t4-r1-build.log`, `/tmp/ps-t4-r1-red-*.log` and `/tmp/ps-t4-r1-controls.log`.
+
+## Round 2 spelling and proof
+
+[Round 2 review](https://github.com/pepperhorn/ph-scoreview/pull/110#pullrequestreview-6427939160) identified a regression on `bfd755f728587f63a33c58e0a52976cfeae2dda5`. The reference respelled every root from the key. The melody and label retain authored spellings when the staff has no pitch move or key flip. The reference now shares the engraving pass's decision and key plan. It moves the chord's letters with the displayed root and spells an in-stack slash bass as shown in the label. The selected MIDI pitches and sounding schedule match the baseline.
+
+The candidate was `90b3a4ad79ff453bda66dc21224eb10b30fe68cd`. Checks ran on Linux WSL2, Node 26.12.0 and npm 11.20.0. Browser checks used Playwright 1.63.0 and Chromium 153.0.8010.12. The screen and exported PDF fixture used the full reader at 1280 × 820.
+
+| Check | Reviewed head | Candidate |
+| --- | --- | --- |
+| [Fixed spellings](../../packages/pepperscore/src/lib/harmony/reference-spelling.test.ts) | Fail · Nine fixed assertions failed. E♭ in G showed D♯–F𝄪–A♯, F♯dim7 in E♭ became a G♭ stack, and the E7/A♭ label had a G♯ in the stack. The F control for a B♭-written source passed. | Pass · E♭ and B♭7 on piano and flute, F♯dim7, trumpet from a B♭-written source, trumpet and alto concert views, and the E7/A♭ slash. |
+| Root, slash and MIDI sweep | Fail · 513 mismatches in 25,920 comparisons. | Pass · 25,920 comparisons, zero mismatches, Vitest sweep 1.47 s. Covers 30 major and minor signatures, three source bases, four profiles, written and concert requests and six chord cases per view. Transposition covers 0, +1, +6 and −2, with flips at 0 and +6. Expected root and slash names come from the MEI spelling pass's label. |
+| [Piano E♭ in G on screen and in the PDF](../../validation/harmony-reader.mjs) | Fail · The screen showed D3–F3–A3 letter positions under E♭. A separate export-only check in an archive found those same wrong positions with sharp, double-sharp and sharp glyphs. | Pass · The screen shows E♭3–G3–B♭3. The exported PDF matches its positions and accidentals and passes the export-only check for those bass-clef positions and the two flats. The playback schedule matches the run without a profile. |
+| Unit suites | Covered by the red spelling checks above. | Pass · 22 tests across spelling, selector and reference engraving. |
+| Check, build and manifest | Not run in this round. | Pass · All three workspaces type-check, the demo builds, and the manifest verifies 128 local packs and 16 icons. |
+| Browser suites | Not run in full in this round. | Pass · Harmony, API, transpose, instrument switch, TAB and Chromium PDF each exited 0 on the first attempt. Harmony also passed the round 1 spelling and projection cases. |
+| Public declarations and strict typed host | Dispatch baseline `ed7eced1ac077b0922c3395b8c26e25a57f46bbc`. | Pass · The `t4` allowlist above is exact across 394 reachable declarations. The strict typed host compiles. |
+| Omitted-profile parity | Dispatch baseline `ed7eced1ac077b0922c3395b8c26e25a57f46bbc`. | Pass · Screen and PDF engraving, extracted PDF text, schedule, mixer state and saved parts are byte-identical. SHA-256 `306dceaff807383dc7f4d298d74dd889e6d3919ca07d4bd20ef3791cc0234897`. |
+
+The five original controls ran in a disposable archive of `90b3a4a` in the same environment. Each fault exited 1 at its expected assertion. Each restored check exited 0 on its first attempt.
+
+| Fault | Failure | Restored pass |
+| --- | --- | --- |
+| Prefer inversion | 64, 67, 72 replaced the feasible root stack. | 60, 64, 67. |
+| Skip movement | 44, 48, 52 replaced the nearer stack after F7. | 56, 60, 64. |
+| Raise beginner piano LH ceiling | 55, 59, 62 exceeded the approved ceiling. | 50, 55, 59. |
+| Remove span guard | C(add9) drew 48, 52, 55, 62. | No reference stack. |
+| Force treble clef | Piano LH drew E050 in place of E062. | The screen and exported PDF drew E062. |
+
+Every timed suite passed on its first attempt. The Chromium PDF run started at load 2.63. The 30-part fixture exported three pages in 11,427 ms with a 206 ms maximum timer gap against the 500 ms budget. Local logs use `/tmp/ps-t4-r2-verify-*.log`, `/tmp/ps-t4-r2-red-*.log`, `/tmp/ps-t4-r2-pdf-fixed-*.log`, `/tmp/ps-t4-r2-declarations.log`, `/tmp/ps-t4-r2-parity.log` and `/tmp/ps-t4-r2-controls.log`.
+
+The `orch-deslop` pass scoped the round 1 spelling claim to moved staves and tightened the handoff and PR comment. The tests cover code at `90b3a4a`. Scope, whitespace and handoff links passed after the prose edit.
 
 GBrain project context: `projects/scoreflow-music-reader/timed-harmony-0034`.
