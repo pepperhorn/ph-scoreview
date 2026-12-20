@@ -85,7 +85,7 @@ Release the fields with the task that implements them, so the reader never accep
 
 ### Profiles and teaching ranges
 
-- The host maps immutable CRF instrument IDs to a profile. An omitted `profile` keeps T3 behaviour exactly. An unknown profile or level is diagnosed and treated as omitted, with the rest of the accompaniment intact.
+- The host maps immutable CRF instrument IDs to a profile. An omitted `profile` keeps T3 behaviour exactly. An unknown profile or level makes the accompaniment request invalid. It is rejected as a unit with a diagnostic, as T3 already does for any invalid field.
 - Level is `accompaniment.rangeLevel`, otherwise the reader's level, otherwise intermediate.
 - Ten profiles use the existing sounding ranges, clefs and transpositions of the matching instrument. Two have their own inclusive limits, in sounding pitch.
 
@@ -97,13 +97,16 @@ Release the fields with the task that implements them, so the reader never accep
 - Ukulele strings stay in G4 C4 E4 A4 order (67, 60, 64, 69). It adds no GM voice, `InstrumentId`, `SwitchInstrumentId`, editor choice or saved value.
 - A piano left-hand stack spans at most an octave (12 semitones). The limits place the silent bass-clef reference only. They never rewrite an authored left hand, its rhythms, or the sounding piano and bass registers. The right-hand melody keeps the existing piano range.
 - Melody limits never constrain an approved fretted shape. A stack that can't fit is flagged with its event and left out of the reference, with its chord label and backing unchanged.
+- Build candidates from the chord tones T3 already derives. Added 9ths, 11ths and 13ths keep their compound interval above the root and are never folded into the octave or dropped. An inversion moves the lowest tone above the rest, as T3 does. Reject a candidate that leaves the limits or, for the piano left hand, spans more than an octave. Flag the chord only when no candidate remains.
+- The profile takes the place of the host's existing instrument setting for the bound melody staff, with the existing precedence between host settings and reader picks. Nothing new is saved. The reference, its clef and key, the chord labels and slash spelling all follow that staff's resolved instrument and pitch view, so they can't disagree. All come from one concert event, transposed once. Piano is the exception on clef: its melody stays treble and its reference is bass clef.
+- TAB eligibility comes from the profile table. It doesn't promise a fingering for every pitch in range. Pitches beyond an existing chart or fret limit keep today's behaviour.
 
 ### Shapes and frames
 
 - Default chord voice is piano. A card face must be chosen explicitly for fretted backing. `guitar` means the verified introductory six-string choice.
 - Validate song, edition, revision, hashes and library version against the pinned source. Match exact spelling, including slash, key, capo, face and tuning. A changed key or capo needs a new lookup. Resolve a source-event and performed-occurrence override before a song default, before an approved card.
 - Number strings from 1 at the treble edge and store them in playing order. Frets are absolute from the capo, zero is open and null is muted. Validate positions, fingers, barres, base fret and realised pitch hash. Reject stale or conflicting entries. Keep the chord text and report missing shapes visibly and to the host.
-- One resolved record drives pitches, TAB and frame. F/C on the top-three face keeps its label and uses G–B–E frets 2–1–1 (A–C–F) with an independent C bass. There is no general slash stripping.
+- One resolved record drives pitches, TAB and frame. For the approved F/C override, the F top-three card keeps the F/C label and uses G–B–E frets 2–1–1 (A–C–F) with an independent C bass. There is no general slash stripping.
 - Frame mode defaults to off. Strip uses first-use order, above-chords anchors at changes, and both reserves space for both before pagination. Give accessible fingering descriptions on screen and keep the print layout. Changing frames never retriggers audio.
 
 ## Acceptance criteria
