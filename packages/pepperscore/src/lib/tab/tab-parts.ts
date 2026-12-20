@@ -184,8 +184,8 @@ export function planTab(score: Score, staffOf: Map<string, string>, view: TabVie
   }
   let chords = options.chords;
   if (chords) {
-    const source = staffOf.get(chords.sourcePartId);
-    const partner = plan.importedFor.get(chords.sourcePartId);
+    const source = staffOf.get(chords.melodyId);
+    const partner = plan.importedFor.get(chords.melodyId);
     const cloned = source && generate.includes(source);
     const after = partner ? staffOf.get(partner.id) : cloned ? tabStaffNumber(source) : undefined;
     if (after) chords = { ...chords, after };

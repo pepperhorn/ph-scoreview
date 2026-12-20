@@ -6,7 +6,7 @@ import type { Score } from '../score';
 import type { cardPlayback } from './backing';
 
 export type ChordsTab = {
-  sourcePartId: string;
+  melodyId: string;
   lines: number;
   measures: { layer: string; labels: { id: string; lines: string[] }[] }[];
 };
@@ -86,11 +86,12 @@ function tabMeasure(places: Place[], length: Fraction, bar: number): ChordsTab['
     const maximum = fraction(variants.size);
     const span = compareFraction(available, maximum) > 0 ? maximum : available;
     const duration = fraction(span.n, span.d * variants.size);
+    const rhythm = variants.size === 1 ? '<tabDurSym/>' : '';
     for (const [variantIndex, { shape, passes: passNumbers }] of [...variants.values()].entries()) {
       const id = `ps-chords-tab-${bar}-${index}-${variantIndex}`;
       const xmlId = ` xml:id="${id}"`;
       const notes = shape.frets.map(([course, fret]) => `<note tab.course="${course}" tab.fret="${fret}"/>`).join('');
-      parts.push(notes ? timed(duration, dur => `<tabGrp${xmlId} dur="${dur}"><tabDurSym/>${notes}</tabGrp>`)
+      parts.push(notes ? timed(duration, dur => `<tabGrp${xmlId} dur="${dur}">${rhythm}${notes}</tabGrp>`)
         : space(duration, xmlId));
       if (variants.size > 1) {
         const lines = passNumbers.length === 1 ? ['Pass ' + passNumbers[0]] : ['Passes'];
@@ -110,7 +111,7 @@ function tabMeasure(places: Place[], length: Fraction, bar: number): ChordsTab['
   return { layer: parts.join(''), labels };
 }
 
-export function chordTabFor(score: Score, timeline: BaseTimeline, cards: Resolution, face: CardFace, sourcePartId: string): ChordsTab {
+export function chordTabFor(score: Score, timeline: BaseTimeline, cards: Resolution, face: CardFace, melodyId: string): ChordsTab {
   const { measures, lengths } = performedPlaces(score, timeline, cards);
-  return { sourcePartId, lines: face === 'ukulele' ? 4 : 6, measures: measures.map((places, bar) => tabMeasure(places, lengths[bar], bar)) };
+  return { melodyId, lines: face === 'ukulele' ? 4 : 6, measures: measures.map((places, bar) => tabMeasure(places, lengths[bar], bar)) };
 }
