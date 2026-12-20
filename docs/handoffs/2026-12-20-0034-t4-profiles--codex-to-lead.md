@@ -2,12 +2,12 @@
 
 - 2026-12-20 · Return · [Dispatch and acknowledgement](2026-12-20-0034-t4-profiles--lead-to-codex.md)
 - [Plan T4](../plans/0034-timed-harmony.md) · [Timed harmony spec](../specs/0034-timed-harmony.md#accompaniment-extension-contract) · [Part Roles](../specs/0034-part-roles.md)
-- Branch `orch/0034-t4-profiles` · Worktree `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-8f9104b9-501a8827e27305ed` · [Draft branch against main](https://github.com/pepperhorn/ph-scoreview/compare/main...orch/0034-t4-profiles)
-- Dispatch `ed7eced1ac077b0922c3395b8c26e25a57f46bbc` · Ack `68755cd` · Implementation `6cfabf3c38281eb473da9bc8e5379b739a5b1d74` · Full validation and parity candidate `0d4b9ed9353940a5674bea7dff6bd30fd600c98d`
+- Branch `orch/0034-t4-profiles` · Worktree `/home/shaun/.t3/worktrees/ph-vexflow-view/t3-8f9104b9-501a8827e27305ed` · [Draft PR #110](https://github.com/pepperhorn/ph-scoreview/pull/110)
+- Dispatch `ed7eced1ac077b0922c3395b8c26e25a57f46bbc` · Ack `68755cd` · Round 1 implementation `f9253f91ed56b7a599cb6f014988cda45d05197b` · Initial full-validation candidate `0d4b9ed9353940a5674bea7dff6bd30fd600c98d`
 
 ## Outcome
 
-Partial. The T4 acceptance checks passed. The local validation run remains incomplete at the editor browser redraw budget.
+Done. Round 1 fixes and local verification passed. Independent review and CI for the updated head are pending.
 
 ## Goal and scope
 
@@ -15,9 +15,11 @@ Twelve profiles fit the displayed melody by phrase and draw the silent reference
 
 ## Decisions for merge review
 
-- The host owns cross-session profile preferences. A load uses the current profile even when a saved switch exists. A pick on the melody staff, including **As written**, overrides the profile for the session. Profile or document changes and arrangement, edition or revision changes clear that pick. Removing the profile restores the saved notation switch. The existing saved/host switch drives melody playback throughout.
-- The profile level uses the accompaniment value, then the reader setting, then intermediate. The selector uses concert tones. The display applies the written transposition once. An out-of-range reference reports the source event through `onMixChange`. The chord label and backing continue.
-- Ukulele uses fixed G4–C4–E4–A4 courses for this profile, including with a different stored four-string tuning. The profile uses the existing phrase fitter and has no saved instrument value. The public contract requires human approval before merge.
+- The host owns cross-session profile preferences. Reload uses the current profile even when a saved switch exists. A notation pick on the profiled melody overrides the profile for the session and changes notation only. Without a profile the instrument pick changes sound too. Profile or document changes and arrangement, edition or revision changes clear the session pick. Removing the profile restores the saved notation switch.
+- With a profile active, a pick on one staff of a grand staff applies to that staff only. As written on a piano-sourced melody gives a treble reference. Choosing Piano gives the bass-clef left-hand reference.
+- `rangeLevel` without `profile` does nothing. With a profile, the level falls back to the reader setting and then intermediate.
+- The ukulele profile ignores a custom four-string tuning and uses fixed G4–C4–E4–A4 courses. The profile uses the existing phrase fitter and has no saved instrument value.
+- Select the stack at concert pitch. Spell the written chord as a unit using its root in the key the melody shows. An impossible stack reports the source event through `onMixChange` when the screen or print requests a reference. Its chord label and backing continue.
 
 ## Proof of done
 
@@ -53,9 +55,9 @@ The sibling regression failed on the archived `d9bedd3` implementation when As w
 
 Declaration baseline `ed7eced1ac077b0922c3395b8c26e25a57f46bbc`. The cumulative allowlist is root export `AccompanimentProfile` (the twelve profile names), optional `Accompaniment.profile?: AccompanimentProfile` and optional `Accompaniment.rangeLevel?: RangeLevel`. Generated the dispatch declarations with the package's `tsconfig.build.json` and compared them with the candidate build using [harmony-declarations.mjs](../../validation/harmony-declarations.mjs). Compiled [harmony-contract.ts](../../validation/harmony-contract.ts) as a strict TypeScript consumer against the candidate build.
 
-## Verification and open items
+## Initial verification
 
-`npm ci` and Chromium install passed. Root check, build and manifest passed on `0d4b9ed`. The full validation command passed through the reader and editor unit suites (780 and 295 tests) and stopped at the editor browser redraw check. The resumed run and isolated retries covered 30 of its 31 suites on that commit. The strict editor browser check remains open.
+`npm ci` and Chromium install passed. Root check, build and manifest passed on `0d4b9ed`. The full validation command passed through the reader and editor unit suites (780 and 295 tests) and stopped at the editor browser redraw check. The resumed run and isolated retries covered 30 of its 31 suites on that commit. All three CI jobs passed on reviewed head `2f74193ef80326a538fd73b7bc9f57efdebaf0cb`. Chromium ran full validation and closed the local editor redraw gap for that head. [Round 1 review](https://github.com/pepperhorn/ph-scoreview/pull/110#pullrequestreview-6427698447).
 
 The cleanup fixed a sibling-staff pick that could erase the profiled melody’s saved switch. On `6cfabf3`, root check, build, manifest, API, instrument switch, declaration comparison, the strict typed host, and all four focused reader checks passed. The focused reader checks included downloaded PDFs.
 
@@ -81,6 +83,28 @@ Timing attempts used the repository budgets.
 | Harmony | Isolated retry on `6cfabf3`, start load 25.59 | Pass · Exit 0. The two visible toggles occurred at 2.37 and 3.47 s. All four T4 browser checks passed. |
 | Editor browser | `6cfabf3` | Not run · Both isolated retries on the earlier candidate missed the budget. The host load rose again during the final harmony rerun. |
 
-Independent review and the human's approval of the API and merge are pending.
+## Round 1 changes and proof
 
-GBrain context came from `projects/scoreflow-music-reader/timed-harmony-0034`.
+[Round 1 review](https://github.com/pepperhorn/ph-scoreview/pull/110#pullrequestreview-6427698447) covered `2f74193ef80326a538fd73b7bc9f57efdebaf0cb`. This round accepts all four findings. The fixed-value browser assertions ran on Chromium 153 on Linux WSL2. [Reader tests](../../validation/harmony-reader.mjs).
+
+| Finding | Failure on reviewed code | Result on `f9253f91ed56b7a599cb6f014988cda45d05197b` |
+| --- | --- | --- |
+| Enharmonic reference | Concert B on alto drew G♯–B♯–D♯. Concert F♯ on trumpet and C +6 on alto failed their fixed reference-letter assertions. The concert E♭ control passed. | The stack follows the same root spelling as the chord label in the resolved written key. The tests cover A♭/B♭ on alto and trumpet, E♭/F on alto, and the F/B♭ flat-side control. The accidentals, staff positions, slash labels and exported PDF agree. Playback schedules match the omitted-profile runs. |
+| Key change inside the reference bar | At the second bar in F → D → E♭, the reference drew an inline four-sharp trumpet signature and an inline two-sharp piano signature. | The reference key goes in the between-measure score definition. Trumpet shows G → E → F and piano LH shows F → D → E♭ with one signature for the new key and no inline signature. Verified on screen, through forced chunk boundaries and in exported PDFs, including guitar TAB Both and TAB with its notation staff hidden. The unit test also hides the anchor without a TAB replacement and verifies the remaining definition. |
+| Second staff in minimal chrome | In a profiled grand staff the Trumpet button reported `aria-pressed=false` because the picker targeted the upper staff. | The visible profiled staff represents its source part in the compact picker. Choosing Trombone on the second staff changes its reference, clef and label and leaves the recorded schedule equal. |
+| Diagnostic visibility | A piano C(add9) reference diagnostic appeared with the reference turned off. | Selection runs only for an effective screen or print reference. The test covers screen, print-only, practice print with a hidden melody, and removal. Sounding events stay equal. |
+| Declaration gate | The old script required the base to lack `AccompanimentProfile`. | The allowlist is task data. `t4` verifies exactly the three additions against `ed7eced1`. `none` compares with the already-T4 reviewed build. The script carries usage instructions. |
+
+The position of the reference in TAB Both is deferred.
+
+Root `npm run check`, `npm run build`, `npm run test:manifest`, `npm run test:harmony`, `npm run test:api`, `npm run test:instrument-switch`, `npm run test:tab`, `npm run test:transpose` and `npm run test:pdf` exited 0. The selector and reference-boundary unit suites passed 11 tests. Both declaration comparisons and the strict typed host passed. An injected optional `Accompaniment.future` member failed the declaration comparison.
+
+The omitted-profile fixture produced identical JSON against dispatch `ed7eced1`, covering downloadable PDF text and engraving, screen engraving, playback schedule, mixer state and saved parts. SHA-256 `306dceaff807383dc7f4d298d74dd889e6d3919ca07d4bd20ef3791cc0234897`.
+
+All five original controls ran again in a disposable `f9253f9` archive. Each exited 1 on its intended assertion, then 0 after restoration. The selectors reproduced the values in the earlier table. The clef control drew E050 in place of E062 and the restored screen and PDF checks passed.
+
+The `orch-deslop` pass tightened the review prose. The handoff and PR comment use the tested code above. Scope, whitespace and handoff links passed after the prose edit.
+
+The requested suites passed on their first round 1 attempt. The 30-part PDF fixture took 12,546 ms to export three pages, with a 163 ms maximum timer gap against the 500 ms budget. Local logs use `/tmp/ps-t4-r1-verify-*.log`, `/tmp/ps-t4-r1-build.log`, `/tmp/ps-t4-r1-red-*.log` and `/tmp/ps-t4-r1-controls.log`.
+
+GBrain project context: `projects/scoreflow-music-reader/timed-harmony-0034`.
