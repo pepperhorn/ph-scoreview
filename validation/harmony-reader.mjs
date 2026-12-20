@@ -1101,7 +1101,7 @@ export async function checkUnreadableCardBundle(browser, port) {
     // React's development profiler inspects props outside the reader.
     console.timeStamp = undefined;
   });
-  console.log('An unreadable bundle is rejected and native melody playback continues.');
+  console.log('An unreadable bundle is rejected and the native player starts the melody.');
 }
 
 export async function checkCardStatusRegion(browser, port) {
