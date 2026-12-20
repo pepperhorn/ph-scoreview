@@ -10,7 +10,7 @@
 
 import { clefElement, keySigTag, staffKeyAt, type SpellingSpec } from './mei-spelling';
 import type { TabSpec } from './mei-tab';
-import { CHORD_MARKER_SIZE } from '../harmony/chord-tab';
+import { CHORD_FALLBACK_SIZE, CHORD_MARKER_SIZE } from '../harmony/chord-tab';
 
 /** A start tag, end tag or self-closing tag; comments, processing instructions, CDATA and DOCTYPE match without a name. */
 const TAG = /<(?:!--[\s\S]*?--|\?[\s\S]*?\?|!\[CDATA\[[\s\S]*?\]\]|!DOCTYPE[^>]*|(\/?)([A-Za-z_][\w.:-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*(\/?))>/g;
@@ -204,7 +204,7 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   let referenceDefined = false, referenceDrawn = false;
   let chordsDefined = false, chordsDrawn = false;
   const chordsDef = chords
-    ? `<staffDef n="${chords.staff}" lines="${chords.lines}" notationtype="tab.guitar" keysig="0"><label>Chords</label><clef shape="TAB" line="${chords.lines - 1}"/></staffDef>`
+    ? `<staffDef n="${chords.staff}" lines="${chords.lines}" notationtype="tab.guitar" keysig="0"><label><rend fontsize="45%">Chords</rend></label><clef shape="TAB" line="${chords.lines - 1}"/></staffDef>`
     : '';
   const appendChordsDef = (insideGroup: boolean) => {
     if (!chords || chordsDefined) return;
@@ -275,15 +275,16 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       if (name === 'measure') {
         appendReference();
         appendChords();
-        if (chords) for (const { id, lines, spaces } of chordMeasure()?.groups ?? []) {
+        if (chords) for (const { id, lines, spacerSize } of chordMeasure()?.groups ?? []) {
           const target = `staff="${chords.staff}" startid="#${id}" place="above"`;
           if (lines.length) {
-            const text = lines.map(line => `<rend fontsize="${CHORD_MARKER_SIZE}%">${line}</rend>`).join('<lb/>');
+            const text = lines.map((line, index) =>
+              `<rend fontsize="${index ? CHORD_FALLBACK_SIZE : CHORD_MARKER_SIZE}%">${line}</rend>`).join('<lb/>');
             // The outer size sets line spacing, leaving room for Poppins' ascent and descent.
             out.push(`<dir xml:id="${id}-label" ${target} vgrp="200"><rend fontsize="100%" halign="center">${text}</rend></dir>`);
           }
           // Harmony reserves horizontal space in Verovio's natural layout, including for a fretless alternative.
-          out.push(`<harm xml:id="${id}-spacing" ${target} color="transparent"><rend halign="center">${' '.repeat(spaces)}</rend></harm>`);
+          out.push(`<harm xml:id="${id}-spacing" ${target} color="transparent"><rend halign="center" fontsize="${spacerSize}%">  </rend></harm>`);
         }
       }
       open.pop();

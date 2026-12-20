@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readerPage } from './harmony-reader.mjs';
 import { choice, corpus } from './fixtures/harmony/card-vectors.mjs';
-import { alternatives, denseScore, ensembleScore, hiddenHarmonyScore, importedTabScore, longScore, repeatScore, restoreScore, rolesForTab, slashScore, vectorScore } from './fixtures/harmony/chord-tab.mjs';
+import { alternatives, denseScore, ensembleScore, hiddenHarmonyScore, importedTabScore, longScore, quarterSong, repeatScore, restoreScore, rolesForTab, slashScore, vectorScore } from './fixtures/harmony/chord-tab.mjs';
 
 const first = [[4, 0], [3, 0], [2, 0], [1, 3]];
 const second = [[4, 2], [3, 4], [2, 1], [1, 7]];
@@ -16,11 +16,17 @@ const waitForTab = page => page.waitForFunction(() => !document.querySelector('.
 const track = page => page.evaluate(() => reader.mix?.tracks.find(track => track.id === 'backing:chords'));
 const selectGroups = content => content.map(({ groups, passes }) => ({ groups, passes }));
 
-async function printTab(page, name) {
+async function printTab(page, name, bars, measureStaves = false) {
   const button = page.getByRole('button', { name: 'Export PDF' });
   if (!await button.isVisible()) await page.getByRole('button', { name: 'More controls' }).click();
   await button.click();
-  await page.getByText(/will have fewer than/).waitFor();
+  if (bars !== undefined) {
+    const input = page.locator('.pdf-bars');
+    await input.fill(String(bars));
+    await input.blur();
+  }
+  await page.waitForFunction(() => !document.querySelector('.pdf-fit')?.textContent.includes('Checking fit'));
+  assert.match(await page.locator('.pdf-fit').innerText(), /will have fewer than/);
   const start = await page.evaluate(() => reader.tabPages.length);
   const fit = await page.evaluate(() => reader.tabFits.at(-1));
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.pdf-save').click()]);
@@ -28,6 +34,7 @@ async function printTab(page, name) {
   const path = await download.path();
   const text = execFileSync('pdftotext', ['-layout', path, '-'], { encoding: 'utf8', stdio: 'pipe' });
   const content = await page.evaluate(start => reader.tabPages.slice(start).flat(), start);
+  const systems = await page.evaluate(start => reader.tabSystems.slice(start).flat(), start);
   if (output && name) {
     await download.saveAs(join(output, name + '.pdf'));
     execFileSync('pdftoppm', ['-png', '-f', '1', '-l', '1', '-singlefile', path, join(output, name + '-print')], { stdio: 'pipe' });
@@ -35,7 +42,108 @@ async function printTab(page, name) {
   const bbox = execFileSync('pdftotext', ['-bbox-layout', path, '-'], { encoding: 'utf8', stdio: 'pipe' });
   const words = [...bbox.matchAll(/<word xMin="([^"]+)" yMin="([^"]+)" xMax="([^"]+)" yMax="([^"]+)">([^<]+)<\/word>/g)]
     .map(([, left, top, right, bottom, word]) => ({ left: +left, top: +top, right: +right, bottom: +bottom, word }));
-  return { content, text, fit, words };
+  return { content, text, fit, words, systems, staves: measureStaves ? rasterStaves(path) : [] };
+}
+
+function rasterStaves(path) {
+  const raster = execFileSync('pdftoppm', ['-gray', '-r', '144', '-f', '1', '-l', '1', '-singlefile', path],
+    { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4 * 1024 * 1024 });
+  const header = /^P5\s+(\d+)\s+(\d+)\s+255\n/.exec(raster.toString('ascii', 0, 64));
+  assert.ok(header);
+  const width = Number(header[1]), height = Number(header[2]);
+  const lines = [];
+  for (let y = 0; y < height; y++) {
+    let start = -1;
+    let left = width, right = -1;
+    const row = header[0].length + y * width;
+    for (let x = 0; x <= width; x++) {
+      if (x < width && raster[row + x] < 135) { if (start < 0) start = x; continue; }
+      if (start >= 0 && x - start > width / 5) {
+        left = Math.min(left, start);
+        right = Math.max(right, x - 1);
+      }
+      start = -1;
+    }
+    if (right < 0) continue;
+    const previous = lines.at(-1);
+    if (previous?.y === y - 1) {
+      previous.y = y;
+      previous.left = Math.min(previous.left, left);
+      previous.right = Math.max(previous.right, right);
+    } else lines.push({ y, left, right });
+  }
+  const staves = [];
+  for (const line of lines) {
+    const staff = staves.at(-1);
+    if (!staff || line.y - staff.at(-1).y > 13) staves.push([line]);
+    else staff.push(line);
+  }
+  return staves.map(staff => ({
+    lines: staff.length, left: Math.min(...staff.map(line => line.left)), right: Math.max(...staff.map(line => line.right)),
+    height: staff.at(-1).y - staff[0].y,
+  }));
+}
+
+const melodyLines = page => page.evaluate(() => [...document.querySelectorAll('.score-system')].map(system => {
+  const paths = [...system.querySelectorAll('g.staff[data-n="1"] > path')].map(path => path.getBoundingClientRect());
+  return {
+    bars: [...system.querySelectorAll('g.measure')].map(measure => measure.id),
+    height: Math.max(...paths.map(p => p.top)) - Math.min(...paths.map(p => p.top)),
+    left: Math.min(...paths.map(p => p.left)), right: Math.max(...paths.map(p => p.right)),
+  };
+}));
+
+async function lineLayout(browser, port, focus) {
+  for (const width of focus === 'pdf-lines' ? [1280] : [390, 1280]) {
+    for (const repeat of [false, true]) {
+      const data = quarterSong(repeat);
+      const role = (visible, print) => rolesForTab(data.xml, { ...data, face: 'ukulele', visible, print });
+      const props = { musicXml: data.xml, viewport: { width, height: 820 }, partRoles: role(false, false) };
+      await readerPage(browser, port, props, async page => {
+        const hidden = await melodyLines(page);
+        const name = (repeat ? 'repeat-song-' : 'song-') + width;
+        if (output && focus !== 'pdf-lines') await page.screenshot({ path: join(output, name + '-hidden.png'), fullPage: true });
+        const hiddenPdf = width === 1280 && focus !== 'screen-lines' && await printTab(page, name + '-hidden', 3, true);
+        await updateRoles(page, role(true, false));
+        await waitForTab(page);
+        const visible = await melodyLines(page);
+        console.log(name, 'stave px', visible.map(line => line.height.toFixed(1)).join(', '), 'paired hidden', hidden[0].height.toFixed(1));
+        if (focus !== 'pdf-lines') {
+          assert.deepEqual(visible.map(line => line.bars), hidden.map(line => line.bars), 'screen retains the written bars on each line');
+          assert.ok(Math.max(...visible.map(line => line.height)) - Math.min(...visible.map(line => line.height)) <= 1, 'one screen stave height');
+          for (const [index, line] of visible.entries()) {
+            assert.ok(line.height >= .85 * hidden[index].height, 'stave height retains at least 85% of the paired hidden height');
+            assert.ok(Math.abs(line.right - hidden[index].right) <= 2, JSON.stringify({ name, index, actual: line, hidden: hidden[index] }) + ' screen staff endpoint');
+            if (index) assert.ok(Math.abs(line.left - hidden[index].left) <= 2, 'later screen staff left endpoint');
+          }
+          const { label, controls } = await page.evaluate(() => ({
+            label: [...document.querySelectorAll('.score-system:first-child g.label text')]
+              .find(text => text.textContent.trim() === 'Chords')?.getBoundingClientRect().right,
+            controls: Math.max(...[...document.querySelectorAll('.part-control button, .part-control .part-name')]
+              .map(node => node.getBoundingClientRect().right)),
+          }));
+          assert.ok(visible[0].left > label && visible[0].left > controls, 'first staff clears the label and controls');
+          if (output) await page.screenshot({ path: join(output, name + '-on.png'), fullPage: true });
+        }
+        if (hiddenPdf) {
+          await updateRoles(page, role(true, true));
+          await page.waitForFunction(() => reader.mix?.tracks.find(track => track.id === 'backing:chords')?.print);
+          const printed = await printTab(page, name + '-on', 3, true);
+          assert.deepEqual(hiddenPdf.fit, [3, 3, 2]);
+          assert.deepEqual(printed.fit, hiddenPdf.fit, 'PDF preview holds the bars per line');
+          assert.deepEqual(printed.systems, hiddenPdf.systems, 'downloaded PDF holds the bars per line');
+          const melody = printed.staves.filter(staff => staff.lines === 5);
+          const hiddenMelody = hiddenPdf.staves.filter(staff => staff.lines === 5);
+          assert.equal(melody.length, 3, JSON.stringify(printed.staves));
+          assert.equal(hiddenMelody.length, 3, JSON.stringify(hiddenPdf.staves));
+          for (const [index, staff] of melody.entries()) {
+            assert.ok(Math.abs(staff.right - hiddenMelody[index].right) <= 2, JSON.stringify({ index, staff, hidden: hiddenMelody[index] }) + ' PDF staff endpoint');
+            if (index) assert.ok(Math.abs(staff.left - hiddenMelody[index].left) <= 2, 'later PDF staff left endpoint');
+          }
+        }
+      });
+    }
+  }
 }
 
 const center = box => (box.left + box.right) / 2;
@@ -82,7 +190,8 @@ function checkGaps({ marks, groups }) {
   for (const [index, mark] of marks.entries()) {
     if (!index) continue;
     const previous = marks[index - 1];
-    assert.ok(Math.min(...mark.lines.map(line => line.left)) > Math.max(...previous.lines.map(line => line.right)), 'space between marker boxes');
+    assert.ok(Math.min(...mark.lines.map(line => line.left)) > Math.max(...previous.lines.map(line => line.right)),
+      `space between marker boxes ${previous.id} and ${mark.id}`);
   }
   for (const [index, group] of groups.entries()) {
     if (index) assert.ok(sideGap(groups[index - 1], group) > 1, 'space between frets');
@@ -133,6 +242,11 @@ async function spacing(browser, port) {
       await readerPage(browser, port, { musicXml: data.xml, partRoles: roles, viewport: { width, height: 820 } }, async page => {
         await waitForTab(page);
         const [bar] = await tabBounds(page);
+        const melody = await melodyLines(page);
+        console.log(name, 'stave px', melody.map(line => line.height.toFixed(1)).join(', '));
+        assert.ok(Math.max(...melody.map(line => line.height)) - Math.min(...melody.map(line => line.height)) <= 1,
+          'width-limited first system and later systems share a stave size');
+        if (width === 390) assert.ok(melody[0].height >= (changes === 2 ? 36 : 26), name + ' target stave size');
         assert.equal(bar.marks.length, changes * 2);
         checkBounds(bar);
         if (changes === 2) assert.deepEqual(bar.marks.at(-1).lines.map(line => line.text), ['2×', 'piano']);
@@ -160,12 +274,16 @@ async function spacing(browser, port) {
     checkBounds(bars[0]);
     assert.equal(bars[0].marks.length, 48);
     if (output) await page.screenshot({ path: join(output, 'twelve-passes.png') });
-    const pdf = await printTab(page, 'oversize-bar');
+    const pdf = await printTab(page, 'oversize-bar', undefined, true);
     assert.deepEqual(pdf.fit, [1, 2], 'PDF preview gives the oversized bar a line of its own');
     const marks = printedMarkerRows(pdf, 48).sort((a, b) => a.left - b.left);
     assert.ok(marks.every((mark, index) => !index || sideGap(marks[index - 1], mark) > .2), 'width-fitted PDF preserves marker clearance');
     const first = marks[0];
     assert.ok(Math.abs((first.right - first.left) / (first.bottom - first.top) - nominalAspect) < .01, 'PDF scales the whole system uniformly');
+    const melody = pdf.staves.filter(staff => staff.lines === 5);
+    assert.equal(melody.length, 2, JSON.stringify(pdf.staves));
+    assert.ok(melody[0].height < melody[1].height && Math.abs(melody[1].height - 6.5 * 144 / 25.4) <= 1,
+      'only the oversized PDF system changes stave height');
   });
   const small = denseScore(2, { bars: 1 });
   await readerPage(browser, port, { musicXml: small.xml, partRoles: rolesForTab(small.xml, { ...small, face: 'ukulele' }) }, async page => {
@@ -186,31 +304,52 @@ async function spacing(browser, port) {
 }
 
 async function verticalBoundary(browser, port) {
-  const score = denseScore(4, { bars: 4 });
+  const score = denseScore(2, { fallback: true });
   await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }),
-    settings: { zoom: .55 }, viewport: { width: 1340, height: 820 } }, async page => {
+    viewport: { width: 390, height: 820 } }, async page => {
     await waitForTab(page);
-    assert.equal(await page.locator('.score-system').first().locator('g.measure').count(), 1, 'Vertical Auto reserves the Chords label');
+    const staves = await melodyLines(page);
+    assert.ok(staves[0].height < 39, 'Vertical Auto reserves the Chords label in the common fit');
+  });
+}
+
+async function commonHeight(browser, port) {
+  const score = denseScore(4);
+  await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }),
+    viewport: { width: 390, height: 820 } }, async page => {
+    await waitForTab(page);
+    const [first, next] = await melodyLines(page);
+    assert.ok(first.height >= 26 && first.height < 36, 'the dense first system limits the common fit');
+    assert.ok(Math.abs(first.height - next.height) <= 1, 'width-limited first system and later systems share a stave size');
   });
 }
 
 async function denseGap(browser, port) {
-  const score = denseScore(4, { fallback: true, bars: 1 });
-  await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }),
-    viewport: { width: 390, height: 820 } }, async page => {
-    await waitForTab(page);
-    const [bar] = await tabBounds(page);
-    assert.equal(bar.marks.length, 8);
-    checkGaps(bar);
-  });
+  for (const [changes, passes, view] of [[4, 2, undefined], [4, 12, 'endless']]) {
+    const score = denseScore(changes, { passes, fallback: passes === 2, bars: 1, distinct: passes > 2 });
+    if (passes > 2) {
+      score.overrides = score.overrides.map(({ eventId, occurrence }, index) => ({
+        ...score.overrides[index - occurrence + occurrence % 2], eventId, occurrence,
+      }));
+    }
+    await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }),
+      view, viewport: { width: 390, height: 820 } }, async page => {
+      await waitForTab(page);
+      const [bar] = await tabBounds(page);
+      assert.equal(bar.marks.length, changes * 2);
+      checkGaps(bar);
+    });
+  }
 }
 
 async function printBoundary(browser, port) {
-  const score = denseScore(4, { passes: 3, distinct: true, bars: 4 });
+  const score = denseScore(4, { passes: 5, distinct: true, bars: 4 });
+  score.xml = score.xml.replace('<measure number="4">', '<measure number="4"><barline location="left"><bar-style>light-light</bar-style></barline>');
   await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }) }, async page => {
     await page.getByRole('button', { name: 'Export PDF' }).click();
+    await page.locator('.pdf-paper').selectOption('letter');
     await page.getByText(/will have fewer than/).waitFor();
-    assert.deepEqual(await page.evaluate(() => reader.tabFits.at(-1)), [1, 3], 'PDF preflight reserves the Poppins marker bounds');
+    assert.deepEqual(await page.evaluate(() => reader.tabFits.at(-1)), [3, 1], 'PDF preflight reserves the Poppins marker bounds');
   });
 }
 
@@ -593,7 +732,7 @@ async function chordNames(browser, port) {
     await observeModule(page, '/lib/verovio.worker.ts', 'load(target, data, options);', `
       self.postMessage({chordView: {type: 'screen', mei: data}});
     `);
-    await observeModule(page, '/lib/pdf/engrave.worker.ts', 'load(plannedMei, chordTab ?', `
+    await observeModule(page, '/lib/pdf/engrave.worker.ts', 'load(plannedMei, widthFit ?', `
       const post = self.postMessage.bind(self);
       self.postMessage = data => post({...data, chordView: {type: 'pdf', mei: plannedMei}});
     `);
@@ -609,8 +748,10 @@ export async function checkChordsTab(browser, port, focus = '') {
   if (!focus || focus === 'audio') await audioHold(browser, port);
   if (!focus || focus === 'counts') await countStaves(browser, port);
   if (!focus || focus === 'spacing') await spacing(browser, port);
+  if (!focus || focus === 'screen-lines' || focus === 'pdf-lines') await lineLayout(browser, port, focus);
   if (!focus || focus === 'gap') await denseGap(browser, port);
   if (!focus || focus === 'vertical-boundary') await verticalBoundary(browser, port);
+  if (!focus || focus === 'common-height') await commonHeight(browser, port);
   if (!focus || focus === 'print-boundary') await printBoundary(browser, port);
   if (!focus || focus === 'order') await staffOrder(browser, port);
   if (!focus || focus === 'practice') await practice(browser, port);

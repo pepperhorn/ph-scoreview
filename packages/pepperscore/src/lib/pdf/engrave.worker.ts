@@ -67,23 +67,63 @@ function measureSvg(svg: string) {
   return { bars, systems, signatureWidth };
 }
 
-function fitWideChordsSystems(svg: string, printable: number): string {
-  const { systems } = measureSvg(svg);
-  const out: string[] = [];
-  let index = 0, last = 0;
+function systemRanges(svg: string) {
+  const ranges: { start: number; end: number }[] = [];
+  let depth = 0, start = 0;
   scan(svg, tag => {
-    if (tag.closing || tag.name !== 'g' || !attributeOf(tag.attributes, 'class')?.split(' ').includes('system')) return;
-    const { left, right, top } = systems[index++];
-    const start = Math.min(0, left);
-    const width = right - start;
-    if (width <= printable) return;
-    // Hold the top of the system in place on the page. Both axes use the same scale.
-    const scale = (printable - 1) / width;
-    const at = tag.index + tag.length - 1;
-    out.push(svg.slice(last, at), ` transform="translate(${-start * 10 * scale},${top * (1 - scale)}) scale(${scale})"`);
-    last = at;
+    if (tag.name !== 'g' || tag.selfClosing) return;
+    if (tag.closing) {
+      if (depth && --depth === 0) ranges.push({ start, end: tag.index + tag.length });
+    } else if (depth) depth++;
+    else if (attributeOf(tag.attributes, 'class') === 'system') { start = tag.index; depth = 1; }
   });
-  return out.length ? out.join('') + svg.slice(last) : svg;
+  return ranges;
+}
+
+function systemReplacement(svg: string, range: { start: number; end: number }, prefix: string,
+  position: { left: number; top: number }, scale: number) {
+  const markup = svg.slice(range.start, range.end).replace(/href="#([^"]+)"/g, `href="#${prefix}$1"`);
+  const defs = svg.match(/<defs>([\s\S]*?)<\/defs>/)?.[1].replace(/id="([^"]+)"/g, `id="${prefix}$1"`) ?? '';
+  return { prefix, markup, defs, ...position, scale };
+}
+
+function fitChordsSystems(pages: string[], naturalPages: string[], printable: number, lastPage?: string) {
+  const wide = naturalPages.flatMap((svg, page) => {
+    const { systems } = measureSvg(svg);
+    return systemRanges(svg).map((range, index) => {
+      const { left, right, top } = systems[index];
+      const width = right - Math.min(0, left);
+      if (width <= printable) return undefined;
+      return systemReplacement(svg, range, `wide-${page}-`, { left, top }, (printable - 1) / width);
+    });
+  });
+  if (lastPage) {
+    const range = systemRanges(lastPage).at(-1), position = measureSvg(lastPage).systems.at(-1);
+    if (range && position) wide[wide.length - 1] = systemReplacement(lastPage, range, 'tail-', { left: 0, top: position.top }, 1);
+  }
+  let index = 0;
+  return pages.map(svg => {
+    const ranges = systemRanges(svg);
+    const rows = wide.slice(index, index + ranges.length);
+    index += ranges.length;
+    if (!rows.some(Boolean)) return svg;
+    const { systems } = measureSvg(svg);
+    const defs = new Map<string, string>();
+    const out: string[] = [];
+    let last = 0;
+    for (const [i, system] of rows.entries()) {
+      if (!system) continue;
+      const { start, end } = ranges[i];
+      const { left, top, scale, markup, prefix } = system;
+      const x = -Math.min(0, left) * 10 * scale;
+      const y = systems[i].top - top * scale;
+      defs.set(prefix, system.defs);
+      out.push(svg.slice(last, start), `<g transform="translate(${x},${y}) scale(${scale})">${markup}</g>`);
+      last = end;
+    }
+    out.push(svg.slice(last));
+    return out.join('').replace(/(<svg\b[^>]*>)/, `$1<defs>${[...defs.values()].join('')}</defs>`);
+  });
 }
 
 self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOptions; files: VerovioFiles }>) => {
@@ -111,8 +151,6 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
     const view = input.view ?? { breakEvery: 0, hiddenStaves: [], chordSymbols: true };
     const chordTab = view.tab?.chords;
     const chordsLabel = chordTab ? CHORDS_LABEL_WIDTH : 0;
-    // The embedded Poppins label can extend left of Verovio's text bounds.
-    const labelInset = chordTab ? 24 : 0;
     mei = await spellBaseline(mei, view.spelling, async (text, transpose) => {
       load(text, { ...common, breaks: 'none', ...transpose }); return tk!.getMEI();
     });
@@ -146,24 +184,25 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
     if (widths.some(width => !Number.isFinite(width))) throw new Error('PDF spike: missing contextual bar extents.');
     const pageOptions = {
       ...common, breaks: 'line', pageWidth: geometry.pageWidth, pageHeight: geometry.pageHeight,
-      pageMarginLeft: geometry.margin + labelInset, pageMarginRight: geometry.margin,
+      pageMarginLeft: geometry.margin, pageMarginRight: geometry.margin,
       pageMarginTop: geometry.margin + Math.round((opts.headingMm ?? 0) / MM_PER_UNIT / geometry.scale), pageMarginBottom: geometry.margin + Math.ceil(opts.annotationRoom ?? 0),
       adjustPageWidth: false, adjustPageHeight: false,
     };
-    let lines: PagesResult['lines'] = [], plannedMei = '';
+    let lines: PagesResult['lines'] = [], plannedMei = '', naturalPages: string[] = [];
     // Encoded mode is essential here: line mode still width-fits systems even with
     // noJustification, so its extents depend on the requested page width.
     // A new system can repeat a clef/key or add a cautionary signature at the preceding line's
     // end. Observe that extra width in unstretched planned systems and increase the shared
     // per-line reserve before re-planning. Bar measurements always come from the one context pass.
     for (let attempt = 0; ; attempt++) {
-      const printable = geometry.pageWidth - 2 * geometry.margin - labelInset;
+      const printable = geometry.pageWidth - 2 * geometry.margin;
       const firstEnd = breakLines(widths, Math.max(1, printable-firstOverhead), opts.maxBars)[1] ?? count;
-      const starts = [0, ...breakLines(widths.slice(firstEnd), geometry.capacity - labelInset, opts.maxBars).map(index=>index+firstEnd)];
+      const starts = [0, ...breakLines(widths.slice(firstEnd), geometry.capacity, opts.maxBars).map(index=>index+firstEnd)];
       lines = starts.map((start,i)=>({start,count:(starts[i+1] ?? count)-start,width:0}));
       plannedMei = buildViewMei(mei, { ...view, breakBefore: starts });
       load(plannedMei, { ...pageOptions, breaks: 'encoded', noJustification: true, svgBoundingBoxes: true });
-      const naturalLines = Array.from({length:tk.getPageCount()},(_,i)=>measureSvg(substituteFingerLabels(tk!.renderToSVG(i+1))).systems).flat();
+      naturalPages = Array.from({length:tk.getPageCount()},(_,i)=>substituteFingerLabels(tk!.renderToSVG(i+1)));
+      const naturalLines = naturalPages.flatMap(svg => measureSvg(svg).systems);
       if (naturalLines.length !== lines.length) throw new Error('PDF spike: natural system count differs.');
       let needed = overhead, neededFirst = firstOverhead, overflow = false;
       for (let i = 0; i < lines.length; i++) {
@@ -183,13 +222,31 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
       firstOverhead = neededFirst;
       geometry = pageGeometry(opts.paper,naturalHeight,overhead);
     }
-    load(plannedMei, chordTab ? { ...pageOptions, breaks: 'encoded', noJustification: true } : pageOptions);
-    const printable = geometry.pageWidth - 2 * geometry.margin - labelInset;
+    const printable = geometry.pageWidth - 2 * geometry.margin;
     const widthFit = !!chordTab && lines.some(line => line.width > printable);
-    const pages = Array.from({ length: Math.max(1, tk.getPageCount()) }, (_, i) => {
-      const svg = substituteFingerLabels(tk!.renderToSVG(i + 1));
-      return widthFit ? fitWideChordsSystems(svg, printable) : svg;
-    });
+    if (widthFit) {
+      // The preflight boxes are measurement markup. The replacement needs drawable systems.
+      load(plannedMei, { ...pageOptions, breaks: 'encoded', noJustification: true });
+      naturalPages = Array.from({ length: tk.getPageCount() }, (_, i) => substituteFingerLabels(tk!.renderToSVG(i + 1)));
+    }
+    load(plannedMei, widthFit ? { ...pageOptions, breaks: 'encoded', minLastJustification: 0 } : pageOptions);
+    const justified = Array.from({ length: Math.max(1, tk.getPageCount()) }, (_, i) => substituteFingerLabels(tk!.renderToSVG(i + 1)));
+    let lastPage: string | undefined;
+    if (chordTab && lines.length > 1 && lines.at(-1)!.width <= printable &&
+      scanBaseline(mei).staffDefs.some(def => !view.hiddenStaves.includes(def.n))) {
+      // Preserve the authored final line's endpoint, even where Verovio leaves it short.
+      const { chords, ...tab } = view.tab!;
+      const hiddenView = { ...view, tab: { ...tab, generate: tab.generate.filter(n => n !== chords?.staff) }, breakBefore: lines.map(line => line.start) };
+      load(buildViewMei(mei, hiddenView), pageOptions);
+      const hidden = measureSvg(tk.renderToSVG(tk.getPageCount())).systems.at(-1);
+      const shown = measureSvg(justified.at(-1)!).systems.at(-1);
+      if (hidden && shown && Math.abs(shown.right - hidden.right) > 1) {
+        load(plannedMei, { ...pageOptions, breaks: 'encoded', minLastJustification: 0,
+          pageWidth: Math.round(hidden.right + 2 * geometry.margin) });
+        lastPage = substituteFingerLabels(tk.renderToSVG(tk.getPageCount()));
+      }
+    }
+    const pages = widthFit || lastPage ? fitChordsSystems(justified, naturalPages, printable, lastPage) : justified;
     // Check actual membership, not just the number of systems: breaks must survive pagination.
     const actual: number[] = [];
     for (const svg of pages) {

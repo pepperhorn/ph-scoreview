@@ -37,6 +37,12 @@ export function normalizeText(svg: SVGSVGElement): void { runSteps(normalizeText
 
 /** The same work as normalizeText, paused (`yield`) between text elements. */
 export function* normalizeTextSteps(svg: SVGSVGElement): Generator<void> {
+  if (svg.querySelector('g.tabGrp[id^="ps-chords-tab-"]')) {
+    // Keep measure numbers beside the aligned stave edge within the left margin.
+    for (const number of svg.querySelectorAll('g.mNum text[text-anchor="middle"]')) {
+      number.setAttribute('text-anchor', 'start');
+    }
+  }
   for (const direction of svg.querySelectorAll('g.dir[id^="ps-chords-tab-"]')) {
     yield;
     const text = direction.querySelector('text');

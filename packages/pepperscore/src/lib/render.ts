@@ -434,7 +434,8 @@ export async function renderScore(
   // Annotation sizes affect the lanes. The Chords staff and its pass markers take room in the engraving.
   const chordBar = options.tab?.chords;
   const chordsLabel = chordBar ? CHORDS_LABEL_WIDTH : 0;
-  const minimumBar = Math.max(portraitMinimumBarWidth(score), lyricBarWidth(info.lyricDensity), chordBar ? widestChordsBar(chordBar) : 0);
+  const sourceMinimum = Math.max(portraitMinimumBarWidth(score), lyricBarWidth(info.lyricDensity));
+  const minimumBar = Math.max(sourceMinimum, chordBar ? widestChordsBar(chordBar) : 0);
   const barFloor = Math.max(190, minimumBar);
   const hiddenIds = new Set(options.hiddenPartIds || []);
   // The gutter for a staff drawn at this zoom (staff pitch is unknown before layout, so this is an upper bound).
@@ -459,23 +460,24 @@ export async function renderScore(
   const { laneRows, lanesHeight, spacingStaff, harmSize } = annotationMetrics;
 
   // `natural`: one unbroken system at its natural width (Endless, and a Vertical score shorter than a full line).
-  const verovioOptions = (pageWidth: number, natural = false): Record<string, unknown> => ({
+  const verovioOptions = (pageWidth: number, natural = false, margin = 25): Record<string, unknown> => ({
     breaks: endlessSingle || natural ? 'none' : 'encoded', font: options.font || 'Bravura', fontFallback: 'Bravura',
     pageWidth: Math.min(100000, Math.max(100, Math.round(pageWidth))), pageHeight: 60000,
-    pageMarginLeft: 25, pageMarginRight: 25, pageMarginTop: 20, pageMarginBottom: 20,
+    pageMarginLeft: margin, pageMarginRight: margin, pageMarginTop: 20, pageMarginBottom: 20,
     adjustPageHeight: true, adjustPageWidth: mode === 'landscape' || natural, svgViewBox: true, scale: 100, xmlIdChecksum: true,
-    ...(chordBar ? { noJustification: true, adjustPageWidth: true } : {}),
+    ...(chordBar ? { noJustification: mode === 'landscape' || natural } : {}),
     spacingStaff, smuflTextFont: 'none', header: 'none', footer: 'none', svgAdditionalAttribute: ['staff@n', 'note@pname', 'note@oct'],
     ...musicFontOptions(options.font),
   });
 
   // Layout at a stave scale: Verovio lays out (viewport - gutter) / zoom units, so systems fill the viewport.
-  type Layout = { zoom: number; bars: number; centred: boolean; natural: boolean; view: ViewSpec; pageCount: number; firstWidth: number; restWidth: number };
-  const layoutAt = (scale: number, maxBars = Infinity): Layout => {
+  type Layout = { zoom: number; bars: number; centred: boolean; natural: boolean; view: ViewSpec; pageCount: number;
+    firstWidth: number; restWidth: number; margin?: number; lastWidth?: number };
+  const layoutAt = (scale: number, maxBars = Infinity, firstMeasured?: number): Layout => {
     const usableUnits = Math.max(180, viewportWidth - layoutGutter(scale)) / scale;
     const restUnits = viewportWidth / scale;
     const explicit = explicitBars > 0;
-    const bars = mode === 'landscape' ? (endlessSingle ? count : info.chunked ? endlessChunkBars(staffCount) : ENDLESS_CHUNK) : explicit ? explicitBars : Math.min(maxBars, autoBarsPerLine(usableUnits - chordsLabel, score, minimumBar));
+    const bars = mode === 'landscape' ? (endlessSingle ? count : info.chunked ? endlessChunkBars(staffCount) : ENDLESS_CHUNK) : explicit ? explicitBars : Math.min(maxBars, autoBarsPerLine(usableUnits, score, minimumBar));
     // A score shorter than a full Auto line is not stretched to fill it: one system at Verovio's natural width, centred.
     const fullLine = Math.max(1, Math.min(AUTO_BAR_CAP, Math.floor((Math.max(240, usableUnits - chordsLabel) - (chordBar ? SYSTEM_OVERHEAD : 56)) / minimumBar)));
     const short = mode === 'portrait' && !explicit && count < fullLine;
@@ -485,22 +487,49 @@ export async function renderScore(
     // not stretched past a comfortable width, so its systems stay narrower than the viewport and are centred. An explicit
     // count that sets the stave scale fills the width; a score shorter than one such line takes its share of it, centred.
     const shortOfLine = barsFit && count < bars;
+    if (chordBar && mode === 'portrait' && !short) {
+      let first = 0, later = 0;
+      for (let start = 0; start < count; start += bars) {
+        const need = chordBar.measures.slice(start, start + bars).reduce((sum, bar) =>
+          sum + Math.max(sourceMinimum, bar.minWidth), 0);
+        if (start === 0) first = need;
+        else later = Math.max(later, need);
+      }
+      const requested = scale;
+      scale = Math.min(scale, barFitZoom(viewportWidth, 1, firstMeasured === undefined ? first : firstMeasured - SYSTEM_OVERHEAD,
+        layoutGutter, firstMeasured === undefined ? chordsLabel : 0),
+        barFitZoom(viewportWidth, 1, later));
+      const margin = Math.round(25 * requested / scale);
+      return { zoom: scale, bars, centred: false, natural: false, view, pageCount: Math.ceil(measureTotal / bars),
+        firstWidth: (viewportWidth - layoutGutter(scale)) / scale, restWidth: viewportWidth / scale, margin };
+    }
     const least = systemMinimumWidth(shortOfLine ? count : bars, barFloor) + chordsLabel;
     const most = (units: number) => barsFit ? (shortOfLine ? units * count / bars : Infinity) : explicit ? bars * barFloor * 2 + 120 : Infinity;
     return { zoom: scale, bars, centred: (explicit && !barsFit) || shortOfLine || short, natural: short, view, pageCount: endlessSingle ? 1 : Math.ceil(measureTotal / bars),
       firstWidth: Math.max(least, Math.min(most(usableUnits), usableUnits)), restWidth: Math.max(least, Math.min(most(restUnits), restUnits)) };
   };
-  const probe = async (layout: Layout, natural = false) => {
-    const result = await probeVerovio(source, channel, ticket, layout.view, natural ? verovioOptions(layout.firstWidth, true) : verovioOptions(layout.firstWidth), layout.bars);
+  const probe = async (layout: Layout, natural = false, firstLine = false) => {
+    const engrave = verovioOptions(layout.firstWidth, natural, natural ? 25 : layout.margin);
+    // Encoded breaks limit the probe to one line. Measure ink and avoid duration-based expansion.
+    if (firstLine) Object.assign(engrave, { breaks: 'encoded', spacingLinear: 0, spacingNonLinear: 0 });
+    const result = await probeVerovio(source, channel, ticket, layout.view, engrave, layout.bars);
     if (!isCurrent()) throw superseded();
     return result.svg;
   };
-  const restOptions = (layout: Layout) => verovioOptions(mode === 'landscape' ? 100000 : layout.restWidth);
+  const restOptions = (layout: Layout) => verovioOptions(mode === 'landscape' ? 100000 : layout.restWidth, false, layout.margin);
   /** Serialize pages of the whole layout; `pages` are one-based. */
   const fetchPages = async (layout: Layout, pages: number[]) => {
     if (!pages.length) return new Map<number, string>();
-    const result = await renderVerovioPages(source, channel, ticket, layout.view, restOptions(layout), pages);
-    return new Map(result.pages.map(item => [item.page, item.svg]));
+    const { lastWidth } = layout;
+    const last = lastWidth && pages.includes(layout.pageCount) ? layout.pageCount : undefined;
+    const regular = pages.filter(page => page !== last);
+    const result = regular.length ? (await renderVerovioPages(source, channel, ticket, layout.view, restOptions(layout), regular)).pages : [];
+    if (last && lastWidth) {
+      const tail = await renderVerovioPages(source, channel, ticket, layout.view,
+        { ...verovioOptions(lastWidth, false, layout.margin), minLastJustification: 0 }, [last]);
+      result.push(...tail.pages);
+    }
+    return new Map(result.map(item => [item.page, item.svg]));
   };
 
   // 'fit' (the default zoom): Endless uses the device cap; Vertical fits DEFAULT_VERTICAL_BARS bars across the first
@@ -508,8 +537,9 @@ export async function renderScore(
   // score gets a shorter, centred system at the same size. Many staves are height-fitted below either.
   // An explicit bar count (no user zoom) fits that many bars instead, within BARS_FIT_MAX_STAVE_SCALE and STAVE_SCALE_MIN.
   const fitCap = mode === 'landscape' ? options.fitCap ?? 1
-    : barsFit ? Math.max(STAVE_SCALE_MIN, Math.min(BARS_FIT_MAX_STAVE_SCALE, barFitZoom(viewportWidth, explicitBars, barFloor, layoutGutter, chordsLabel)))
-    : barFitZoom(viewportWidth, DEFAULT_VERTICAL_BARS, barFloor, layoutGutter, chordsLabel);
+    : barsFit ? Math.max(STAVE_SCALE_MIN, Math.min(BARS_FIT_MAX_STAVE_SCALE, barFitZoom(viewportWidth, explicitBars, sourceMinimum, layoutGutter)))
+    : barFitZoom(viewportWidth, DEFAULT_VERTICAL_BARS, sourceMinimum, layoutGutter);
+  const requestedZoom = zoom === 'fit' ? (barsFit ? fitCap : Math.max(options.fitFloor ?? 0, fitCap)) : zoom;
   const shrinkZoom = (scale: number) => Math.max(STAVE_SCALE_MIN, Math.floor(scale * .9 * 1000) / 1000);
   const heightFit = (naturalHeight: number) => staffCount > HEIGHT_FIT_STAVES && availableHeight > 0 ? Math.min(fitCap, availableHeight / naturalHeight) : fitCap;
   const eager = mode === 'landscape' ? endlessSingle || staffCount * count <= EAGER_STAFF_MEASURES : staffCount * count <= EAGER_STAFF_MEASURES;
@@ -560,7 +590,11 @@ export async function renderScore(
     if (zoom === 'fit') layout.zoom = Math.round(heightFit(Math.max(...[...fetched.values()].map(naturalHeightOf))) * 1000) / 1000;
   } else {
     // The compact readability floor and the many-staff height fit size the default; an explicit bar count is the size.
-    layout = layoutAt(zoom === 'fit' ? (barsFit ? fitCap : Math.max(options.fitFloor ?? 0, fitCap)) : zoom);
+    layout = layoutAt(requestedZoom);
+    if (chordBar && !layout.natural && minimumBar === sourceMinimum) {
+      const natural = naturalWidthOf(await probe(layout, true, true));
+      if (Number.isFinite(natural)) layout = layoutAt(requestedZoom, layout.bars, natural);
+    }
     let firstSvg = '';
     if (layout.natural) {
       firstSvg = await probe(layout, true);
@@ -589,6 +623,25 @@ export async function renderScore(
       if (barsPerLine !== 'auto' || layout.bars <= 1 || ![...pages.values()].some(wraps) || attempt >= 8) break;
       layout = layoutAt(layout.zoom, layout.bars - 1);
       firstSvg = await probe(layout);
+    }
+  }
+  // The ordinary last line can end at natural width. Measure its authored extent
+  // in the hidden layout, then justify the Chords version to that same endpoint.
+  if (chordBar && mode === 'portrait' && !single && !explicitBars && layout.pageCount > 1 && planned.visibleParts.length) {
+    const hiddenBars = autoBarsPerLine(Math.max(180, viewportWidth - layoutGutter(requestedZoom)) / requestedZoom, score, sourceMinimum);
+    if (layout.bars === hiddenBars && layout.view.tab?.chords) {
+      const { chords, ...tab } = layout.view.tab;
+      const hiddenView = { ...layout.view, tab: { ...tab, generate: tab.generate.filter(n => n !== chords.staff) } };
+      const hiddenOptions = verovioOptions(viewportWidth / requestedZoom);
+      const tail = (await renderVerovioPages(source, channel, ticket, hiddenView, hiddenOptions, [layout.pageCount])).pages[0]?.svg;
+      if (tail) {
+        const paths = parseXml(tail).querySelectorAll('g.staff > path');
+        const right = Math.max(0, ...Array.from(paths, path => Number(/ L([\d.]+) /.exec(path.getAttribute('d') ?? '')?.[1]) || 0));
+        if (right) layout.lastWidth = Math.min(layout.restWidth, ((right / 10 + 25) * requestedZoom) / layout.zoom + (layout.margin ?? 25));
+        if (layout.lastWidth && fetched.has(layout.pageCount - 1)) {
+          for (const [page, svg] of await fetchPages(layout, [layout.pageCount])) fetched.set(page - 1, svg);
+        }
+      }
     }
   }
   const systemCount = countOf(layout);
@@ -731,7 +784,8 @@ export async function renderScore(
   const pitchNatural = !centers.length && tabPlan.spec?.chords ? staffNatural : centers.slice(1).reduce((least, center, index) => Math.min(least, center - centers[index]), Infinity);
   // Systems draw at the stave scale; a portrait system is only width-fitted when its bars cannot fit at their minimum width.
   const widthLimitFor = (index: number, gutter: number) => index === 0 ? Math.max(180, viewportWidth - gutter) : viewportWidth;
-  const scaleFor = (slot: Slot, gutter: number) => mode === 'portrait' ? Math.min(layout.zoom, widthLimitFor(slot.index, gutter) / slot.naturalWidth) : layout.zoom;
+  const scaleFor = (slot: Slot, gutter: number) => mode === 'portrait' && (!chordBar || single)
+    ? Math.min(layout.zoom, widthLimitFor(slot.index, gutter) / slot.naturalWidth) : layout.zoom;
   let gutter = layoutGutter(layout.zoom);
   if (options.gutterFor) {
     // Gutter grows with the staff while a wider gutter shrinks a width-fitted staff; damped iteration settles in a few steps.
@@ -747,7 +801,7 @@ export async function renderScore(
   /** Size estimate for a placeholder: Vertical systems span the layout width; heights follow the latest drawn system. */
   let reference = first;
   const estimate = (slot: Slot) => {
-    if (mode === 'portrait') { slot.naturalWidth = Math.round(layout.restWidth); slot.naturalHeight = reference.naturalHeight; }
+    if (mode === 'portrait') { slot.naturalWidth = Math.round(slot.index === layout.pageCount - 1 ? layout.lastWidth ?? layout.restWidth : layout.restWidth); slot.naturalHeight = reference.naturalHeight; }
     else { slot.naturalWidth = first.naturalWidth * slot.measureCount / Math.max(1, first.measureCount); slot.naturalHeight = first.naturalHeight; }
   };
   /** Size and place a block; a size change above the viewport keeps the reader's place. */
@@ -763,7 +817,8 @@ export async function renderScore(
     block.style.height = `${height}px`;
     const minLeft = slot.index === 0 ? gutter : 0;
     // Portrait systems end flush with the viewport; explicit bar counts and short scores narrower than it are centred.
-    const left = mode === 'landscape' ? minLeft : layout.centred ? Math.max(minLeft, (viewportWidth - width) / 2) : Math.max(minLeft, viewportWidth - width);
+    const left = mode === 'landscape' || layout.lastWidth && slot.index === layout.pageCount - 1 ? minLeft
+      : layout.centred ? Math.max(minLeft, (viewportWidth - width) / 2) : Math.max(minLeft, viewportWidth - width);
     block.style.marginLeft = left ? `${Math.floor(left)}px` : '';
     if (slot.svg) { slot.svg.style.width = `${width}px`; slot.svg.style.height = `${height}px`; }
     if (before && view) {

@@ -8,16 +8,16 @@ import type { cardPlayback } from './backing';
 export type ChordsTab = {
   melodyId: string;
   lines: number;
-  measures: { layer: string; groups: { id: string; lines: string[]; spaces: number }[]; minWidth: number }[];
+  measures: { layer: string; groups: { id: string; lines: string[]; spacerSize: number }[]; minWidth: number }[];
 };
 
-// Verovio's 100% harmony text uses 35.4 layout units per non-breaking space.
-// Bounds include the embedded Poppins face at 65% (46 units), and fret ink at 32.4 units.
-export const CHORD_MARKER_SIZE = 65;
-const SPACE_WIDTH = 35.4;
-const MARKER_EM = 46;
+export const CHORD_MARKER_SIZE = 44;
+export const CHORD_FALLBACK_SIZE = 26;
+// Two non-breaking spaces at 100% in Verovio. Changing their font size reserves sub-unit widths.
+const SPACER_WIDTH = 70.8;
+const MARKER_EM = 31.2;
 const GROUP_GAP = 18;
-export const CHORDS_LABEL_WIDTH = 160;
+export const CHORDS_LABEL_WIDTH = 128;
 export const widestChordsBar = (tab: ChordsTab) => tab.measures.reduce((width, bar) => Math.max(width, bar.minWidth), 0);
 
 function passMarker(passes: number[]): string {
@@ -31,9 +31,9 @@ function passMarker(passes: number[]): string {
 }
 
 function markerWidth(line: string): number {
-  // Per-character upper bounds for Poppins ink and advance, including a small side bearing.
-  const em = Array.from(line, char => char === ' ' || char === ',' ? .29 : char === '–' || char === '×' ? .74 : .67);
-  return MARKER_EM * (em.reduce((width, advance) => width + advance, 0) + .12);
+  const em = Array.from(line, char => char === ' ' || char === ',' ? .29 : char === '1' || char === 'i' || char === 'l' ? .40 : char === '–' || char === '×' ? .66 : .68);
+  const size = line === 'piano' || line === 'silent' ? CHORD_FALLBACK_SIZE / CHORD_MARKER_SIZE : 1;
+  return MARKER_EM * size * (em.reduce((width, advance) => width + advance, 0) + .05);
 }
 
 /** Combined ink allowance at the two ends of a printed system. */
@@ -117,12 +117,15 @@ function tabMeasure(places: Place[], length: Fraction, bar: number): ChordsTab['
     const maximum = fraction(variants.size);
     const span = compareFraction(available, maximum) > 0 ? maximum : available;
     const duration = fraction(span.n, span.d * variants.size);
+    const twoLinePair = variants.size === 2 && [...variants.values()].some(({ shape }) => !shape.frets.length);
     for (const [variantIndex, { shape, passes: passNumbers }] of [...variants.values()].entries()) {
       const id = `ps-chords-tab-${bar}-${index}-${variantIndex}`;
       const xmlId = ` xml:id="${id}"`;
       const notes = shape.frets.map(([course, fret]) => `<note tab.course="${course}" tab.fret="${fret}"/>`).join('');
-      parts.push(notes ? timed(duration, dur => `<tabGrp${xmlId} dur="${dur}">${notes}</tabGrp>`)
-        : space(duration, xmlId));
+      // Give the wider two-line marker room beside the first anchor inside the written interval.
+      const step = twoLinePair ? fraction(span.n * (variantIndex ? 3 : 5), span.d * 8) : duration;
+      parts.push(notes ? timed(step, dur => `<tabGrp${xmlId} dur="${dur}">${notes}</tabGrp>`)
+        : space(step, xmlId));
       const lines: string[] = [];
       if (variants.size > 1) {
         lines.push(passMarker(passNumbers));
@@ -131,14 +134,16 @@ function tabMeasure(places: Place[], length: Fraction, bar: number): ChordsTab['
       }
       const fretWidth = Math.max(0, ...shape.frets.map(([, fret]) => String(fret).length * 24));
       const width = Math.max(fretWidth, ...lines.map(markerWidth)) + GROUP_GAP;
-      groups.push({ id, lines, spaces: Math.ceil(width / SPACE_WIDTH) });
+      // Verovio adds a gap between harmonies of one engraving unit (18 layout units).
+      const spacerSize = Math.ceil((width - GROUP_GAP) * 100 / SPACER_WIDTH);
+      groups.push({ id, lines, spacerSize });
     }
     cursor = addFraction(beat, span);
   }
   if (!parts.length) return { layer: '<mSpace/>', groups, minWidth: 0 };
   const remaining = subFraction(length, cursor);
   if (remaining.n > 0) parts.push(space(remaining));
-  const minWidth = groups.reduce((width, group) => width + group.spaces * SPACE_WIDTH + GROUP_GAP, 0);
+  const minWidth = groups.reduce((width, group) => width + group.spacerSize * SPACER_WIDTH / 100 + GROUP_GAP, 0);
   return { layer: parts.join(''), groups, minWidth };
 }
 

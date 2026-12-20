@@ -35,6 +35,20 @@ export const restoreScore = melodyScore([
 const guitarNote = (duration, type) => note.replace('<duration>4</duration>', '<duration>' + duration + '</duration>')
   .replace('<type>whole</type>', '<type>' + type + '</type>');
 
+export function quarterSong(repeat) {
+  const roots = ['C', 'F', 'G', 'C', 'A', 'F', 'G', 'C'];
+  const melody = ['E', 'F', 'G', 'E'].map(step => guitarNote(1, 'quarter').replace('<step>E', '<step>' + step)).join('');
+  const xml = melodyScore(roots.map((root, bar) => [
+    (repeat && bar === 2 ? forward : '') + harmony(root).replace('chord-' + root, 'change-' + bar),
+    repeat && bar === 3 ? backward : '',
+  ])).replaceAll(note, melody);
+  const cards = [...new Set(roots)].map((root, index) => choice(root, synthetic([index, 2, 1, 3], 'ukulele')));
+  const overrides = repeat ? [2, 3].map(bar => ({
+    eventId: 'change-' + bar, occurrence: 1, ...choice(roots[bar], synthetic([3, 4, 2, 7], 'ukulele')),
+  })) : [];
+  return { xml, cards, overrides };
+}
+
 export function denseScore(changes, { passes = 2, fallback = false, bars = 2, distinct = false } = {}) {
   const roots = fallback ? ['C', 'D', 'G', 'F'] : ['C', 'F', 'G', 'A'];
   const ids = roots.slice(0, changes).map(root => 'chord-' + root);

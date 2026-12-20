@@ -90,7 +90,7 @@
     }),
     passes: [...measure.querySelectorAll('g.dir[id^="ps-chords-tab-"]')].map(dir => dir.textContent.trim().replace(/\s+/g, ' ')),
   }));
-  const chunkRenders = [], tabPages = [], tabFits = [], chordViews = [];
+  const chunkRenders = [], tabPages = [], tabFits = [], tabSystems = [], chordViews = [];
   let chunkedImport = false;
   window.Worker = class extends Worker {
     postMessage(data, transfer) {
@@ -108,6 +108,7 @@
         for (const page of data.value?.pages ?? []) {
           const svg = new DOMParser().parseFromString(page, 'image/svg+xml');
           tabPages.push(tabContent(svg));
+          tabSystems.push([...svg.querySelectorAll('g.system')].map(system => system.querySelectorAll('g.measure').length));
           pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent, engraving: engraving(svg), keyGroups: keyGroups(svg) });
         }
       });
@@ -120,7 +121,7 @@
     return db.read({ sha256 });
   }
   window.reader = {
-    render, record, state, chunkRenders, seek, tabPages, tabFits, chordViews,
+    render, record, state, chunkRenders, seek, tabPages, tabFits, tabSystems, chordViews,
     tabContent: () => tabContent(document.querySelector('.pepperscore')),
     get chunkedImport() { return chunkedImport; },
     keyGroups: () => keyGroups(document.querySelector('.pepperscore')),
