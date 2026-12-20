@@ -88,3 +88,5 @@ Review R1 of 7495125 asked for changes: [review](https://github.com/pepperhorn/p
 Verified the dispatch commit `670930d4c7e6cc8028de45237af3bb544f1213a4` and approved plan blob. I will first test a private Chords TAB staff through the real reader and PDF paths, including the forced-chunk count. If the proof passes, I will use T5’s resolved visits for screen and print TAB, with independent visibility settings and pass labels. If the proof needs a reserved renderer edit, I will return the smallest required change. No open questions at dispatch.
 
 Round 2: merged the approved amendment at `b6c27b13` and verified its plan blob. I will register the standalone TAB in the existing worker plan, use the five authorised screen planner changes, and verify the feature against `23998049`. No open questions.
+
+Round 3: merged the approved amendment and verified plan blob `afd8bb9`. I will verify spacing through the shared engraving view first, then address the staff order, chord labels, practice, mixer and changelog findings. The three Verovio files remain reserved.
