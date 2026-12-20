@@ -26,10 +26,11 @@ async function volume(page, id, value) {
   }, value);
 }
 
-async function readerPage(browser, port, props, run) {
+async function readerPage(browser, port, props, run, init) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  if (init) await page.addInitScript(init);
   if (props.chunkBudget) await page.addInitScript(budget =>
     localStorage.setItem('scoreflow-chunking', JSON.stringify({ force: true, budget })), props.chunkBudget);
   const load = async patch => {
@@ -754,14 +755,15 @@ async function pickMelody(page, name, partName = 'Piano') {
 export async function checkProfilePickOctaves(browser, port, only) {
   const musicXml = await fixture('harmony/profiles');
   const high = musicXml.replaceAll('<octave>5', '<octave>6').replaceAll('<octave>4', '<octave>5');
-  for (const name of ['before pick', 'saved move', 'between picks', 'reset', 'transpose pin', 'beginner level']) {
+  for (const name of ['before pick', 'saved move', 'between picks', 'reset', 'transpose pin', 'beginner level', 'host range pin']) {
     if (only && only !== name) continue;
-    const level = name === 'beginner level' ? 'beginner' : 'intermediate';
+    const hostRange = name === 'host range pin';
+    const level = name === 'beginner level' || hostRange ? 'beginner' : 'intermediate';
     let ordinary;
     for (const profiled of [false, true]) {
       const roles = profiled ? profileRoles('trumpet', level) : profileBase;
       const partRoles = name === 'saved move' ? profileBase : roles;
-      const props = { musicXml: name === 'transpose pin' || name === 'beginner level' ? high : musicXml,
+      const props = { musicXml: name === 'transpose pin' || level === 'beginner' ? high : musicXml,
         partRoles, clock: true, persist: 'profile-octaves', settings: { rangeLevel: profiled ? 'intermediate' : level } };
       const result = await readerPage(browser, port, props, async (page, load) => {
         const toolbar = page.locator('.octave-toolbar');
@@ -793,7 +795,7 @@ export async function checkProfilePickOctaves(browser, port, only) {
           assert.deepEqual(Object.values(saved['P1-1'].switch.octaves), [12]);
           await load({ partRoles: roles });
         }
-        await pickMelody(page, name === 'transpose pin' ? 'Trombone' : 'Trumpet');
+        await pickMelody(page, name === 'transpose pin' || hostRange ? 'Trombone' : 'Trumpet');
         steps.push(await snapshot());
         if (name === 'before pick' || name === 'saved move') await move(2);
         if (name === 'between picks') {
@@ -817,6 +819,17 @@ export async function checkProfilePickOctaves(browser, port, only) {
             steps.push(await snapshot());
           }
         }
+        if (hostRange) {
+          await move(0);
+          steps.push(await snapshot());
+          for (const rangeLevel of ['advanced', 'beginner']) {
+            const renders = await page.evaluate(() => reader.state.renders);
+            await waitForRedraw(page, () => profiled ? enable(page, profileRoles('trumpet', rangeLevel))
+              : page.evaluate(rangeLevel => reader.render({ settings: { rangeLevel } }), rangeLevel));
+            steps.push(await snapshot());
+            assert.equal(await page.evaluate(() => reader.state.renders), renders + 1, 'one redraw per host range change');
+          }
+        }
         if (name === 'beginner level') {
           await pickMelody(page, 'Advanced');
           const advanced = await snapshot();
@@ -836,7 +849,7 @@ export async function checkProfilePickOctaves(browser, port, only) {
       if (profiled) assert.deepEqual(result, ordinary, `${name}: drawn notes and sounding schedule match the ordinary picker`);
       else {
         const expected = { 'before pick': [77, 67, 81, 74], 'saved move': [77, 67, 81, 74],
-          'between picks': [77, 79, 81, 74], reset: [65, 67, 69, 74] }[name];
+          'between picks': [77, 79, 81, 74], reset: [65, 67, 69, 74], 'host range pin': [65, 67, 69, 74] }[name];
         if (expected) assert.deepEqual(pitches.at(-1), expected);
         if (name === 'transpose pin') assert.equal(pitches.at(-1)[0], 77);
         ordinary = result;
@@ -1066,6 +1079,56 @@ const voices = cardRoles(cardBundle({ xml: twoVoices, overrides: [onlyFirst] }))
 const waitForCards = page => page.waitForFunction(() => reader.schedule?.events.some(event => event.gmSoundfont === 'acoustic_grand_piano'));
 const cardEvents = async page => (await schedule(page)).events.filter(event => event.id === chordId);
 
+export async function checkUnreadableCardBundle(browser, port) {
+  await readerPage(browser, port, { musicXml: twoVoices, partRoles: voices, settings: { bpm: 120 } }, async page => {
+    await waitForCards(page);
+    await Promise.race([
+      page.waitForEvent('pageerror').then(error => { throw error; }),
+      (async () => {
+        await page.evaluate(roles => {
+          roles.accompaniment.shapes = new Proxy(roles.accompaniment.shapes, {
+            ownKeys() { throw new Error('Unreadable shape bundle'); },
+          });
+          reader.render({ partRoles: roles });
+        }, voices);
+        await page.getByRole('status').filter({ hasText: 'Shape bundle rejected for this song.' }).waitFor();
+      })(),
+    ]);
+    assert.deepEqual((await mix(page)).diagnostics.filter(d => d.missingShape).map(d => d.reason), ['Rejected shape bundle']);
+    await page.evaluate(() => reader.play());
+    await page.waitForFunction(() => reader.attacks.some(attack => attack.sound === 'flute'));
+  }, () => {
+    // React's development profiler inspects props outside the reader.
+    console.timeStamp = undefined;
+  });
+  console.log('An unreadable bundle is rejected and the native player starts the melody.');
+}
+
+export async function checkCardStatusRegion(browser, port) {
+  const complete = cardRoles(cardBundle({ xml: twoVoices, approvedCards: [choice('C', corpus.cTop)] }));
+  const { chordVoice, ...withoutVoice } = complete.accompaniment;
+  for (const chrome of ['minimal', 'full']) {
+    await readerPage(browser, port, { musicXml: twoVoices, partRoles: complete, clock: true, chrome }, async page => {
+      const status = page.locator('.shape-status');
+      assert.equal(await status.count(), 1, `${chrome}: empty status is mounted before any gap`);
+      assert.equal(await status.getAttribute('role'), 'status');
+      assert.equal(await status.textContent(), '');
+      const original = await status.elementHandle();
+      const initialBox = await page.locator('.score-viewport').boundingBox();
+      await enable(page, voices);
+      await page.getByRole('status').filter({ hasText: 'Shape unavailable for C' }).waitFor();
+      assert.ok(await status.evaluate((node, original) => node === original, original));
+      await enable(page, complete);
+      await page.waitForFunction(node => node.isConnected && node.textContent === '', original);
+      assert.deepEqual(await page.locator('.score-viewport').boundingBox(), initialBox);
+      await enable(page, { ...complete, accompaniment: withoutVoice });
+      await status.waitFor({ state: 'detached' });
+      assert.deepEqual(await page.locator('.score-viewport').boundingBox(), initialBox, 'empty status takes no space');
+    });
+  }
+  console.log('Both chromes retain an empty live region without shifting the score when there is no message.');
+}
+
 export async function checkCardImports(browser, port) {
   const roles = cardRoles(cardBundle({ approvedCards: [choice('C', corpus.cTop), choice('F', corpus.fTop)] }));
   await readerPage(browser, port, { musicXml: cardXml, partRoles: roles, clock: true }, async page => {
@@ -1241,13 +1304,16 @@ export async function checkCardOwnersAndPick(browser, port) {
       await page.waitForFunction(() => reader.schedule);
       assert.deepEqual(await cardEvents(page), []);
       assert.ok((await mix(page)).diagnostics.every(d => !d.missingShape));
-      assert.equal(await page.locator('.shape-status').count(), 0);
+      assert.equal(await page.locator('.shape-status').count(), xml === silence ? 1 : 0);
+      assert.equal(await page.locator('.shape-status').filter({ hasText: /\S/ }).count(), 0);
     });
   }
 }
 
 export async function checkCardPlayback(browser, port) {
   await checkCardImports(browser, port);
+  await checkUnreadableCardBundle(browser, port);
+  await checkCardStatusRegion(browser, port);
   await checkCardVoices(browser, port);
   await checkPendingCardChanges(browser, port);
   await checkCardOwnersAndPick(browser, port);

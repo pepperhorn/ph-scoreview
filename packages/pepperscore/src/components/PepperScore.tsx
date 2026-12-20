@@ -844,6 +844,12 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     const before = previous?.staff === changedStaff ? previous.choice : partSwitches[changedStaff];
     if (JSON.stringify(before) !== JSON.stringify(audioSwitches[changedStaff])) stop(true);
   }, [activePick?.picked, profileStaff, partSwitches, audioSwitches, stop]);
+  const pruneProfilePins = (pitch: Pick<Prefs, 'scorePitch' | 'semitones' | 'keyFlip'>) => {
+    if (!profileStaff || !activePick?.picked) return;
+    const fitted = withoutStalePins(score, audioSwitches, pitch, profileDefaults, profileStaff);
+    if (fitted !== audioSwitches) setProfilePick({ ...activePick, choice: { ...activePick.choice, octaves: fitted[profileStaff]?.octaves ?? {} } });
+  };
+  useLayoutEffect(() => { pruneProfilePins(prefs); }, [profileLevel, profileDefaults.autoRange]);
   // A host clock owns the playhead: a transpose keeps it at the clock's time (it does not rebuild the timeline, so nothing would repaint it).
   const changePitch = (patch: Partial<Prefs>) => {
     if (!clockRef.current) stop(true);
@@ -851,10 +857,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     // A transpose, key flip or pitch view changes the auto-fit plan too, so drop the "as written" pins it no longer overrides.
     const pitch = { scorePitch: patch.scorePitch ?? prefs.scorePitch, semitones: patch.semitones ?? prefs.semitones, keyFlip: patch.keyFlip ?? prefs.keyFlip };
     changeSwitchPlan(current => current, activePick?.picked ? profileStaff : undefined, pitch);
-    if (profileStaff && activePick?.picked) {
-      const fitted = withoutStalePins(score, audioSwitches, pitch, hostSwitchDefaults(), profileStaff);
-      if (fitted !== audioSwitches) setProfilePick({ ...activePick, choice: { ...activePick.choice, octaves: fitted[profileStaff]?.octaves ?? {} } });
-    }
+    pruneProfilePins(pitch);
   };
   const transposeBy = (delta: number) => changePitch({ semitones: clampSemitones(prefs.semitones + delta) });
   /** Change the instrument switches (stops playback like a pitch change; nothing happens when they are unchanged). */
@@ -2444,7 +2447,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     </div>}
 
     <section className={`reader-area ps-${prefs.mode} ${readerParts.length > 4 ? 'has-many-staves' : ''} ${chrome.zoom ? '' : 'no-page-controls'}`}>
-      {shapeStatus && <div className="shape-status" role="status">{shapeStatus}</div>}
+      {face && <div className="shape-status" role="status">{shapeStatus}</div>}
       <div className="edge-fade edge-start"/><div className="edge-fade edge-end"/>
       <div className="score-viewport" ref={viewportRef} style={followContainer && prefs.mode === 'portrait' ? { touchAction: 'pan-y' } : undefined} onTouchStart={e => {
         if (chrome.zoom && readerParts.length > 4 && e.touches.length === 2) {
