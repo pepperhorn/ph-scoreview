@@ -8,8 +8,39 @@ import type { cardPlayback } from './backing';
 export type ChordsTab = {
   melodyId: string;
   lines: number;
-  measures: { layer: string; labels: { id: string; lines: string[] }[] }[];
+  measures: { layer: string; groups: { id: string; lines: string[]; spaces: number }[]; minWidth: number }[];
 };
+
+// Verovio's 100% harmony text uses 35.4 layout units per non-breaking space.
+// Bounds include the embedded Poppins face at 65% (46 units), and fret ink at 32.4 units.
+export const CHORD_MARKER_SIZE = 65;
+const SPACE_WIDTH = 35.4;
+const MARKER_EM = 46;
+const GROUP_GAP = 18;
+export const CHORDS_LABEL_WIDTH = 160;
+export const widestChordsBar = (tab: ChordsTab) => tab.measures.reduce((width, bar) => Math.max(width, bar.minWidth), 0);
+
+function passMarker(passes: number[]): string {
+  const runs: number[][] = [];
+  for (const pass of passes) {
+    const run = runs.at(-1);
+    if (run && run.at(-1)! + 1 === pass) run.push(pass);
+    else runs.push([pass]);
+  }
+  return runs.map(run => run.length >= 3 ? `${run[0]}–${run.at(-1)}` : run.join(', ')).join(', ') + '×';
+}
+
+function markerWidth(line: string): number {
+  // Per-character upper bounds for Poppins ink and advance, including a small side bearing.
+  const em = Array.from(line, char => char === ' ' || char === ',' ? .29 : char === '–' || char === '×' ? .74 : .67);
+  return MARKER_EM * (em.reduce((width, advance) => width + advance, 0) + .12);
+}
+
+/** Combined ink allowance at the two ends of a printed system. */
+export function widestChordsMarker(tab: ChordsTab): number {
+  return tab.measures.reduce((width, { groups }) => groups.reduce((max, { lines }) =>
+    Math.max(max, ...lines.map(markerWidth)), width), 0);
+}
 
 type Resolution = ReturnType<typeof cardPlayback>;
 type Fingering = { frets: readonly (readonly [string: number, fret: number])[]; piano: boolean };
@@ -67,7 +98,7 @@ function timed(duration: Fraction, event: (dur: string) => string): string {
 
 function tabMeasure(places: Place[], length: Fraction, bar: number): ChordsTab['measures'][number] {
   const parts: string[] = [];
-  const labels: ChordsTab['measures'][number]['labels'] = [];
+  const groups: ChordsTab['measures'][number]['groups'] = [];
   let cursor = ZERO;
   const space = (duration: Fraction, id = '') => timed(duration, dur => `<space${id} dur="${dur}"/>`);
   for (const [index, { beat, passes }] of places.entries()) {
@@ -86,29 +117,29 @@ function tabMeasure(places: Place[], length: Fraction, bar: number): ChordsTab['
     const maximum = fraction(variants.size);
     const span = compareFraction(available, maximum) > 0 ? maximum : available;
     const duration = fraction(span.n, span.d * variants.size);
-    const rhythm = variants.size === 1 ? '<tabDurSym/>' : '';
     for (const [variantIndex, { shape, passes: passNumbers }] of [...variants.values()].entries()) {
       const id = `ps-chords-tab-${bar}-${index}-${variantIndex}`;
       const xmlId = ` xml:id="${id}"`;
       const notes = shape.frets.map(([course, fret]) => `<note tab.course="${course}" tab.fret="${fret}"/>`).join('');
-      parts.push(notes ? timed(duration, dur => `<tabGrp${xmlId} dur="${dur}">${rhythm}${notes}</tabGrp>`)
+      parts.push(notes ? timed(duration, dur => `<tabGrp${xmlId} dur="${dur}">${notes}</tabGrp>`)
         : space(duration, xmlId));
+      const lines: string[] = [];
       if (variants.size > 1) {
-        const lines = passNumbers.length === 1 ? ['Pass ' + passNumbers[0]] : ['Passes'];
-        if (passNumbers.length > 1) {
-          for (let i = 0; i < passNumbers.length; i += 3) lines.push(passNumbers.slice(i, i + 3).join(', '));
-        }
-        if (shape.piano) lines.push('(piano)');
-        else if (!notes) lines.push('(silent)');
-        labels.push({ id, lines });
+        lines.push(passMarker(passNumbers));
+        if (shape.piano) lines.push('piano');
+        else if (!notes) lines.push('silent');
       }
+      const fretWidth = Math.max(0, ...shape.frets.map(([, fret]) => String(fret).length * 24));
+      const width = Math.max(fretWidth, ...lines.map(markerWidth)) + GROUP_GAP;
+      groups.push({ id, lines, spaces: Math.ceil(width / SPACE_WIDTH) });
     }
     cursor = addFraction(beat, span);
   }
-  if (!parts.length) return { layer: '<mSpace/>', labels };
+  if (!parts.length) return { layer: '<mSpace/>', groups, minWidth: 0 };
   const remaining = subFraction(length, cursor);
   if (remaining.n > 0) parts.push(space(remaining));
-  return { layer: parts.join(''), labels };
+  const minWidth = groups.reduce((width, group) => width + group.spaces * SPACE_WIDTH + GROUP_GAP, 0);
+  return { layer: parts.join(''), groups, minWidth };
 }
 
 export function chordTabFor(score: Score, timeline: BaseTimeline, cards: Resolution, face: CardFace, melodyId: string): ChordsTab {

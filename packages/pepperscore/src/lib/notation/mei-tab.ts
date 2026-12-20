@@ -31,7 +31,7 @@ import type { ChordsTab } from '../harmony/chord-tab';
 export type TabSpec = {
   /** Source numbers for authored clones, plus the standalone Chords TAB's own number when present. */
   generate: string[];
-  chords?: ChordsTab & { staff: string; after?: string };
+  chords?: ChordsTab & { staff: string; after?: string; symbolsFrom?: string };
   /** Approved fretless charts by notation staff. Custom tuning/capo do not apply. */
   fingers?: Record<string, 'violin' | 'cello'>;
   /** Staff-bound control events of a hidden notation staff move to this TAB staff (`n` → TAB `n`). */

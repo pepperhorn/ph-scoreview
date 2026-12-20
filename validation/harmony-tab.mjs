@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readerPage } from './harmony-reader.mjs';
 import { choice, corpus } from './fixtures/harmony/card-vectors.mjs';
-import { alternatives, longScore, repeatScore, restoreScore, rolesForTab, slashScore, vectorScore } from './fixtures/harmony/chord-tab.mjs';
+import { alternatives, denseScore, ensembleScore, hiddenHarmonyScore, importedTabScore, longScore, repeatScore, restoreScore, rolesForTab, slashScore, vectorScore } from './fixtures/harmony/chord-tab.mjs';
 
 const first = [[4, 0], [3, 0], [2, 0], [1, 3]];
 const second = [[4, 2], [3, 4], [2, 1], [1, 7]];
@@ -22,6 +22,7 @@ async function printTab(page, name) {
   await button.click();
   await page.getByText(/will have fewer than/).waitFor();
   const start = await page.evaluate(() => reader.tabPages.length);
+  const fit = await page.evaluate(() => reader.tabFits.at(-1));
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.pdf-save').click()]);
   await page.locator('.pdf-panel').waitFor({ state: 'detached' });
   const path = await download.path();
@@ -31,14 +32,193 @@ async function printTab(page, name) {
     await download.saveAs(join(output, name + '.pdf'));
     execFileSync('pdftoppm', ['-png', '-f', '1', '-l', '1', '-singlefile', path, join(output, name + '-print')], { stdio: 'pipe' });
   }
-  return { content, text };
+  const bbox = execFileSync('pdftotext', ['-bbox-layout', path, '-'], { encoding: 'utf8', stdio: 'pipe' });
+  const words = [...bbox.matchAll(/<word xMin="([^"]+)" yMin="([^"]+)" xMax="([^"]+)" yMax="([^"]+)">([^<]+)<\/word>/g)]
+    .map(([, left, top, right, bottom, word]) => ({ left: +left, top: +top, right: +right, bottom: +bottom, word }));
+  return { content, text, fit, words };
+}
+
+const center = box => (box.left + box.right) / 2;
+const sideGap = (one, next) => next.left - one.right;
+
+async function tabBounds(page) {
+  return page.evaluate(() => {
+    const bounds = node => {
+      if (!node) return null;
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      return { left, right, top, bottom };
+    };
+    const system = document.querySelector('.score-system');
+    return [...system.querySelectorAll('g.measure')].map(measure => {
+      const marks = [...measure.querySelectorAll('g.dir[id^="ps-chords-tab-"]')];
+      const groups = [...measure.querySelectorAll('g.tabGrp[id^="ps-chords-tab-"]')];
+      const staff = measure.querySelector('g.staff:has(g.tabGrp[id^="ps-chords-tab-"])');
+      const lines = staff && [...staff.querySelectorAll(':scope > path')].map(bounds);
+      const upper = bounds(staff?.previousElementSibling);
+      return {
+        system: bounds(system), upper, lower: lines?.[0],
+        measure: lines && { left: Math.min(...lines.map(line => line.left)), right: Math.max(...lines.map(line => line.right)) },
+        marks: marks.map(mark => {
+          const id = mark.id.replace(/-label$/, '');
+          const target = measure.querySelector('#' + id);
+          const axis = measure.querySelector('#' + id + '-spacing text');
+          return {
+            id, group: target?.classList.contains('tabGrp') ? bounds(target) : null,
+            axis: axis ? bounds(axis) : bounds(target),
+            lines: [...mark.querySelectorAll('text tspan[font-size]')].map(line => ({
+              ...bounds(line), text: line.textContent.trim(), y: Number(line.closest('tspan[y]')?.getAttribute('y') ?? mark.querySelector('text').getAttribute('y')),
+            })),
+          };
+        }),
+        groups: groups.map(bounds),
+        tabRhythm: groups.some(group => group.querySelector('.stem, .flag, .tabDurSym')),
+        melodyRhythm: !!measure.querySelector('g.staff:not(:has(g.tabGrp[id^="ps-chords-tab-"])) .stem'),
+      };
+    });
+  });
+}
+
+function checkGaps({ marks, groups }) {
+  for (const [index, mark] of marks.entries()) {
+    if (!index) continue;
+    const previous = marks[index - 1];
+    assert.ok(Math.min(...mark.lines.map(line => line.left)) > Math.max(...previous.lines.map(line => line.right)), 'space between marker boxes');
+  }
+  for (const [index, group] of groups.entries()) {
+    if (index) assert.ok(sideGap(groups[index - 1], group) > 1, 'space between frets');
+  }
+}
+
+function checkBounds(bar) {
+  checkGaps(bar);
+  const { marks, groups, measure, system, upper, lower } = bar;
+  for (const [index, mark] of marks.entries()) {
+    for (const line of mark.lines) {
+      assert.ok(Math.abs(center(line) - center(mark.group ?? mark.axis)) <= 1, 'marker centred over ' + mark.id);
+      assert.ok(line.left > measure.left && line.right < measure.right, 'marker inside bar ' + mark.id);
+      assert.ok(line.top >= upper.bottom - 1 && line.bottom <= lower.top + 1, 'marker row between staves ' + mark.id);
+    }
+    if (index) {
+      const previous = marks[index - 1];
+      if (mark.id.split('-').slice(0, -1).join('-') === previous.id.split('-').slice(0, -1).join('-')) {
+        assert.equal(mark.lines[0].y, previous.lines[0].y, 'first marker lines share a baseline');
+      }
+    }
+    if (mark.lines.length > 1) assert.ok(mark.lines[1].top >= mark.lines[0].bottom - 1, 'fallback below marker');
+  }
+  for (const group of groups) {
+    assert.ok(group.left > measure.left && group.right < measure.right, 'fret box inside bar');
+    assert.ok(group.left > system.left && group.right < system.right, 'fret box inside system');
+  }
+  assert.equal(bar.tabRhythm, false, 'Chords frets are stemless');
+  assert.equal(bar.melodyRhythm, true, 'melody rhythm stays visible');
+}
+
+function printedMarkerRows(pdf, passes) {
+  // Poppler reports each word in PDF points, including individual words in a marker list.
+  const words = pdf.words.filter(box => box.word.endsWith('×'));
+  assert.equal(words.length, passes, 'PDF contains each marker');
+  const margin = 12 * 72 / 25.4;
+  assert.ok(pdf.words.every(box => box.left >= margin - 1 && box.right <= 210 * 72 / 25.4 - margin + 1), 'PDF text within margins');
+  return words;
+}
+
+async function spacing(browser, port) {
+  let nominalAspect;
+  for (const changes of [2, 4]) {
+    for (const width of [390, 1280]) {
+      const data = denseScore(changes, { fallback: changes === 2 });
+      const roles = rolesForTab(data.xml, { ...data, face: 'ukulele' });
+      const name = `dense-${changes}-${width}`;
+      await readerPage(browser, port, { musicXml: data.xml, partRoles: roles, viewport: { width, height: 820 } }, async page => {
+        await waitForTab(page);
+        const [bar] = await tabBounds(page);
+        assert.equal(bar.marks.length, changes * 2);
+        checkBounds(bar);
+        if (changes === 2) assert.deepEqual(bar.marks.at(-1).lines.map(line => line.text), ['2×', 'piano']);
+        if (output) await page.screenshot({ path: join(output, name + '.png') });
+        const pdf = await printTab(page, name);
+        const marks = printedMarkerRows(pdf, changes * 2).sort((a, b) => a.left - b.left);
+        nominalAspect = (marks[0].right - marks[0].left) / (marks[0].bottom - marks[0].top);
+        assert.ok(marks.every((mark, index) => !index || sideGap(marks[index - 1], mark) > 1 && Math.abs(mark.top - marks[0].top) < .1), 'PDF marker boxes share a row with clearance');
+        for (const [index, mark] of marks.entries()) {
+          const fret = pdf.words.find(box => box.word === '7' && Math.abs(center(box) - center(mark)) < 1);
+          if (!bar.marks[index].group) {
+            const fallback = pdf.words.find(box => box.word === 'piano');
+            assert.ok(fallback && Math.abs(center(fallback) - center(mark)) < 1 && fallback.top > mark.bottom, 'PDF piano line centred below marker');
+          } else assert.ok(fret && fret.top > mark.top, 'PDF marker centred over its frets');
+        }
+      });
+    }
+  }
+  const data = denseScore(4, { passes: 12, distinct: true, bars: 3 });
+  const partRoles = rolesForTab(data.xml, { ...data, face: 'ukulele' });
+  await readerPage(browser, port, { musicXml: data.xml, partRoles, settings: { barsPerLine: 3 }, viewport: { width: 390, height: 820 } }, async page => {
+    await waitForTab(page);
+    const bars = await tabBounds(page);
+    assert.equal(bars.length, 3, 'explicit Vertical bar grouping');
+    checkBounds(bars[0]);
+    assert.equal(bars[0].marks.length, 48);
+    if (output) await page.screenshot({ path: join(output, 'twelve-passes.png') });
+    const pdf = await printTab(page, 'oversize-bar');
+    assert.deepEqual(pdf.fit, [1, 2], 'PDF preview gives the oversized bar a line of its own');
+    const marks = printedMarkerRows(pdf, 48).sort((a, b) => a.left - b.left);
+    assert.ok(marks.every((mark, index) => !index || sideGap(marks[index - 1], mark) > .2), 'width-fitted PDF preserves marker clearance');
+    const first = marks[0];
+    assert.ok(Math.abs((first.right - first.left) / (first.bottom - first.top) - nominalAspect) < .01, 'PDF scales the whole system uniformly');
+  });
+  const small = denseScore(2, { bars: 1 });
+  await readerPage(browser, port, { musicXml: small.xml, partRoles: rolesForTab(small.xml, { ...small, face: 'ukulele' }) }, async page => {
+    await waitForTab(page);
+    const [bar] = await tabBounds(page);
+    checkBounds(bar);
+    const viewport = await page.locator('.score-viewport').boundingBox();
+    assert.ok(Math.abs(center(bar.system) - (viewport.x + viewport.width / 2)) < 25, 'short Auto score centred at natural width');
+    assert.ok(bar.system.right - bar.system.left < viewport.width * .8);
+  });
+  await readerPage(browser, port, { musicXml: data.xml, partRoles, view: 'endless', viewport: { width: 390, height: 820 } }, async page => {
+    await waitForTab(page);
+    assert.equal((await tabBounds(page)).length, 3);
+    const { scroll, client } = await page.locator('.score-viewport').evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    assert.ok(scroll > client, 'Endless scrolls the spaced system');
+  });
+  console.log('Dense screen and PDF gaps, marker geometry, short-score centring, twelve passes and width fitting passed.');
+}
+
+async function verticalBoundary(browser, port) {
+  const score = denseScore(4, { bars: 4 });
+  await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }),
+    settings: { zoom: .55 }, viewport: { width: 1340, height: 820 } }, async page => {
+    await waitForTab(page);
+    assert.equal(await page.locator('.score-system').first().locator('g.measure').count(), 1, 'Vertical Auto reserves the Chords label');
+  });
+}
+
+async function denseGap(browser, port) {
+  const score = denseScore(4, { fallback: true, bars: 1 });
+  await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }),
+    viewport: { width: 390, height: 820 } }, async page => {
+    await waitForTab(page);
+    const [bar] = await tabBounds(page);
+    assert.equal(bar.marks.length, 8);
+    checkGaps(bar);
+  });
+}
+
+async function printBoundary(browser, port) {
+  const score = denseScore(4, { passes: 3, distinct: true, bars: 4 });
+  await readerPage(browser, port, { musicXml: score.xml, partRoles: rolesForTab(score.xml, { ...score, face: 'ukulele' }) }, async page => {
+    await page.getByRole('button', { name: 'Export PDF' }).click();
+    await page.getByText(/will have fewer than/).waitFor();
+    assert.deepEqual(await page.evaluate(() => reader.tabFits.at(-1)), [1, 3], 'PDF preflight reserves the Poppins marker bounds');
+  });
 }
 
 async function vectors(browser, port) {
   const cases = [
     ['guitar-top3', vectorScore, {}, {}, [[[3, 0], [2, 1], [1, 0]], [[3, 0], [2, 0], [1, 1]], topF]],
     ['guitar', vectorScore, {}, {}, [[], [], [[6, 1], [5, 3], [4, 3], [3, 2], [2, 1], [1, 1]]]],
-    ['ukulele', vectorScore, {}, {}, [first, [], []]],
+    ['ukulele', vectorScore, {}, {}, [[[4, 5], [3, 2], [2, 3], [1, 1]], [], []]],
     ['guitar-top3', slashScore, { cards: [choice('F/C', corpus.fTop)] }, {}, [topF]],
     ['guitar-top3', slashScore, { cards: [choice('G/D', corpus.fTop, 2, 'D')] }, { semitones: 2, capo: 2 }, [topF]],
   ];
@@ -50,6 +230,7 @@ async function vectors(browser, port) {
       await waitForTab(page);
       const view = await screen(page);
       const pdf = await printTab(page);
+      assert.equal(await page.locator('g.tabGrp[id^="ps-chords-tab-"] :is(.stem,.flag,.tabDurSym)').count(), 0, 'agreed frets have no stems or flags');
       assert.deepEqual({
         screen: view.map(({ groups }) => groups[0] ?? []),
         pdf: pdf.content.map(({ groups }) => groups[0] ?? []),
@@ -78,7 +259,7 @@ async function repeatPasses(browser, port) {
         await waitForTab(page);
         const expected = [{
           groups: fallback ? [first] : [first, second],
-          passes: ['Pass 1', fallback ? 'Pass 2 (piano)' : 'Pass 2'],
+          passes: ['1×', fallback ? '2× piano' : '2×'],
         }];
         const screenContent = selectGroups(await screen(page));
         const bounds = await page.evaluate(() => {
@@ -101,8 +282,9 @@ async function repeatPasses(browser, port) {
         assert.deepEqual({ screen: screenContent, pdf: selectGroups(pdf.content) },
           { screen: expected, pdf: expected }, 'repeat screen and PDF alternatives');
         assert.match(pdf.text, /Chords/);
-        assert.match(pdf.text, /Pass 1/);
-        assert.match(pdf.text, fallback ? /Pass 2\s+\(piano\)/ : /Pass 2/);
+        assert.match(pdf.text, /1×/);
+        assert.match(pdf.text, /2×/);
+        if (fallback) assert.match(pdf.text, /piano/);
       });
     }
   }
@@ -110,10 +292,29 @@ async function repeatPasses(browser, port) {
     musicXml: restoreScore, clock: true, partRoles: rolesForTab(restoreScore), settings: { zoom: .5 },
   }, async page => {
     await waitForTab(page);
-    const restored = { groups: [[[3, 0], [2, 1], [1, 0]], topF], passes: ['Pass 1', 'Pass 2'] };
+    const restored = { groups: [[[3, 0], [2, 1], [1, 0]], topF], passes: ['1×', '2×'] };
     assert.deepEqual(selectGroups(await screen(page))[2], restored, 'carried C and restored F at unmarked repeat start');
     assert.deepEqual(selectGroups((await printTab(page)).content)[2], restored, 'carried and restored chords in the PDF');
   });
+  const withoutCarry = restoreScore.replace(/<harmony id="chord-C">.*?<\/harmony>/, '');
+  const repeatCases = [
+    [repeatScore.replace('direction="backward"', 'direction="backward" times="4"'), 'ukulele',
+      [...alternatives, { ...alternatives[1], occurrence: 3 }], 0, ['1, 3×', '2, 4×']],
+    [repeatScore.replace('direction="backward"', 'direction="backward" times="4"'), 'ukulele',
+      [alternatives[0], { ...alternatives[1], occurrence: 3 }], 0, ['1–3×', '4×']],
+    [withoutCarry, 'guitar-top3', [], 2, ['1× silent', '2×']],
+  ];
+  for (const [xml, face, overrides, bar, passes] of repeatCases) {
+    const cards = face === 'ukulele' ? [choice('C', corpus.cUke)] : undefined;
+    await readerPage(browser, port, { musicXml: xml, partRoles: rolesForTab(xml, { face, overrides, cards }) }, async page => {
+      await waitForTab(page);
+      const content = (await screen(page))[bar];
+      assert.deepEqual(content.passes, passes, 'pass labels follow their written change');
+      assert.deepEqual((await printTab(page)).content[bar], content, 'PDF retains ranges, lists and silent alternatives');
+      if (xml === withoutCarry) assert.deepEqual(content.groups, [topF], 'only the second pass has frets');
+      else assert.deepEqual(content.groups, [first, second], 'groups stay associated with the compressed pass markers');
+    });
+  }
   console.log('Repeat alternatives, piano fallback, and carried and restored chords at an unmarked repeat start passed.');
 }
 
@@ -225,6 +426,14 @@ async function audioHold(browser, port) {
     assert.ok(await page.locator('.reader-note.is-playing').first().isVisible());
     assert.deepEqual(await page.evaluate(async () => ({ schedule: reader.schedule, parts: (await reader.record()).parts })), before);
     await page.evaluate(() => reader.handle.stop());
+    await page.getByRole('button', { name: 'Track mixer' }).click();
+    await page.getByRole('button', { name: 'Show Chords' }).click();
+    await page.getByRole('button', { name: 'Close track mixer' }).click();
+    await waitForTab(page);
+    await page.evaluate(() => reader.play());
+    await page.waitForFunction(() => reader.attacks.filter(event => event.sound === 'acoustic_guitar_nylon').length >= 6);
+    assert.deepEqual(await attacks(), [55, 60, 64, 55, 60, 64], 'a visible staff adds no attacks at playback start');
+    await page.evaluate(() => reader.handle.stop());
   });
   console.log('The mixer changes Chords visibility and print during a native hold without extra attacks or saved fields.');
 }
@@ -238,7 +447,7 @@ async function countStaves(browser, port) {
   }, async page => {
     await page.waitForFunction(() => reader.chunkRenders.some(chunk => chunk.start === 0)
       && !document.querySelector('.is-painting') && document.querySelector('.score-system svg'));
-    assert.deepEqual((await screen(page))[0].staves, [1, 101, 2, 103, 3], 'five engraved staves in Both');
+    assert.deepEqual((await screen(page))[0].staves, [1, 101, 103, 3, 2], 'five engraved staves in Both');
     const firstLoad = await page.evaluate(() => reader.chunkRenders.find(chunk => chunk.start === 0));
     observed.firstChunk = firstLoad.measures;
   }, undefined, page => observeModule(page, '/lib/verovio.worker.ts', 'load(target, data, options);', `
@@ -270,6 +479,127 @@ async function countStaves(browser, port) {
   console.log('Real render chunk core, five-staff Endless sizing and ten-staff boundary passed.');
 }
 
+async function staffOrder(browser, port) {
+  for (const [tabView, reference, hidden, grand, expected] of [
+    ['notation', false, false, false, [1, 103, 2]],
+    ['notation', true, false, false, [1, 103, 3, 2]],
+    ['tab', false, false, false, [101, 103, 2]],
+    ['tab', true, false, false, [101, 103, 3, 2]],
+    ['both', false, false, false, [1, 101, 103, 2]],
+    ['both', true, false, false, [1, 101, 103, 3, 2]],
+    ['both', false, true, false, [103, 2]],
+    ['both', true, true, false, [103, 2]],
+    ['notation', false, false, true, [1, 2, 104, 3]],
+    ['notation', true, false, true, [1, 2, 104, 4, 3]],
+  ]) {
+    const xml = ensembleScore(grand);
+    const partRoles = rolesForTab(xml, { reference, parts: 2 });
+    if (hidden) Object.assign(partRoles.bindings.parts.P1, { visible: false, print: false });
+    await readerPage(browser, port, { musicXml: xml, partRoles, settings: { tabView }, viewport: { width: 1280, height: 1000 } }, async page => {
+      await waitForTab(page);
+      assert.deepEqual((await screen(page))[0].staves, expected, 'Chords follows the bound melody representations');
+      const name = grand && reference ? 'grand-staff-order' : undefined;
+      if (name && output) await page.screenshot({ path: join(output, name + '.png') });
+      assert.deepEqual((await printTab(page, name)).content[0].staves, expected, 'PDF follows the same staff order');
+    });
+  }
+  const xml = importedTabScore();
+  const partRoles = rolesForTab(xml, { parts: 2 });
+  await readerPage(browser, port, { musicXml: xml, partRoles, settings: { tabView: 'both' } }, async page => {
+    await waitForTab(page);
+    assert.deepEqual((await screen(page))[0].staves, [1, 2, 104, 3], 'Chords follows imported melody TAB');
+    assert.deepEqual((await printTab(page)).content[0].staves, [1, 2, 104, 3]);
+  });
+  console.log('Staff order passed for notation, TAB and Both, with reference, hidden melody and a grand staff.');
+}
+
+async function practice(browser, port) {
+  const xml = ensembleScore();
+  const partRoles = rolesForTab(xml, { visible: null, print: null, parts: 2 });
+  const preset = { ...partRoles, practice: { targets: [{ partId: 'P1' }] } };
+  const mixer = page => page.getByRole('button', { name: 'Track mixer' }).click();
+  const closeMixer = page => page.getByRole('button', { name: 'Close track mixer' }).click();
+  await readerPage(browser, port, { musicXml: xml, partRoles }, async page => {
+    await mixer(page);
+    const row = page.locator('.mixer-track[data-track-id="backing:chords"]');
+    assert.match(await row.locator('.mixer-backing-voice span').innerText(), /guitar/i);
+    await row.getByRole('button', { name: 'Show Chords' }).click();
+    await row.locator('.mixer-print-button').click();
+    await closeMixer(page);
+    await waitForTab(page);
+    for (const [roles, visible, print, practicing] of [
+      [preset, false, false, true],
+      ...['visible', 'print'].map(field => [{ ...preset, bindings: { ...preset.bindings,
+        generated: { chords: { ...preset.bindings.generated.chords, [field]: true } } } }, field === 'visible', field === 'print', true]),
+      [partRoles, true, true, false],
+    ]) {
+      await updateRoles(page, roles);
+      await page.waitForFunction(({ visible, print }) => {
+        const chords = reader.mix?.tracks.find(track => track.id === 'backing:chords');
+        return chords?.visible === visible && chords.print === print && !document.querySelector('.is-painting')
+          && !!document.querySelector('g.tabGrp[id^="ps-chords-tab-"]') === visible;
+      }, { visible, print });
+      assert.equal((await screen(page))[0].staves.includes(103), visible, 'practice screen override');
+      const pdf = await printTab(page);
+      assert.equal(pdf.content[0].staves.includes(103), print, 'practice print override');
+      await mixer(page);
+      assert.equal(await row.locator('.mixer-visibility-button, .mixer-print-button').count(), practicing ? 0 : 2);
+      await closeMixer(page);
+    }
+  });
+  console.log('Practice suppresses Show and Print session edits independently, permits host overrides and restores both choices on exit.');
+}
+
+async function chordNames(browser, port) {
+  const xml = hiddenHarmonyScore(13);
+  const partRoles = rolesForTab(xml, { only: true, cards: [choice('G/D', corpus.fTop, 2, 'D')] });
+  const expected = ['G/D', 'B'];
+  const visibleNames = page => page.evaluate(() => [...document.querySelectorAll('g.measure')].map(measure =>
+    [...measure.querySelectorAll('g.harm:not([id$="-spacing"])')].map(harm => harm.textContent.trim())));
+  await readerPage(browser, port, {
+    musicXml: xml, partRoles, settings: { chordSymbols: true, semitones: 2, capo: 2, barsPerLine: 1 },
+    chunkBudget: 5, viewport: { width: 1280, height: 850 },
+  }, async page => {
+    await waitForTab(page);
+    assert.deepEqual((await visibleNames(page))[0], expected, 'Chords-only chord names include the missing shape');
+    assert.equal((await screen(page))[0].groups.length, 1);
+    assert.ok(await page.evaluate(() => reader.chunkedImport));
+    await page.evaluate(() => reader.handle.seekToMeasure(12));
+    await page.waitForFunction(() => document.querySelector('.score-system[data-first-measure="13"] g.harm:not([id$="-spacing"])'));
+    if (output) await page.screenshot({ path: join(output, 'chords-only-missing-shape.png') });
+    const pdf = await printTab(page, 'chords-only-missing-shape');
+    assert.equal(pdf.words.filter(word => word.word === expected[0]).length, 2);
+    assert.equal(pdf.words.filter(word => word.word === expected[1]).length, 2);
+    const anchors = await page.evaluate(({ expected }) => {
+      const extract = ({ mei }) => [...new DOMParser().parseFromString(mei, 'application/xml').querySelectorAll('measure')].flatMap(measure =>
+        [...measure.querySelectorAll('harm:not([color])')].filter(harm => expected.includes(harm.textContent.trim())).map(harm =>
+          [measure.getAttribute('n'), harm.getAttribute('staff'), harm.getAttribute('tstamp'), harm.textContent.trim()]));
+      return Object.fromEntries(['screen', 'pdf'].map(type => [type, [...new Map(reader.chordViews.filter(view => view.type === type)
+        .flatMap(extract).map(row => [row.join(':'), row])).values()]]));
+    }, { expected });
+    const wanted = ['1', '13'].flatMap(bar => [[bar, '102', '1', expected[0]], [bar, '102', '2', expected[1]]]);
+    for (const type of ['screen', 'pdf']) assert.deepEqual(anchors[type], wanted, 'names stay on Chords at the authored bars and beats');
+    await page.evaluate(() => reader.render({ settings: { chordSymbols: false, semitones: 2, capo: 2, barsPerLine: 1 } }));
+    await page.waitForFunction(() => !document.querySelector('.is-painting') && !document.querySelector('g.harm:not([id$="-spacing"])'));
+    assert.doesNotMatch((await printTab(page)).text, /G\/D/);
+    const visible = structuredClone(partRoles);
+    Object.assign(visible.bindings.parts.P1, { visible: true, print: true });
+    await page.evaluate(input => reader.render(input), { partRoles: visible, settings: { tabView: 'tab', chordSymbols: true, semitones: 2, capo: 2, barsPerLine: 1 } });
+    await page.waitForFunction(() => !document.querySelector('.is-painting') && document.querySelector('g.staff[data-n="101"]'));
+    assert.deepEqual((await visibleNames(page))[0], expected, 'melody TAB gets one set of names');
+    assert.equal((await printTab(page)).text.split(expected[0]).length - 1, 2);
+  }, undefined, async page => {
+    await observeModule(page, '/lib/verovio.worker.ts', 'load(target, data, options);', `
+      self.postMessage({chordView: {type: 'screen', mei: data}});
+    `);
+    await observeModule(page, '/lib/pdf/engrave.worker.ts', 'load(plannedMei, chordTab ?', `
+      const post = self.postMessage.bind(self);
+      self.postMessage = data => post({...data, chordView: {type: 'pdf', mei: plannedMei}});
+    `);
+  });
+  console.log('Chords-only symbols keep their spelling, staff and authored position in a later chunk and PDF.');
+}
+
 export async function checkChordsTab(browser, port, focus = '') {
   if (output) await mkdir(output, { recursive: true });
   if (!focus || focus === 'vectors') await vectors(browser, port);
@@ -277,4 +607,11 @@ export async function checkChordsTab(browser, port, focus = '') {
   if (!focus || focus === 'visibility') await visibility(browser, port);
   if (!focus || focus === 'audio') await audioHold(browser, port);
   if (!focus || focus === 'counts') await countStaves(browser, port);
+  if (!focus || focus === 'spacing') await spacing(browser, port);
+  if (!focus || focus === 'gap') await denseGap(browser, port);
+  if (!focus || focus === 'vertical-boundary') await verticalBoundary(browser, port);
+  if (!focus || focus === 'print-boundary') await printBoundary(browser, port);
+  if (!focus || focus === 'order') await staffOrder(browser, port);
+  if (!focus || focus === 'practice') await practice(browser, port);
+  if (!focus || focus === 'names') await chordNames(browser, port);
 }

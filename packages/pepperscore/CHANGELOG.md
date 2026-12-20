@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Hosts can supply verified guitar or ukulele cards for generated Chords, with per-visit overrides. Missing cards play piano on the same track and produce a structured gap diagnostic. Card lookup uses the concert key at the chord onset, capo and face.
+- Card-backed generated Chords TAB has separate screen and PDF controls in the mixer and in the host's `visible` and `print` fields. Both default to off.
 
 - Twelve optional accompaniment profiles fit the displayed melody by phrase and project the silent reference in the matching written key and clef on screen and in PDF. Piano uses a bass-clef left-hand reference. Ukulele uses re-entrant TAB. Profile and range edits leave the sounding schedule and saved part switches intact.
 - An instrument picked under an accompaniment profile also changes the melody's sound for the session. Playback uses the displayed range level and keeps reader octave moves in sync with the score. **As written** plays the source sound. Generated backing and saved part switches keep their previous settings.

@@ -32,10 +32,56 @@ export const restoreScore = melodyScore([
   [forward + harmony('C'), ''], [ending + harmony('F'), endRepeat], [forward, ''], ['', backward],
 ]);
 
+const guitarNote = (duration, type) => note.replace('<duration>4</duration>', '<duration>' + duration + '</duration>')
+  .replace('<type>whole</type>', '<type>' + type + '</type>');
+
+export function denseScore(changes, { passes = 2, fallback = false, bars = 2, distinct = false } = {}) {
+  const roots = fallback ? ['C', 'D', 'G', 'F'] : ['C', 'F', 'G', 'A'];
+  const ids = roots.slice(0, changes).map(root => 'chord-' + root);
+  const chordNotes = roots.slice(0, changes).map(root => harmony(root) + guitarNote(4 / changes, changes === 2 ? 'half' : 'quarter')).join('');
+  const first = forward + chordNotes + backward.replace('direction="backward"', `direction="backward" times="${passes}"`);
+  const xml = melodyScore([['', ''], ...Array.from({ length: bars - 1 }, () => ['', ''])]).replace(note, first);
+  const variants = distinct ? Array.from({ length: passes }, (_, pass) => pass) : [0, 1];
+  const overrides = ids.flatMap((eventId, i) => variants.filter(pass => !fallback || i !== 1 || pass === 0)
+    .map(pass => ({ eventId, occurrence: pass, ...choice(roots[i], synthetic([2 + pass, 4, 1 + i, 7], 'ukulele')) })));
+  return { xml, overrides, cards: roots.flatMap((root, i) => fallback && i === 1 ? [] : [choice(root, synthetic([2, 4, 1 + i, 7], 'ukulele'))]) };
+}
+
+export function ensembleScore(grand = false) {
+  const xml = melodyScore([[harmony('C'), ''], [harmony('F'), '']], 2);
+  if (!grand) return xml;
+  return xml.replace(/<part id="P1">([\s\S]*?)<\/part>/, (_, content) => '<part id="P1">' + content
+    .replace('<clef>', '<staves>2</staves><clef>')
+    .replace('</attributes>', '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>')
+    .replaceAll(note, note.replace('</note>', '<staff>1</staff></note>') + '<backup><duration>4</duration></backup>' +
+      note.replace('<octave>4</octave>', '<octave>3</octave>').replace('</note>', '<staff>2</staff></note>'))
+    + '</part>');
+}
+
+export function importedTabScore() {
+  const tab = '<part id="TAB">' + [1, 2].map(bar => `<measure number="${bar}">`
+    + (bar === 1 ? attributes.replace('<sign>G</sign><line>2</line>', '<sign>TAB</sign><line>5</line>') : '')
+    + note.replace('</note>', '<notations><technical><string>1</string><fret>0</fret></technical></notations></note>')
+    + '</measure>').join('') + '</part>';
+  return ensembleScore().replace('<score-part id="P2">', '<score-part id="TAB"><part-name>Guitar TAB</part-name></score-part><score-part id="P2">')
+    .replace('<part id="P2">', tab + '<part id="P2">');
+}
+
+export function hiddenHarmonyScore(bars = 1) {
+  const change = harmony('F', 'major', '<bass><bass-step>C</bass-step></bass>');
+  const offNote = '<harmony id="off-note"><root><root-step>A</root-step></root><kind>major</kind><offset>-1</offset></harmony>';
+  const events = change + guitarNote(2, 'half') + offNote + guitarNote(2, 'half');
+  let bar = 0;
+  return melodyScore(Array.from({ length: bars }, () => ['', ''])).replaceAll(note, () => {
+    const index = bar++;
+    return index === 0 || index === bars - 1 ? events.replaceAll('id="', `id="bar-${index}-`) : note;
+  });
+}
+
 export const pinned = {
   'guitar-top3': [choice('C', corpus.cTop), choice('G7', corpus.g7Top), choice('F', corpus.fTop)],
   guitar: [choice('F', corpus.fSix)],
-  ukulele: [choice('C', corpus.cUke)],
+  ukulele: [choice('C', synthetic([5, 2, 3, 1], 'ukulele'))],
 };
 export const alternatives = [
   { eventId: 'chord-C', occurrence: 0, ...choice('C', corpus.cUke) },

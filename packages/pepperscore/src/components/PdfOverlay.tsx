@@ -83,7 +83,7 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
           { paper, maxBars: bars, font, files, spacingStaff: layout.spacingStaff, annotationRoom: layout.laneHeight, headingMm: metadata.length ? 8 + metadata.length * 4 : 0 }, controller.signal);
         if (controller.signal.aborted) return;
         const reduced = result.lines.filter(line => line.count < bars).length;
-        setFit(`${reduced} ${reduced === 1 ? 'line will' : 'lines will'} have fewer than ${bars} bars on ${paper.toUpperCase()}.${result.shrunk ? ' A tall system is reduced to fit the page.' : ''}`);
+        setFit(`${reduced} ${reduced === 1 ? 'line will' : 'lines will'} have fewer than ${bars} bars on ${paper.toUpperCase()}.${result.shrunk ? ' A system is reduced to fit the page.' : ''}`);
       } catch (failure) {
         if (!controller.signal.aborted) setFit(`Fit check unavailable: ${failure instanceof Error ? failure.message : String(failure)}. You can still Save.`);
       }

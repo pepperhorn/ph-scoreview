@@ -137,7 +137,7 @@ function authored(part: Part, binding: Binding | undefined, options: Options, se
 }
 
 function backing(tracks: ReturnType<typeof authored>[], options: Options, session: Session,
-  generated: GeneratedRules | undefined, diagnostics: Diagnostic[]) {
+  generated: GeneratedRules | undefined, diagnostics: Diagnostic[], selected: Selection) {
   const requested = new Set(options.generate);
   if (!requested.size) return [];
   let ambiguous = false;
@@ -154,7 +154,8 @@ function backing(tracks: ReturnType<typeof authored>[], options: Options, sessio
     const key = JSON.stringify([options.arrangement, options.edition, options.revision, 'generated', fn]);
     const voice = fn === 'chords' && options.chordFace ? cardVoice : backingParts.find(part => part.id === (fn === 'chords' ? CHORDS : BASS))!;
     const canDisplay = fn === 'chords' && !!options.chordFace;
-    const controls = { ...accompaniment, ...session.edits.get(key), ...generated.get(fn) };
+    const preset = canDisplay && selected && { visible: false, print: false };
+    const controls = { ...accompaniment, ...session.edits.get(key), ...preset, ...generated.get(fn) };
     return {
       ...voice, generated: true, controlled: controlled(generated.get(fn)), key, bound: true, name: fn === 'chords' ? 'Chords' : 'Bass',
       ...controls,
@@ -203,7 +204,7 @@ export function resolvePartRoles(score: Score, options: Options) {
   const harmony = staves.find(track => track.id === harmonyStaffId && track.key && track.role === 'melody');
   const missing = !harmony && harmonyStaffId !== undefined;
   if (missing) diagnostics.push({ origin: 'generation', target: harmonyStaffId, reason: 'Expected a mapped melody staff' });
-  const extra = session && !missing ? backing(staves, options, session, generated, diagnostics) : [];
+  const extra = session && !missing ? backing(staves, options, session, generated, diagnostics, selected) : [];
   const tracks = [...staves, ...extra];
   const screen = staves.filter(track => track.visible);
   const print = staves.filter(track => track.print);

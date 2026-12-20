@@ -10,6 +10,7 @@
 
 import { clefElement, keySigTag, staffKeyAt, type SpellingSpec } from './mei-spelling';
 import type { TabSpec } from './mei-tab';
+import { CHORD_MARKER_SIZE } from '../harmony/chord-tab';
 
 /** A start tag, end tag or self-closing tag; comments, processing instructions, CDATA and DOCTYPE match without a name. */
 const TAG = /<(?:!--[\s\S]*?--|\?[\s\S]*?\?|!\[CDATA\[[\s\S]*?\]\]|!DOCTYPE[^>]*|(\/?)([A-Za-z_][\w.:-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*(\/?))>/g;
@@ -139,7 +140,7 @@ export type ViewSpec = {
 const ALWAYS_DROPPED = new Set(['meiHead', 'label', 'labelAbbr', 'sb', 'pb', 'pgHead', 'pgFoot']);
 
 /** Pass 1 for hidden staves: IDs inside removed staves and staff-bound events, and the `staffGrp`s (by ordinal) left without a staffDef. */
-function hiddenContent(mei: string, hidden: Set<string>): { removed: Set<string>; emptyGroups: Set<number> } {
+function hiddenContent(mei: string, hidden: Set<string>, insertAfter?: string): { removed: Set<string>; emptyGroups: Set<number> } {
   const removed = new Set<string>();
   const survivors: number[] = [];
   const openGroups: number[] = [];
@@ -162,6 +163,9 @@ function hiddenContent(mei: string, hidden: Set<string>): { removed: Set<string>
       drop = staves.length > 0 && staves.every(token => hidden.has(token));
     }
     if (drop) {
+      if (insertAfter && name === 'staffDef' && attributeOf(attributes, 'n') === insertAfter) {
+        for (const group of openGroups) survivors[group]++;
+      }
       const id = idOf(attributes); if (id) removed.add(id);
       if (!selfClosing) skip = 1;
       return;
@@ -182,7 +186,8 @@ function hiddenContent(mei: string, hidden: Set<string>): { removed: Set<string>
 export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinity, breakOffset = 0): string {
   const breakBefore = spec.breakBefore === undefined ? undefined : new Set(spec.breakBefore);
   const hidden = new Set(spec.hiddenStaves);
-  const { removed, emptyGroups } = hidden.size ? hiddenContent(mei, hidden) : { removed: new Set<string>(), emptyGroups: new Set<number>() };
+  const chords = spec.tab?.chords;
+  const { removed, emptyGroups } = hidden.size ? hiddenContent(mei, hidden, chords?.after) : { removed: new Set<string>(), emptyGroups: new Set<number>() };
   const refersToRemoved = (value: string | null) => removed.size > 0 && tokensOf(value).some(token => removed.has(reference(token)));
   const out: string[] = [];
   const open: string[] = [];
@@ -195,8 +200,8 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
   // figured bass (`<fb>`, not allowed in `<rend>`) keep their size.
   const harmSize = spec.chordSymbols && spec.harmSize && spec.harmSize !== 100 ? Math.round(spec.harmSize) : 0;
   let harmWraps = 0;
+  let projectedHarmAt = -1;
   let referenceDefined = false, referenceDrawn = false;
-  const chords = spec.tab?.chords;
   let chordsDefined = false, chordsDrawn = false;
   const chordsDef = chords
     ? `<staffDef n="${chords.staff}" lines="${chords.lines}" notationtype="tab.guitar" keysig="0"><label>Chords</label><clef shape="TAB" line="${chords.lines - 1}"/></staffDef>`
@@ -213,7 +218,7 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     chordsDrawn = true;
   };
   const written = spec.reference && spec.spelling?.reference;
-  const anchor = written && (chords?.after ?? spec.tab?.retarget[written.sourceStaff] ?? written.sourceStaff);
+  const anchor = chords?.after ?? (written && (spec.tab?.retarget[written.sourceStaff] ?? written.sourceStaff));
   const referenceKey = (bar: number) => {
     const key = written && spec.spelling && staffKeyAt(spec.spelling, written.sourceStaff, bar);
     return key ? keySigTag(key) : '';
@@ -244,6 +249,8 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       : `<staffDef n="${spec.reference.staff}" lines="5" clef.shape="G" clef.line="2">${label}</staffDef>`);
     referenceDefined = true;
   };
+  const appendAfterDef = () => { appendChordsDef(true); appendReferenceDef(); };
+  const appendAfterStaff = () => { appendChords(); appendReference(); };
   let sourceStaffOpen = false, sourceDefOpen = false;
   scan(mei, ({ closing, name, attributes, selfClosing, index, length }) => {
     if (!skip) out.push(mei.slice(last, index));
@@ -251,10 +258,16 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     const tag = mei.slice(index, index + length);
     if (closing) {
       if (skip) { skip--; return; }
+      if (name === 'harm' && projectedHarmAt >= 0) {
+        const text = mei.slice(projectedHarmAt, index).replace(/<[^>]*>/g, '').trim();
+        // The projected symbol has no melody glyphs to give it room. Allow for wider display-font advances.
+        out.push(' '.repeat(2 + Math.ceil(text.length / 3)));
+        projectedHarmAt = -1;
+      }
       if (name === 'harm' && harmWraps && open.at(-1) === 'rend') { open.pop(); harmWraps--; out.push('</rend>'); }
       if (name === 'staffGrp') {
-        if (!anchor || hidden.has(anchor)) appendReferenceDef();
-        if (!spec.reference && open.at(-2) === 'scoreDef') appendChordsDef(true);
+        if (!anchor || !chords && hidden.has(anchor)) appendReferenceDef();
+        if (!spec.reference && !anchor && open.at(-2) === 'scoreDef') appendChordsDef(true);
         if (written && measureIndex > 0 && open.at(-2) === 'scoreDef') boundaryGroupEnd = out.length;
       }
       if (written && measureIndex > 0 && name === 'scoreDef') boundaryDefEnd = out.length;
@@ -262,15 +275,22 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       if (name === 'measure') {
         appendReference();
         appendChords();
-        if (chords) for (const { id, lines } of chordMeasure()?.labels ?? []) {
-          out.push(`<dir xml:id="${id}-label" staff="${chords.staff}" startid="#${id}" place="above"><rend fontsize="65%" halign="center">${lines.join(' <lb/>')}</rend></dir>`);
+        if (chords) for (const { id, lines, spaces } of chordMeasure()?.groups ?? []) {
+          const target = `staff="${chords.staff}" startid="#${id}" place="above"`;
+          if (lines.length) {
+            const text = lines.map(line => `<rend fontsize="${CHORD_MARKER_SIZE}%">${line}</rend>`).join('<lb/>');
+            // The outer size sets line spacing, leaving room for Poppins' ascent and descent.
+            out.push(`<dir xml:id="${id}-label" ${target} vgrp="200"><rend fontsize="100%" halign="center">${text}</rend></dir>`);
+          }
+          // Harmony reserves horizontal space in Verovio's natural layout, including for a fretless alternative.
+          out.push(`<harm xml:id="${id}-spacing" ${target} color="transparent"><rend halign="center">${' '.repeat(spaces)}</rend></harm>`);
         }
       }
       open.pop();
       wrapperStart = -1;
       out.push(tag);
-      if (name === 'staffDef' && sourceDefOpen) { appendReferenceDef(); sourceDefOpen = false; }
-      if (name === 'staff' && sourceStaffOpen) { appendReference(); sourceStaffOpen = false; }
+      if (name === 'staffDef' && sourceDefOpen) { appendAfterDef(); sourceDefOpen = false; }
+      if (name === 'staff' && sourceStaffOpen) { appendAfterStaff(); sourceStaffOpen = false; }
       if (name === 'measure' && closeMeasure()) { stoppedAt = last; return true; }
       return;
     }
@@ -282,7 +302,12 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     }
     let drop = ALWAYS_DROPPED.has(name) || (name === 'harm' && !spec.chordSymbols);
     let rewritten = tag;
-    if (!drop && hidden.size) {
+    const moveHarmony = !drop && name === 'harm' && chords?.symbolsFrom && attributeOf(attributes, 'tstamp') !== null
+      && tokensOf(attributeOf(attributes, 'staff')).includes(chords.symbolsFrom) && !/^\s*<fb\b/.test(mei.slice(last));
+    if (moveHarmony) {
+      rewritten = withoutAttribute(withoutAttribute(withAttribute(tag, 'staff', chords.staff), 'startid'), 'endid');
+      if (!selfClosing) projectedHarmAt = last;
+    } else if (!drop && hidden.size) {
       const staves = tokensOf(attributeOf(attributes, 'staff'));
       const kept = staves.filter(token => !hidden.has(token));
       drop = ((name === 'staffDef' || name === 'staff') && hidden.has(attributeOf(attributes, 'n') || ''))
@@ -297,6 +322,10 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
       }
     }
     if (drop) {
+      if (chords && anchor && attributeOf(attributes, 'n') === anchor) {
+        if (name === 'staffDef') appendAfterDef();
+        if (name === 'staff') appendAfterStaff();
+      }
       if (hidden.size) { const id = idOf(attributes); if (id) removed.add(id); }
       if (!selfClosing) skip = 1;
       return;
@@ -330,8 +359,8 @@ export function buildViewMei(mei: string, spec: ViewSpec, measureLimit = Infinit
     else wrapperStart = -1;
     out.push(rewritten);
     if (anchor && attributeOf(attributes, 'n') === anchor) {
-      if (name === 'staffDef') { if (selfClosing) appendReferenceDef(); else sourceDefOpen = true; }
-      if (name === 'staff') { if (selfClosing) appendReference(); else sourceStaffOpen = true; }
+      if (name === 'staffDef') { if (selfClosing) appendAfterDef(); else sourceDefOpen = true; }
+      if (name === 'staff') { if (selfClosing) appendAfterStaff(); else sourceStaffOpen = true; }
     }
     if (!selfClosing) open.push(/^<([^\s/>]+)/.exec(tag)![1]);
     else if (name === 'measure' && closeMeasure()) { stoppedAt = last; return true; }

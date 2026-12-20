@@ -37,6 +37,22 @@ export function normalizeText(svg: SVGSVGElement): void { runSteps(normalizeText
 
 /** The same work as normalizeText, paused (`yield`) between text elements. */
 export function* normalizeTextSteps(svg: SVGSVGElement): Generator<void> {
+  for (const direction of svg.querySelectorAll('g.dir[id^="ps-chords-tab-"]')) {
+    yield;
+    const text = direction.querySelector('text');
+    if (!text) continue;
+    for (const line of text.querySelectorAll('tspan[font-size]')) {
+      const marker = document.createElementNS(svg.namespaceURI, 'text');
+      const anchor = line.closest('tspan[x]') ?? text;
+      for (const name of ['x', 'y']) marker.setAttribute(name, anchor.getAttribute(name) ?? text.getAttribute(name) ?? '0');
+      marker.setAttribute('text-anchor', 'middle');
+      marker.setAttribute('font-size', line.getAttribute('font-size')!);
+      marker.textContent = line.textContent;
+      text.before(marker);
+    }
+    text.remove();
+  }
+  for (const spacer of svg.querySelectorAll('g.harm[id^="ps-chords-tab-"][id$="-spacing"]')) spacer.remove();
   for (const text of Array.from(svg.querySelectorAll('text, tspan'))) {
     yield;
     for (const node of Array.from(text.childNodes)) {

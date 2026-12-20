@@ -2419,14 +2419,17 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
             <img className="mixer-track-icon" src={instrumentDetails(part ? shownInstrument(part) : row.instrument).icon} alt=""/>
             <span className="mixer-track-name">{name}{!independent && hidden && <small>Muted · hidden</small>}
               {track && !track.audible && <small>Sound disabled</small>}</span>
-            {(cardTrack || (part && !roles?.practicing)) ? <button className="icon-button mixer-visibility-button"
+            {(cardTrack || part) && !roles?.practicing ? <button className="icon-button mixer-visibility-button"
               aria-label={`${hidden ? 'Show' : 'Hide'} ${name}`} title={`${hidden ? 'Show' : 'Hide'} ${name}`}
               aria-pressed={!hidden} onClick={() => cardTrack ? edit(id, { visible: hidden }) : togglePart(id)} disabled={!track?.bound && !hidden && visibleScore.parts.length <= 1}>
               {hidden ? <EyeOff size={17}/> : <Eye size={17}/>}</button> : <span/>}
             {part ? <button className="mixer-voice-button" aria-label={`Voice for ${name}`} onClick={() => openInstrumentPicker(part)}>
-              {soundLabel(soundPart(part))}<ChevronDown size={14}/></button> : cardTrack ? <button type="button" className="icon-button mixer-visibility-button"
-              aria-label="Print Chords" title="Print Chords" aria-pressed={cardTrack.print} onClick={() => edit(id, { print: !cardTrack.print })}>
-              <Printer size={17}/></button> : <span>{instrumentDetails(row.instrument).label}</span>}
+              {soundLabel(soundPart(part))}<ChevronDown size={14}/></button> : cardTrack ? <div className="mixer-backing-voice">
+              <span>{instrumentDetails(row.instrument).label}</span>
+              {!roles?.practicing && <button type="button" className="icon-button mixer-print-button"
+                aria-label="Print Chords" title="Print Chords" aria-pressed={cardTrack.print} onClick={() => edit(id, { print: !cardTrack.print })}>
+                <Printer size={17}/></button>}
+            </div> : <span>{instrumentDetails(row.instrument).label}</span>}
             <div className="mixer-volume">
               {independent && track && <button type="button" className="mixer-mute" aria-label={`Mute ${name}`}
                 aria-pressed={track.mute} disabled={!track.audible} onClick={() => edit(id, { mute: !track.mute })}>

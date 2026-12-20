@@ -9,6 +9,7 @@ import { musicFontOptions } from '../music-fonts';
 import { breakLines } from './fit';
 import { MM_PER_UNIT, PAPER_SIZES, pageGeometry } from './paper';
 import type { PageInput, PageOptions, PagesResult } from './engrave';
+import { CHORDS_LABEL_WIDTH, widestChordsMarker } from '../harmony/chord-tab';
 
 type Toolkit = InstanceType<typeof VerovioToolkit>;
 /** SVG dimensions are Verovio layout units, while paths/bounding boxes are tenths of a unit. */
@@ -23,7 +24,7 @@ function dimensions(svg: string): [number, number] {
  */
 function measureSvg(svg: string) {
   const bars: { left: number; right: number }[] = [];
-  const systems: { left: number; right: number }[] = [];
+  const systems: { left: number; right: number; top: number }[] = [];
   const groups: string[][] = [];
   let bar = -1, system = -1, signatureWidth = 0;
   scan(svg, ({ closing, name, attributes, selfClosing }) => {
@@ -32,7 +33,7 @@ function measureSvg(svg: string) {
       const classes = (attributeOf(attributes, 'class') || '').split(' ');
       // Bounding-box groups repeat the owning element's class.
       if (!classes.includes('bounding-box')) {
-        if (classes.includes('system')) { system = systems.length; systems.push({left:Infinity,right:-Infinity}); bar = -1; }
+        if (classes.includes('system')) { system = systems.length; systems.push({left:Infinity,right:-Infinity,top:Infinity}); bar = -1; }
         if (classes.includes('measure')) { bar = bars.length; bars.push({left:Infinity,right:-Infinity}); }
       }
       if (!selfClosing) groups.push(classes);
@@ -57,10 +58,32 @@ function measureSvg(svg: string) {
       }
     } else if (name === 'path' && groups.at(-1)?.includes('staff')) {
       const path = /^M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)$/.exec(attributeOf(attributes,'d') || '');
-      if (path && path[2] === path[4]) include(Number(path[1]),Number(path[3]));
+      if (path && path[2] === path[4]) {
+        include(Number(path[1]),Number(path[3]));
+        if (system >= 0) systems[system].top = Math.min(systems[system].top, Number(path[2]));
+      }
     }
   });
   return { bars, systems, signatureWidth };
+}
+
+function fitWideChordsSystems(svg: string, printable: number): string {
+  const { systems } = measureSvg(svg);
+  const out: string[] = [];
+  let index = 0, last = 0;
+  scan(svg, tag => {
+    if (tag.closing || tag.name !== 'g' || !attributeOf(tag.attributes, 'class')?.split(' ').includes('system')) return;
+    const { left, right, top } = systems[index++];
+    const start = Math.min(0, left);
+    const width = right - start;
+    if (width <= printable) return;
+    // Hold the top of the system in place on the page. Both axes use the same scale.
+    const scale = (printable - 1) / width;
+    const at = tag.index + tag.length - 1;
+    out.push(svg.slice(last, at), ` transform="translate(${-start * 10 * scale},${top * (1 - scale)}) scale(${scale})"`);
+    last = at;
+  });
+  return out.length ? out.join('') + svg.slice(last) : svg;
 }
 
 self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOptions; files: VerovioFiles }>) => {
@@ -86,6 +109,10 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
     load(input.data, { ...common, breaks: 'none' });
     let mei = tk.getMEI();
     const view = input.view ?? { breakEvery: 0, hiddenStaves: [], chordSymbols: true };
+    const chordTab = view.tab?.chords;
+    const chordsLabel = chordTab ? CHORDS_LABEL_WIDTH : 0;
+    // The embedded Poppins label can extend left of Verovio's text bounds.
+    const labelInset = chordTab ? 24 : 0;
     mei = await spellBaseline(mei, view.spelling, async (text, transpose) => {
       load(text, { ...common, breaks: 'none', ...transpose }); return tk!.getMEI();
     });
@@ -109,14 +136,17 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
     // Bar 0 already contains the opening clef/key/meter: reserve no opening prefix again
     // on line 0. Later lines need the repeated prefix. Contextual changes stay in their bars.
     // signatureWidth is the widest single signature; the natural preflight absorbs any sum.
-    let overhead = 120 + measured.signatureWidth;
-    let firstOverhead = 0;
+    // The preflight measures stave geometry. Reserve half a full Poppins marker box
+    // beyond that geometry at each end of a line.
+    const markerAllowance = chordTab ? widestChordsMarker(chordTab) : 0;
+    let firstOverhead = chordsLabel + markerAllowance;
+    let overhead = 120 + measured.signatureWidth + firstOverhead;
     let geometry = pageGeometry(opts.paper, naturalHeight, overhead);
-    const widths = measured.bars.map(bar => Math.max(1, bar.right - bar.left));
+    const widths = measured.bars.map((bar, index) => Math.max(1, bar.right - bar.left, chordTab?.measures[index]?.minWidth ?? 0));
     if (widths.some(width => !Number.isFinite(width))) throw new Error('PDF spike: missing contextual bar extents.');
     const pageOptions = {
       ...common, breaks: 'line', pageWidth: geometry.pageWidth, pageHeight: geometry.pageHeight,
-      pageMarginLeft: geometry.margin, pageMarginRight: geometry.margin,
+      pageMarginLeft: geometry.margin + labelInset, pageMarginRight: geometry.margin,
       pageMarginTop: geometry.margin + Math.round((opts.headingMm ?? 0) / MM_PER_UNIT / geometry.scale), pageMarginBottom: geometry.margin + Math.ceil(opts.annotationRoom ?? 0),
       adjustPageWidth: false, adjustPageHeight: false,
     };
@@ -127,9 +157,9 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
     // end. Observe that extra width in unstretched planned systems and increase the shared
     // per-line reserve before re-planning. Bar measurements always come from the one context pass.
     for (let attempt = 0; ; attempt++) {
-      const printable = geometry.pageWidth - 2*geometry.margin;
+      const printable = geometry.pageWidth - 2 * geometry.margin - labelInset;
       const firstEnd = breakLines(widths, Math.max(1, printable-firstOverhead), opts.maxBars)[1] ?? count;
-      const starts = [0, ...breakLines(widths.slice(firstEnd), geometry.capacity, opts.maxBars).map(index=>index+firstEnd)];
+      const starts = [0, ...breakLines(widths.slice(firstEnd), geometry.capacity - labelInset, opts.maxBars).map(index=>index+firstEnd)];
       lines = starts.map((start,i)=>({start,count:(starts[i+1] ?? count)-start,width:0}));
       plannedMei = buildViewMei(mei, { ...view, breakBefore: starts });
       load(plannedMei, { ...pageOptions, breaks: 'encoded', noJustification: true, svgBoundingBoxes: true });
@@ -153,8 +183,13 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
       firstOverhead = neededFirst;
       geometry = pageGeometry(opts.paper,naturalHeight,overhead);
     }
-    load(plannedMei, pageOptions);
-    const pages = Array.from({ length: Math.max(1, tk.getPageCount()) }, (_, i) => substituteFingerLabels(tk!.renderToSVG(i + 1)));
+    load(plannedMei, chordTab ? { ...pageOptions, breaks: 'encoded', noJustification: true } : pageOptions);
+    const printable = geometry.pageWidth - 2 * geometry.margin - labelInset;
+    const widthFit = !!chordTab && lines.some(line => line.width > printable);
+    const pages = Array.from({ length: Math.max(1, tk.getPageCount()) }, (_, i) => {
+      const svg = substituteFingerLabels(tk!.renderToSVG(i + 1));
+      return widthFit ? fitWideChordsSystems(svg, printable) : svg;
+    });
     // Check actual membership, not just the number of systems: breaks must survive pagination.
     const actual: number[] = [];
     for (const svg of pages) {
@@ -169,7 +204,8 @@ self.onmessage = async ({ data }: MessageEvent<{ input: PageInput; opts: PageOpt
     if (count && (actual.length !== lines.length || actual.some((n,i) => n !== lines[i].count))) {
       throw new Error(`PDF spike: encoded system breaks were not honoured (${actual.join(',')}).`);
     }
-    self.postMessage({ value: { pages, lines, shrunk: geometry.scale < 1 } satisfies PagesResult });
+    const shrunk = geometry.scale < 1 || widthFit;
+    self.postMessage({ value: { pages, lines, shrunk } satisfies PagesResult });
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : String(error) });
   } finally { tk?.destroy(); }

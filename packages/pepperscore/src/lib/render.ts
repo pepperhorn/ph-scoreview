@@ -1,6 +1,6 @@
 import { tagPitchColours } from './pitch-colours';
 import type { Part, Score, ScoreNote } from './score';
-import type { ChordsTab } from './harmony/chord-tab';
+import { CHORDS_LABEL_WIDTH, widestChordsBar, type ChordsTab } from './harmony/chord-tab';
 import { inferChordSymbol } from './chords';
 import { spellChordSymbol } from './spelling';
 import { measureKey, scoreForView, spellingSpecFor } from './transpose';
@@ -137,8 +137,8 @@ const BAR_FIT_SLACK = 4;
  * minimum width, so Auto yields that many bars per line. Usable width `(viewport - gutter(z)) / z` falls as z grows
  * (the gutter never shrinks with the staff), so a bisection finds it. Deterministic, render-free, rounded down to 0.001.
  */
-export function barFitZoom(viewportWidth: number, bars: number, barFloor: number, gutterAt: (zoom: number) => number = () => 0): number {
-  const need = systemMinimumWidth(bars, barFloor);
+export function barFitZoom(viewportWidth: number, bars: number, barFloor: number, gutterAt: (zoom: number) => number = () => 0, labelWidth = 0): number {
+  const need = systemMinimumWidth(bars, barFloor) + labelWidth;
   const fits = (zoom: number) => Math.max(180, viewportWidth - gutterAt(zoom) - BAR_FIT_SLACK) / zoom >= need;
   if (fits(STAVE_SCALE_MAX)) return STAVE_SCALE_MAX;
   if (!fits(STAVE_SCALE_FLOOR)) return STAVE_SCALE_FLOOR;
@@ -431,8 +431,10 @@ export async function renderScore(
   const count = Math.max(1, score.parts[0]?.measures.length || 1);
   const measureTotal = info.measureIds.length || count;
   const { nameScale, chordScale, beatScale, offbeatScale } = annotationLayout(score.parts, { subdivisions, scale: options.annotationScale });
-  // Label sizes never change the bar layout or stave scale (the default zoom fits bars by width): only the lanes grow.
-  const minimumBar = Math.max(portraitMinimumBarWidth(score), lyricBarWidth(info.lyricDensity));
+  // Annotation sizes affect the lanes. The Chords staff and its pass markers take room in the engraving.
+  const chordBar = options.tab?.chords;
+  const chordsLabel = chordBar ? CHORDS_LABEL_WIDTH : 0;
+  const minimumBar = Math.max(portraitMinimumBarWidth(score), lyricBarWidth(info.lyricDensity), chordBar ? widestChordsBar(chordBar) : 0);
   const barFloor = Math.max(190, minimumBar);
   const hiddenIds = new Set(options.hiddenPartIds || []);
   // The gutter for a staff drawn at this zoom (staff pitch is unknown before layout, so this is an upper bound).
@@ -462,6 +464,7 @@ export async function renderScore(
     pageWidth: Math.min(100000, Math.max(100, Math.round(pageWidth))), pageHeight: 60000,
     pageMarginLeft: 25, pageMarginRight: 25, pageMarginTop: 20, pageMarginBottom: 20,
     adjustPageHeight: true, adjustPageWidth: mode === 'landscape' || natural, svgViewBox: true, scale: 100, xmlIdChecksum: true,
+    ...(chordBar ? { noJustification: true, adjustPageWidth: true } : {}),
     spacingStaff, smuflTextFont: 'none', header: 'none', footer: 'none', svgAdditionalAttribute: ['staff@n', 'note@pname', 'note@oct'],
     ...musicFontOptions(options.font),
   });
@@ -472,9 +475,9 @@ export async function renderScore(
     const usableUnits = Math.max(180, viewportWidth - layoutGutter(scale)) / scale;
     const restUnits = viewportWidth / scale;
     const explicit = explicitBars > 0;
-    const bars = mode === 'landscape' ? (endlessSingle ? count : info.chunked ? endlessChunkBars(staffCount) : ENDLESS_CHUNK) : explicit ? explicitBars : Math.min(maxBars, autoBarsPerLine(usableUnits, score, minimumBar));
+    const bars = mode === 'landscape' ? (endlessSingle ? count : info.chunked ? endlessChunkBars(staffCount) : ENDLESS_CHUNK) : explicit ? explicitBars : Math.min(maxBars, autoBarsPerLine(usableUnits - chordsLabel, score, minimumBar));
     // A score shorter than a full Auto line is not stretched to fill it: one system at Verovio's natural width, centred.
-    const fullLine = Math.max(1, Math.min(AUTO_BAR_CAP, Math.floor((Math.max(240, usableUnits) - 56) / minimumBar)));
+    const fullLine = Math.max(1, Math.min(AUTO_BAR_CAP, Math.floor((Math.max(240, usableUnits - chordsLabel) - (chordBar ? SYSTEM_OVERHEAD : 56)) / minimumBar)));
     const short = mode === 'portrait' && !explicit && count < fullLine;
     const view: ViewSpec = { breakEvery: endlessSingle ? 0 : bars, hiddenStaves, chordSymbols: showChordSymbols, spelling, ...(harmSize ? { harmSize } : {}), ...(tabPlan.spec ? { tab: tabPlan.spec } : {}) };
     if (chordReference) view.reference = chordReference;
@@ -482,7 +485,7 @@ export async function renderScore(
     // not stretched past a comfortable width, so its systems stay narrower than the viewport and are centred. An explicit
     // count that sets the stave scale fills the width; a score shorter than one such line takes its share of it, centred.
     const shortOfLine = barsFit && count < bars;
-    const least = systemMinimumWidth(shortOfLine ? count : bars, barFloor);
+    const least = systemMinimumWidth(shortOfLine ? count : bars, barFloor) + chordsLabel;
     const most = (units: number) => barsFit ? (shortOfLine ? units * count / bars : Infinity) : explicit ? bars * barFloor * 2 + 120 : Infinity;
     return { zoom: scale, bars, centred: (explicit && !barsFit) || shortOfLine || short, natural: short, view, pageCount: endlessSingle ? 1 : Math.ceil(measureTotal / bars),
       firstWidth: Math.max(least, Math.min(most(usableUnits), usableUnits)), restWidth: Math.max(least, Math.min(most(restUnits), restUnits)) };
@@ -505,8 +508,8 @@ export async function renderScore(
   // score gets a shorter, centred system at the same size. Many staves are height-fitted below either.
   // An explicit bar count (no user zoom) fits that many bars instead, within BARS_FIT_MAX_STAVE_SCALE and STAVE_SCALE_MIN.
   const fitCap = mode === 'landscape' ? options.fitCap ?? 1
-    : barsFit ? Math.max(STAVE_SCALE_MIN, Math.min(BARS_FIT_MAX_STAVE_SCALE, barFitZoom(viewportWidth, explicitBars, barFloor, layoutGutter)))
-    : barFitZoom(viewportWidth, DEFAULT_VERTICAL_BARS, barFloor, layoutGutter);
+    : barsFit ? Math.max(STAVE_SCALE_MIN, Math.min(BARS_FIT_MAX_STAVE_SCALE, barFitZoom(viewportWidth, explicitBars, barFloor, layoutGutter, chordsLabel)))
+    : barFitZoom(viewportWidth, DEFAULT_VERTICAL_BARS, barFloor, layoutGutter, chordsLabel);
   const shrinkZoom = (scale: number) => Math.max(STAVE_SCALE_MIN, Math.floor(scale * .9 * 1000) / 1000);
   const heightFit = (naturalHeight: number) => staffCount > HEIGHT_FIT_STAVES && availableHeight > 0 ? Math.min(fitCap, availableHeight / naturalHeight) : fitCap;
   const eager = mode === 'landscape' ? endlessSingle || staffCount * count <= EAGER_STAFF_MEASURES : staffCount * count <= EAGER_STAFF_MEASURES;

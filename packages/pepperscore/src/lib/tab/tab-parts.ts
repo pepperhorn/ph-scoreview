@@ -184,11 +184,22 @@ export function planTab(score: Score, staffOf: Map<string, string>, view: TabVie
   }
   let chords = options.chords;
   if (chords) {
-    const source = staffOf.get(chords.melodyId);
-    const partner = plan.importedFor.get(chords.melodyId);
-    const cloned = source && generate.includes(source);
-    const after = partner ? staffOf.get(partner.id) : cloned ? tabStaffNumber(source) : undefined;
-    if (after) chords = { ...chords, after };
+    const { melodyId } = chords;
+    const melody = score.parts.find(part => part.id === melodyId);
+    const siblings = score.parts.filter(part => !part.tabOf && (part === melody
+      || melody?.sourcePartId !== undefined && part.sourcePartId === melody.sourcePartId));
+    const partners = new Set(siblings.map(part => plan.importedFor.get(part.id)));
+    const representations = score.parts.flatMap(part => {
+      const n = staffOf.get(part.id);
+      if (!n) return [];
+      if (partners.has(part)) return [n];
+      if (!siblings.includes(part) || hiddenIds.has(part.id)) return [];
+      if (generate.includes(n)) return [tabStaffNumber(n)];
+      return plan.hidden.includes(n) ? [] : [n];
+    });
+    const source = staffOf.get(melodyId);
+    const after = representations.at(-1) ?? staffOf.get(siblings.at(-1)?.id ?? '') ?? source;
+    chords = { ...chords, after, symbolsFrom: representations.length ? undefined : source };
     generate.push(chords.staff);
   }
   if (generate.length || Object.keys(retarget).length || Object.keys(refret).length) {
