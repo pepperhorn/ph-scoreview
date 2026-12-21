@@ -1,0 +1,47 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System follow fixture</title>
+<style>
+  body { margin: 0 }
+  body > main { height: 100dvh; overflow: auto; overflow-anchor: none }
+  body > header, body > footer { position: fixed; z-index: 5; width: 100%; background: #ddd; pointer-events: none }
+  body > header { top: 0; height: 48px }
+  body > footer { bottom: 0; height: 36px }
+  #host { padding: 48px 0 36px }
+</style>
+<header></header><main><div id="host"></div></main><footer></footer>
+<script type="module">
+  import { createElement, createRef } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import PepperScore from '../packages/pepperscore/src/components/PepperScore';
+  import '../packages/pepperscore/src/styles.css';
+
+  const listeners = new Set();
+  const clock = {
+    time: 0, playing: false, now() { return this.time; },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    emit(type, time) {
+      this.time = time;
+      if (type !== 'seek') this.playing = type === 'play';
+      for (const fn of listeners) fn({ type, time });
+    }
+  };
+  const note = '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>';
+  const opening = '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><words>Andante</words></direction-type><sound tempo="60"/></direction>';
+  const musicXml = '<score-partwise><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">' +
+    Array.from({length: 48}, (_, i) => '<measure number="' + (i+1) + '">' + (i ? '' : opening) +
+      (i === 7 ? note.repeat(2) + '<note><rest/><duration>2</duration><type>half</type></note>' : note.repeat(4)) +
+      '</measure>').join('') + '</part></score-partwise>';
+  const root = createRoot(document.querySelector('#host')), ref = createRef();
+  const params = new URLSearchParams(location.search), external = params.has('host'), native = params.has('native');
+  const container = document.querySelector('main');
+  const render = (enabled = true, xml = musicXml) => root.render(createElement(PepperScore, {
+    ref, musicXml: xml, clock: native ? undefined : clock, chrome: 'minimal', audio: false, persist: false,
+    settings: { barsPerLine: 2, bpm: 60, zoom: 1 }, height: external ? undefined : 'calc(100dvh - 84px)',
+    assetBaseUrl: '/packages/pepperscore-sounds-complete/',
+    playbackFollow: !enabled ? false : external ? { container, insetTop: 48, insetBottom: 36 } : undefined,
+    onRender() { window.ready = true; }
+  }));
+  Object.assign(window, { clock, ref, render, musicXml, view: () => external ? container : document.querySelector('.score-viewport') });
+  render(!params.has('disabled'));
+</script>

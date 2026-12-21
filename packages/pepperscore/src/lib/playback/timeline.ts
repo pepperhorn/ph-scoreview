@@ -1,4 +1,6 @@
-import type { Part, Pitch, Score, ScoreDirection } from '../score';
+import { Slurs, limitReattacks } from './slurs';
+import type { Part, Pitch, Score } from '../score';
+import { dynamicCurves, sourcePartId } from './dynamics';
 import { soundingMidi } from '../transpose';
 import { musicXmlTextNavigation } from '../notation/navigation';
 import { musicXmlPlaybackMarks, type NoteMark, type PedalChange, type PlaybackMarks } from './source-marks';
@@ -13,7 +15,7 @@ export type PerformanceEvent = {
   /** Written (articulated) release: drives highlighting and the visual segments. */
   endSeconds: number;
   /**
-   * Audible release. Equals endSeconds unless the sustain pedal holds the note
+   * Audible release. Equals endSeconds unless a slur or sustain pedal holds the note
    * past its written release (or a same-pitch re-attack cuts that tail short).
    * Schedule audio with this; never highlight with it.
    */
@@ -52,7 +54,7 @@ const EPS = 1e-7;
 const FERMATA_HOLD = .5;
 /** Grace notes steal at most this many beats from the beat they ornament. */
 const GRACE_BEATS = .125, GRACE_TOTAL = .25;
-const dynamics: Record<string, number> = { pppp: 20, ppp: 28, pp: 39, p: 52, mp: 66, mf: 82, f: 96, ff: 108, fff: 118, ffff: 124, sf: 112, sfz: 112, fz: 112, fp: 96, sforzando: 112 };
+
 
 function scoreOffsets(lengths: number[]): number[] {
   let offset = 0;
@@ -109,73 +111,6 @@ function tempoAt(points: TempoPoint[], beat: number): number {
   return bpm;
 }
 
-/** MusicXML <sound dynamics> is a percentage of forte, which is MIDI velocity 90. */
-function directionVelocity(direction: ScoreDirection): number | undefined {
-  if (direction.soundDynamics !== undefined && Number.isFinite(direction.soundDynamics)) return Math.max(1, Math.min(127, Math.round(direction.soundDynamics * .9)));
-  for (const symbol of direction.symbols || []) if (dynamics[symbol] !== undefined) return dynamics[symbol];
-  return undefined;
-}
-
-type DynamicPoint = { beat: number; staffId: string; voice?: string; velocity?: number; wedge?: { type: string; number: string } };
-/** The source part (not staff) a Score part came from; piano staves share dynamics. */
-function sourcePartId(score: Score, part: Part): string {
-  return score.document?.identity?.staffIdToSource?.[part.id]?.partId || part.id;
-}
-function dynamicPoints(score: Score, offsets: number[]): Map<string, DynamicPoint[]> {
-  const groups = new Map<string, DynamicPoint[]>();
-  for (const part of score.parts) {
-    const list = groups.get(sourcePartId(score, part)) || [];
-    groups.set(sourcePartId(score, part), list);
-    for (const measure of part.measures) {
-      const offset = offsets[measure.index];
-      if (offset === undefined) continue;
-      const directions = measure.directions || [];
-      const explicit = directions.some(direction => direction.symbols?.length || direction.soundDynamics !== undefined);
-      for (const direction of directions) {
-        const velocity = directionVelocity(direction);
-        if (velocity !== undefined || direction.wedge) list.push({ beat: offset + direction.start, staffId: part.id, voice: direction.voice, velocity, wedge: direction.wedge });
-      }
-      // Older imports only filled measure.dynamics; directions win when present.
-      if (!explicit) for (const mark of measure.dynamics || []) {
-        if (dynamics[mark.symbol] !== undefined) list.push({ beat: offset + mark.start, staffId: part.id, velocity: dynamics[mark.symbol] });
-      }
-    }
-  }
-  for (const list of groups.values()) list.sort((a, b) => a.beat - b.beat);
-  return groups;
-}
-function velocityFor(points: DynamicPoint[], staffId: string, targetBeat: number, voice: string): number {
-  let value = 82, valueBeat = -Infinity, valueOwn = false;
-  const openWedges = new Map<string, { start: number; velocity: number; type: string }>();
-  const completed: { start: number; end: number; velocity: number; type: string }[] = [];
-  for (const point of points) {
-    if (point.beat > targetBeat + EPS) break;
-    const own = point.staffId === staffId;
-    // Voice-specific marks only filter notes on their own staff.
-    if (own && point.voice && point.voice !== voice) continue;
-    if (point.wedge) {
-      const key = `${point.staffId}:${point.wedge.number}`;
-      const type = point.wedge.type;
-      if (type === 'crescendo' || type === 'diminuendo') openWedges.set(key, { start: point.beat, velocity: value, type });
-      else if (type === 'stop') {
-        const open = openWedges.get(key);
-        if (open) { completed.push({ ...open, end: point.beat }); openWedges.delete(key); }
-      }
-    }
-    if (point.velocity === undefined) continue;
-    // At the same instant, a mark on the note's own staff beats a sibling staff's.
-    if (Math.abs(point.beat - valueBeat) < EPS && valueOwn && !own) continue;
-    value = point.velocity; valueBeat = point.beat; valueOwn = own;
-  }
-  const wedge = [...completed, ...[...openWedges.values()].map(open => ({ ...open, end: targetBeat + 4 }))].find(span => span.start <= targetBeat && span.end > targetBeat);
-  if (wedge) {
-    const progress = Math.max(0, Math.min(1, (targetBeat - wedge.start) / Math.max(.01, wedge.end - wedge.start)));
-    value = Math.round(wedge.velocity + (wedge.type === 'crescendo' ? 22 : -22) * progress);
-  }
-  return Math.max(1, Math.min(127, value));
-}
-
-
 /** Prefer the identified partwise engraving text: it carries generated note IDs and normalized timewise layout. */
 function documentXml(score: Score): string | undefined {
   const document = score.document;
@@ -202,6 +137,10 @@ type PerformedPedal = { seconds: number; kind: PedalChange['kind'] };
 export type BaseTimeline = PerformanceTimeline & {
   /** Source part (pedal scope) of each event, parallel to `events`. */
   eventSources: string[];
+  /** Slur overlap limits in performed units, before the wall-clock cap. */
+  slurLimits: Map<string, number>;
+  /** Before damping by sibling staves, so filtering can remove a reattack. */
+  slurJoins: Map<string, number>;
   /** Pedal changes in performed time per source part, in performed order. */
   performedPedals: Map<string, PerformedPedal[]>;
   /** End of the performed roadmap, before the last notes' tails. */
@@ -244,7 +183,7 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
   const marks = source.marks;
   diagnostics.push(...source.markDiagnostics);
   const markFor = (note: { sourceId?: string; pitches: (Pitch & { sourceId?: string })[] }) => [note.sourceId, ...note.pitches.map(p => p.sourceId)].map(id => id ? marks.get(id) : undefined).find((item): item is NoteMark => Boolean(item));
-  const dynamicGroups = dynamicPoints(full, offsets);
+  const velocityAt = dynamicCurves(full, offsets, lengths.reduce((a, b) => a + b, 0));
   // Navigation lives on the Score; an explicit musicXml option (a caller's own source) is read instead.
   const built = options.musicXml
     ? roadmapFromNavigation(musicXmlTextNavigation(options.musicXml, lengths.length, diagnostics), exactLengths, diagnostics)
@@ -259,11 +198,14 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
   const eventSource = new Map<PerformanceEvent, string>();
   const events: PerformanceEvent[] = [];
   const positions: PlaybackPosition[] = [];
+  const slurs = new Slurs();
+  const slurredParts = new Set(parts.filter(p => p.clef !== 'percussion' && p.measures.some(m => m.notes.some(n => n.slurStart?.length))).map(p => p.id));
   const openTies = new Map<string, PerformanceEvent>();
   // The floor is in timeline units, so it scales with BPM like every other duration: 30 ms at the opening tempo.
   const graceFloor = GRACE_FLOOR_SECONDS * initialBpm / 60;
   let elapsed = 0;
   for (const slice of performedSlices) {
+    if (!slice.linearIn) slurs.flush();
     const { measureIndex, from, to } = slice;
     const length = lengths[measureIndex];
     const offset = offsets[measureIndex];
@@ -330,10 +272,13 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
         graceGroups.set(key, [...(graceGroups.get(key) || []), note.id]);
       }
       const graceBeat = (n: number) => Math.min(GRACE_BEATS, GRACE_TOTAL / Math.max(1, n));
-      const dynamicList = dynamicGroups.get(sourcePartId(full, part)) || dynamicGroups.get(part.id) || [];
       const pedalSource = sourcePartId(full, part);
+      const trackSlurs = slurredParts.has(part.id);
       for (const note of measure.notes) {
-        if (note.rest || !note.pitches.length) continue;
+        if (note.rest || !note.pitches.length) {
+          if (trackSlurs && inSlice(note.start)) slurs.visit(part.id, note, offset + note.start);
+          continue;
+        }
         if (note.duration <= 0 && !note.grace) continue;
         // Only notes that start inside the slice sound in it; a note begun before a jump target is not re-attacked.
         if (!inSlice(note.start)) continue;
@@ -362,6 +307,7 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
           const tieKey = `${part.id}:${voice}:${midi}`;
           const old = openTies.get(tieKey);
           if (pitch.tieStop && old) {
+            if (trackSlurs && !pitchIndex) slurs.visit(part.id, note, offset + note.start, old);
             old.endSeconds = Math.max(old.endSeconds, soundingEnd);
             old.endScoreBeat = offset + note.start + note.duration;
             if (!old.visualNoteIds.includes(note.id)) old.visualNoteIds.push(note.id);
@@ -375,9 +321,10 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
             pitchId: pitch.sourceId || `${note.id}:${pitchIndex}`, pitchIndex, partId: part.id, voice,
             measureIndex, occurrence: slice.occurrence, scoreBeat: offset + note.start,
             endScoreBeat: offset + note.start + note.duration, startSeconds: start, endSeconds: soundingEnd, soundEndSeconds: soundingEnd,
-            midi, velocity: Math.max(1, Math.min(127, velocityFor(dynamicList, part.id, offset + note.start, voice) + (pitchMark?.velocityDelta || 0))), visualNoteIds: [note.id],
+            midi, velocity: Math.max(1, Math.min(127, velocityAt(part.id, voice, offset + note.start) + (pitchMark?.velocityDelta || 0))), visualNoteIds: [note.id],
             visualSegments: [{ noteId: note.id, startSeconds: start, endSeconds: soundingEnd }],
           };
+          if (trackSlurs && !pitchIndex) slurs.visit(part.id, note, offset + note.start, event);
           events.push(event);
           eventSource.set(event, pedalSource);
           if (pitch.tieStart) openTies.set(tieKey, event);
@@ -387,13 +334,15 @@ export function buildBaseTimeline(full: Score, options: BaseTimelineOptions = {}
     if (carried) for (const [key, event] of carried) if (openTies.get(key) === event) openTies.delete(key);
     elapsed = secondsAt(to);
   }
+  slurs.flush();
   events.sort((a, b) => a.startSeconds - b.startSeconds || a.partId.localeCompare(b.partId) || a.pitchIndex - b.pitchIndex);
   const eventSources = events.map(event => eventSource.get(event)!);
   applySustainPedal(events, eventSources, performedPedals, elapsed);
   return {
     events, positions, durationSeconds: timelineEnd(events, elapsed), initialBpm,
     diagnostics: [...new Set([...diagnostics, ...partDiagnostics.map(item => item.message)])], roadmap,
-    eventSources, performedPedals, pieceEnd: elapsed, percussionPartIds: parts.filter(part => part.clef === 'percussion').map(part => part.id),
+    eventSources, slurJoins: slurs.limits, slurLimits: limitReattacks(events, eventSources, slurs.limits),
+    performedPedals, pieceEnd: elapsed, percussionPartIds: parts.filter(part => part.clef === 'percussion').map(part => part.id),
     headDiagnostics: diagnostics, partDiagnostics,
   };
 }
@@ -423,7 +372,8 @@ export function deriveTimeline(base: BaseTimeline, options: { visiblePartIds?: r
   applySustainPedal(events, eventSources, base.performedPedals, base.pieceEnd);
   const partDiagnostics = base.partDiagnostics.filter(item => visible.has(item.partId));
   return {
-    ...base, events, eventSources, partDiagnostics, durationSeconds: timelineEnd(events, base.pieceEnd),
+    ...base, events, eventSources, partDiagnostics, slurLimits: limitReattacks(events, eventSources, base.slurJoins),
+    durationSeconds: timelineEnd(events, base.pieceEnd),
     percussionPartIds: base.percussionPartIds.filter(id => visible.has(id)),
     diagnostics: [...new Set([...base.headDiagnostics, ...partDiagnostics.map(item => item.message)])],
   };
@@ -437,12 +387,20 @@ const transposable = (timeline: BaseTimeline) => {
   const percussion = new Set(timeline.percussionPartIds);
   return (event: PerformanceEvent) => !percussion.has(event.partId);
 };
-function scaledEvent(event: PerformanceEvent, scale: number, semitones: number): PerformanceEvent {
-  return {
+// Keep synthetic tails out of seek resumes. Pedal tails still resume as before.
+const slurTails = new WeakSet<PerformanceEvent>();
+function scaledEvent(event: PerformanceEvent, scale: number, semitones: number, limits: Map<string, number>): PerformanceEvent {
+  const scaled = {
     ...event, startSeconds: event.startSeconds * scale, endSeconds: event.endSeconds * scale, soundEndSeconds: event.soundEndSeconds * scale,
     midi: event.midi + semitones, visualNoteIds: [...event.visualNoteIds],
     visualSegments: event.visualSegments.map(segment => ({ ...segment, startSeconds: segment.startSeconds * scale, endSeconds: segment.endSeconds * scale })),
   };
+  const limit = limits.get(event.id);
+  if (limit && event.soundEndSeconds === event.endSeconds) {
+    scaled.soundEndSeconds += Math.min(.02, limit * scale);
+    slurTails.add(scaled);
+  }
+  return scaled;
 }
 
 /** Playback length in seconds at `bpm`. */
@@ -466,7 +424,7 @@ export function playbackEventsFrom(timeline: BaseTimeline, seconds: number, bpm:
   const result: PerformanceEvent[] = [];
   for (const event of timeline.events) {
     if (event.soundEndSeconds <= units + EPS) continue;
-    const scaled = scaledEvent(event, scale, shifts(event) ? semitones : 0);
+    const scaled = scaledEvent(event, scale, shifts(event) ? semitones : 0, timeline.slurLimits);
     if (event.startSeconds < units) { scaled.startSeconds = seconds; scaled.endSeconds = Math.max(seconds, scaled.endSeconds); }
     result.push(scaled);
   }
@@ -483,7 +441,7 @@ export function materializeTimeline(timeline: BaseTimeline, bpm: number, semiton
   const scale = playbackScale(timeline, bpm);
   const shifts = transposable(timeline);
   return {
-    events: timeline.events.map(event => scaledEvent(event, scale, shifts(event) ? semitones : 0)),
+    events: timeline.events.map(event => scaledEvent(event, scale, shifts(event) ? semitones : 0, timeline.slurLimits)),
     positions: timeline.positions.map(position => ({ ...position, seconds: position.seconds * scale, activeNoteIds: [...position.activeNoteIds] })),
     durationSeconds: timeline.durationSeconds * scale, initialBpm: timeline.initialBpm, diagnostics: [...timeline.diagnostics], roadmap: timeline.roadmap,
   };
@@ -610,5 +568,5 @@ export function positionAtSeconds(timeline: PerformanceTimeline, seconds: number
 
 /** Active event tails are clipped to the seek time so pause/resume sustains correctly. */
 export function eventsFromSeconds(timeline: PerformanceTimeline, seconds: number): PerformanceEvent[] {
-  return timeline.events.filter(event => event.soundEndSeconds > seconds + EPS).map(event => event.startSeconds < seconds ? { ...event, startSeconds: seconds, endSeconds: Math.max(seconds, event.endSeconds) } : event);
+  return timeline.events.filter(event => (slurTails.has(event) ? event.endSeconds : event.soundEndSeconds) > seconds + EPS).map(event => event.startSeconds < seconds ? { ...event, startSeconds: seconds, endSeconds: Math.max(seconds, event.endSeconds) } : event);
 }

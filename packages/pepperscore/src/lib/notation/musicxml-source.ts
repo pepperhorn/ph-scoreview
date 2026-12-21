@@ -426,6 +426,9 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         const symbol = musicXmlHarmony(item);
         if (symbol) harmonyByTime.set(cursor + number(item, 'offset') / state.divisions, symbol);
       }
+      if (item.localName === 'sound' && item.hasAttribute('dynamics')) {
+        (ensure(1).directions ||= []).push({ start: Math.max(0, cursor + number(item, 'offset') / state.divisions), soundDynamics: Number(item.getAttribute('dynamics')) });
+      }
       if (item.localName === 'direction') {
         const sound = child(item, 'sound');
         const metronome = child(item, 'direction-type') && child(child(item, 'direction-type')!, 'metronome');
@@ -438,9 +441,11 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
         const start = Math.max(0, cursor + number(item, 'offset') / state.divisions);
         const symbols = dynamics.map(mark => (mark.localName === 'other-dynamics' ? mark.textContent || '' : mark.localName).trim().toLowerCase()).filter(Boolean);
         const text = children(item, 'direction-type').flatMap(type => children(type, 'words')).map(word => word.textContent?.trim() || '').filter(Boolean).join(' ');
-        const wedge = children(item, 'direction-type').flatMap(type => children(type, 'wedge'))[0];
+        const [wedge, ...otherWedges] = children(item, 'direction-type').flatMap(type => children(type, 'wedge'));
         const soundDynamics = sound?.hasAttribute('dynamics') ? Number(sound.getAttribute('dynamics')) : undefined;
         if (symbols.length || text || wedge || t > 0 || soundDynamics !== undefined) (measure.directions ||= []).push({ start, symbols, text, placement: item.getAttribute('placement') === 'above' ? 'above' : 'below', voice: value(item, 'voice') || undefined, wedge: wedge ? { type: wedge.getAttribute('type') || '', number: wedge.getAttribute('number') || '1' } : undefined, soundDynamics, tempo: t > 0 ? t : undefined });
+        for (const extra of otherWedges) (measure.directions ||= []).push({ start, voice: value(item, 'voice') || undefined,
+          wedge: { type: extra.getAttribute('type') || '', number: extra.getAttribute('number') || '1' } });
         for (const symbol of symbols) (measure.dynamics ||= []).push({ start, symbol });
       }
       if (item.localName === 'backup') { cursor = Math.max(0, cursor - number(item, 'duration') / state.divisions); last = undefined; }
@@ -477,6 +482,11 @@ function readPartwise(text: string, timewiseInventory: FeatureInventory | undefi
       const onset = chord && last ? last.start : cursor;
       if (chord && last && notePitch && last.voice === (value(item, 'voice') || '1') && Math.abs(last.duration - duration) < .001) {
         last.pitches.push(notePitch);
+        for (const slur of children(notations || item, 'slur')) {
+          const id = slur.getAttribute('number') || '1';
+          if (slur.getAttribute('type') === 'start') (last.slurStart ||= []).push(id);
+          if (slur.getAttribute('type') === 'stop') (last.slurStop ||= []).push(id);
+        }
         last.beamStart ||= beamStart;
         last.beamEnd ||= beamEnd;
       }

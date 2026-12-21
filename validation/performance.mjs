@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { COMPLETE_DIR, CORE_DIR, CORE_FLUIDR3 } from '../scripts/sound-packs.mjs';
 import { startVite } from './lib/ports.mjs';
 import { chromium } from 'playwright-core';
 import toneMidi from '@tonejs/midi';
@@ -363,7 +365,7 @@ try {
       && a.positions.every((p, i) => close(p.seconds, b.positions[i].seconds) && p.measureIndex === b.positions[i].measureIndex && p.occurrence === b.positions[i].occurrence && close(p.scoreBeat, b.positions[i].scoreBeat))
       && close(a.durationSeconds, b.durationSeconds) && json(a.diagnostics) === json(b.diagnostics);
     const scaled = (t, factor) => ({ ...t, durationSeconds: t.durationSeconds * factor, positions: t.positions.map(p => ({ ...p, seconds: p.seconds * factor })),
-      events: t.events.map(e => ({ ...e, startSeconds: e.startSeconds * factor, endSeconds: e.endSeconds * factor, soundEndSeconds: e.soundEndSeconds * factor, visualSegments: e.visualSegments.map(s => ({ ...s, startSeconds: s.startSeconds * factor, endSeconds: s.endSeconds * factor })) })) });
+      events: t.events.map(e => ({ ...e, startSeconds: e.startSeconds * factor, endSeconds: e.endSeconds * factor, soundEndSeconds: e.soundEndSeconds * factor + (e.soundEndSeconds === e.endSeconds ? Math.min(.02, (t.slurLimits.get(e.id) || 0) * factor) : 0), visualSegments: e.visualSegments.map(s => ({ ...s, startSeconds: s.startSeconds * factor, endSeconds: s.endSeconds * factor })) })) });
     const tempoChange = parseMusicXml(single(['<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>80</per-minute></metronome></direction-type><sound tempo="80"/></direction>' + pedal('start') + q('C') + q('D') + '<direction><sound tempo="160"/></direction>' + q('E') + q('F') + '<barline location="right"><repeat direction="backward"/></barline>', pedal('stop') + whole('G') + '<note><grace/><pitch><step>A</step><octave>4</octave></pitch><voice>1</voice><type>16th</type></note>' + rest(16, 'whole')]));
     const expressiveFixture = parseMusicXml(await (await fetch('/validation/fixtures/expressive.musicxml')).text());
     const timelineFixtures = { pedalRepeat: parseMusicXml(single([
@@ -371,9 +373,9 @@ try {
       one('D', 4, 4) + rest() + pedal('stop') + rest(8, 'half') + '<barline location="right"><repeat direction="backward"/></barline>'])), piano: parseMusicXml(pianoPedal), tempoChange, expressive: expressiveFixture };
     for (const [name, fixture] of Object.entries(timelineFixtures)) {
       const base = buildBaseTimeline(fixture);
-      // (a) A BPM is a pure scale of the base: the timeline at X equals the one at Y scaled by Y / X.
+      // (a) BPM scales the base, with a wall-clock cap on the audible slur overlap.
       const at = bpm => buildPerformanceTimeline(fixture, { bpm });
-      check(sameTimeline(at(173), scaled(at(base.initialBpm), base.initialBpm / 173)) && sameTimeline(at(41), scaled(materializeTimeline(base, 60), 60 / 41)), `T1 ${name}: BPM scales the base timeline`, [at(173).durationSeconds, at(41).durationSeconds]);
+      check(sameTimeline(at(173), scaled(base, 60 / 173)) && sameTimeline(at(41), scaled(base, 60 / 41)), `T1 ${name}: BPM scales the base timeline`, [at(173).durationSeconds, at(41).durationSeconds]);
       const lazy = playbackPositionAt(base, 2.25, 173), eager = positionAtSeconds(at(173), 2.25);
       check(close(playbackDuration(base, 173), at(173).durationSeconds) && close(lazy.seconds, eager.seconds) && close(lazy.scoreBeat, eager.scoreBeat) && close(lazy.measureBeat, eager.measureBeat) && lazy.measureIndex === eager.measureIndex && lazy.noteId === eager.noteId && json(lazy.activeNoteIds) === json(eager.activeNoteIds), `T1 ${name}: playback helpers match the materialized timeline`, [lazy, eager]);
       check(sameEvents(playbackEventsFrom(base, 1.3, 173, 2), eventsFromSeconds(buildPerformanceTimeline(fixture, { bpm: 173, semitones: 2 }), 1.3)), `T1 ${name}: playback events from a seek point`, null);
@@ -404,6 +406,14 @@ try {
     return { failures, checks: 88 + Object.keys(timelineFixtures).length * 4 + 7 };
   }, { midiBytes });
   assert.deepEqual(review.failures, []);
+  // In a fresh checkout core is generated only at pack time. Serve the same files from its source.
+  if (!existsSync(CORE_DIR + 'pack.json')) await page.route('**/packages/pepperscore-sounds-core/**', route => {
+    const path = new URL(route.request().url()).pathname.split('/pepperscore-sounds-core/')[1];
+    return path === 'pack.json' ? route.fulfill({ json: { pack:'core', fluidr3:CORE_FLUIDR3 } }) : route.fulfill({ path: COMPLETE_DIR + path });
+  });
+  await page.goto(`http://127.0.0.1:${port}/validation/expression.html`);
+  const expression = await page.evaluate(() => window.verifyExpression());
+  console.log('MusicXML expression', expression);
   console.log(`Playback timeline: ${result.cases} browser fixtures and ${review.checks} review regressions passed; event counts ${result.eventCounts.join(', ')}.`);
   if (result.diagnostics.length) console.log(`Diagnostics: ${result.diagnostics.join('; ')}`);
 } finally {
