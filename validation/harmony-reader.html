@@ -75,11 +75,33 @@
         inline: signatures.filter(sig => sig.closest('g.layer')).map(glyphs),
       };
     }));
-  const chunkRenders = [];
+  const tabContent = svg => [...svg.querySelectorAll('g.measure')].map(measure => ({
+    staves: [...measure.querySelectorAll('g.staff')].map(staff => Number(staff.dataset.n)),
+    groups: [...measure.querySelectorAll('g.tabGrp[id^="ps-chords-tab-"]')].map(group => {
+      const staff = group.closest('g.staff');
+      const lines = [...new Set([...staff.querySelectorAll(':scope > path')]
+        .map(path => Number(path.getAttribute('d').match(/^M\s*-?\d+[, ]+(-?\d+)/)?.[1])).filter(Number.isFinite))]
+        .sort((a, b) => a - b);
+      return [...group.querySelectorAll('g.note text')].map(note => {
+        const y = Number(note.getAttribute('y'));
+        const line = lines.reduce((best, line, index) => Math.abs(line - y) < Math.abs(lines[best] - y) ? index : best, 0);
+        return [line + 1, Number(note.textContent)];
+      });
+    }),
+    passes: [...measure.querySelectorAll('g.dir[id^="ps-chords-tab-"]')].map(dir => dir.textContent.trim().replace(/\s+/g, ' ')),
+  }));
+  const chunkRenders = [], tabPages = [], tabFits = [], tabSystems = [], chordViews = [];
+  const measuredLines = [], lineRequests = new Map();
   let chunkedImport = false;
   window.Worker = class extends Worker {
     postMessage(data, transfer) {
       if (data.kind === 'render') chunkRenders.push({ budget: data.chunkBudget, pages: data.pages });
+      if (props.inspectLines && data.kind === 'render' && data.options.noJustification && data.options.adjustPageWidth) {
+        lineRequests.set(data.id, data.pages.map(page => ({
+          page, estimate: data.view.tab.chords.measures.slice((page - 1) * data.view.breakEvery, page * data.view.breakEvery)
+            .reduce((width, bar) => width + bar.minWidth, 0),
+        })));
+      }
       super.postMessage(data, transfer);
     }
 
@@ -87,8 +109,20 @@
       super(...args);
       this.addEventListener('message', ({ data }) => {
         chunkedImport ||= data.value?.chunked === true;
+        const request = lineRequests.get(data.id);
+        if (request) {
+          lineRequests.delete(data.id);
+          for (const { page, svg } of data.value?.pages ?? []) measuredLines.push({
+            ...request.find(line => line.page === page), width: Number(/viewBox="\S+\s+\S+\s+([\d.]+)/.exec(svg)?.[1]),
+          });
+        }
+        if (data.tabChunk) chunkRenders.push(data.tabChunk);
+        if (data.chordView) chordViews.push(data.chordView);
+        if (data.value?.lines) tabFits.push(data.value.lines.map(line => line.count));
         for (const page of data.value?.pages ?? []) {
           const svg = new DOMParser().parseFromString(page, 'image/svg+xml');
+          tabPages.push(tabContent(svg));
+          tabSystems.push([...svg.querySelectorAll('g.system')].map(system => system.querySelectorAll('g.measure').length));
           pages.push({ staves: [...svg.querySelectorAll('g.staff')].map(s => s.dataset.n), text: svg.documentElement.textContent, engraving: engraving(svg), keyGroups: keyGroups(svg) });
         }
       });
@@ -101,7 +135,8 @@
     return db.read({ sha256 });
   }
   window.reader = {
-    render, record, state, chunkRenders, seek,
+    render, record, state, chunkRenders, seek, tabPages, tabFits, tabSystems, chordViews, measuredLines,
+    tabContent: () => tabContent(document.querySelector('.pepperscore')),
     get chunkedImport() { return chunkedImport; },
     keyGroups: () => keyGroups(document.querySelector('.pepperscore')),
     engraving: () => engraving(document.querySelector('.pepperscore')), mixes, requests, schedules, pages, attacks, starts,

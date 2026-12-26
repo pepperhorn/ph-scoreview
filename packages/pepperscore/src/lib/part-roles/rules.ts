@@ -92,7 +92,7 @@ function silence(rule: Record<string, unknown>): RoleRule | undefined {
 }
 
 /** Embedded input is the XML tokenizer's decoded text. The host supplies an object. */
-export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: string): Bindings {
+export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: string, chordTab = false): Bindings {
   const origin = partId === undefined ? 'host' : 'embedded';
   const report = (target: string, reason: string) => diagnostics.push({ origin, target, reason });
   const result: Bindings = { parts: new Map(), generated: new Map() };
@@ -153,8 +153,9 @@ export function decodeRoles(input: unknown, diagnostics: Diagnostic[], partId?: 
     for (const [key, value] of Object.entries(generated)) {
       const rule = record(value);
       const known = key === 'chords' || key === 'bass';
-      if (known && rule?.role === 'accompaniment' && rule.function === key && rule.visible !== true
-        && rule.print !== true && Object.entries(rule).every(validField)) {
+      const canDisplay = key === 'chords' && chordTab;
+      if (known && rule?.role === 'accompaniment' && rule.function === key
+        && (canDisplay || (rule.visible !== true && rule.print !== true)) && Object.entries(rule).every(validField)) {
         result.generated.set(key, rule);
       } else {
         diagnostics.push({ origin: 'generation', target: 'generated/' + key, reason: 'Invalid generated binding' });

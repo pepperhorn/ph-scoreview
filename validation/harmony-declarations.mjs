@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { resolve, relative } from 'node:path';
 import ts from 'typescript';
 
-// Usage: node validation/harmony-declarations.mjs BASE_DIST CANDIDATE_DIST [t4|t5|none]
+// Usage: node validation/harmony-declarations.mjs BASE_DIST CANDIDATE_DIST [t4|t5|t9|none]
 // Select the task's additions. With `none`, compare every declaration, including any earlier task's additions.
 const [, , baseArg, candidateArg, task = 't4'] = process.argv;
 assert.ok(baseArg && candidateArg, 'Pass the dispatch and candidate declaration directories');
@@ -59,6 +59,15 @@ const allowlists = {
       },
     },
   },
+  t9: {
+    exports: {}, unions: {}, optionalMembers: {},
+    widened: {
+      [contract + ':PartRoleBindings']: {
+        visible: "F extends 'chords' ? boolean : false",
+        print: "F extends 'chords' ? boolean : false",
+      },
+    },
+  },
   none: { exports: {}, unions: {}, optionalMembers: {} },
 };
 assert.ok(Object.hasOwn(allowlists, task), 'Unknown declaration allowlist: ' + task);
@@ -79,6 +88,7 @@ function surface(directory, allowed = allowlists.none) {
   const foundUnions = new Set();
   const foundAliases = new Set();
   const foundMembers = new Map();
+  const foundWidened = new Set();
 
   function visitSymbol(symbol) {
     symbol = resolved(symbol);
@@ -139,7 +149,31 @@ function surface(directory, allowed = allowlists.none) {
         declaration = ts.factory.updateTypeAliasDeclaration(original, original.modifiers, original.name, original.typeParameters,
           ts.factory.updateTypeLiteralNode(original.type, members));
       }
-      const printed = printer.printNode(ts.EmitHint.Unspecified, declaration, file);
+      const widened = allowed.widened?.[contract + ':PartRoleBindings'];
+      let normalized = declaration;
+      if (widened && relative(dist, file.fileName) === contract) {
+        const transform = ts.transform(declaration, [context => root => {
+          const visit = node => {
+            if (ts.isPropertySignature(node) && node.questionToken && node.name && node.type
+              && Object.hasOwn(widened, node.name.getText(file))) {
+              let parent = node.parent;
+              while (parent && !ts.isTypeAliasDeclaration(parent)) parent = parent.parent;
+              if (parent?.name.text === 'PartRoleBindings') {
+                const member = node.name.getText(file);
+                assert.equal(node.type.getText(file), widened[member], key + '.' + member);
+                foundWidened.add(member);
+                return context.factory.updatePropertySignature(node, node.modifiers, node.name,
+                  node.questionToken, context.factory.createLiteralTypeNode(context.factory.createFalse()));
+              }
+            }
+            return ts.visitEachChild(node, visit, context);
+          };
+          return ts.visitNode(root, visit);
+        }]);
+        normalized = transform.transformed[0];
+        transform.dispose();
+      }
+      const printed = printer.printNode(ts.EmitHint.Unspecified, normalized, file);
       declarations.set(key, [...(declarations.get(key) ?? []), printed]);
       ts.forEachChild(declaration, visit);
     }
@@ -159,6 +193,7 @@ function surface(directory, allowed = allowlists.none) {
   assert.deepEqual([...foundAliases].sort(), Object.keys(allowed.aliases ?? {}).sort());
   assert.deepEqual([...foundUnions].sort(), Object.keys(allowed.unions).sort());
   assert.deepEqual(Object.fromEntries(foundMembers), allowed.optionalMembers);
+  assert.deepEqual([...foundWidened].sort(), Object.keys(allowed.widened?.[contract + ':PartRoleBindings'] ?? {}).sort());
   return { exports, declarations };
 }
 

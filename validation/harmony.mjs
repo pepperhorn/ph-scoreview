@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core';
 import { startVite } from './lib/ports.mjs';
 import { checkHarmonyTiming, checkHarmonyTransport } from './harmony-timing.mjs';
 import { checkCardPlayback, checkReaderRoles } from './harmony-reader.mjs';
+import { checkChordsTab } from './harmony-tab.mjs';
 import { checkPartRoles } from './harmony-roles.mjs';
 
 const { port, server } = await startVite();
@@ -174,13 +175,18 @@ async function exercise(role) {
 
 try {
   console.log('Chromium', browser.version());
-  await checkHarmonyTiming(browser, port);
-  await Promise.all(['together', 'piano', 'bass', 'disabled'].map(exercise));
-  await Promise.all(browser.contexts().map(context => context.close()));
-  await checkHarmonyTransport(browser, port);
-  await checkPartRoles(browser, port);
-  await checkReaderRoles(browser, port);
-  await checkCardPlayback(browser, port);
+  if (process.env.CHORD_TAB_ONLY) {
+    await checkChordsTab(browser, port, process.env.CHORD_TAB_ONLY === '1' ? '' : process.env.CHORD_TAB_ONLY);
+  } else {
+    await checkHarmonyTiming(browser, port);
+    await Promise.all(['together', 'piano', 'bass', 'disabled'].map(exercise));
+    await Promise.all(browser.contexts().map(context => context.close()));
+    await checkHarmonyTransport(browser, port);
+    await checkPartRoles(browser, port);
+    await checkReaderRoles(browser, port);
+    await checkCardPlayback(browser, port);
+    await checkChordsTab(browser, port);
+  }
 } finally {
   await browser.close();
   server.kill();

@@ -26,10 +26,12 @@ import { STRING_CHARTS } from '../tab/strings/charts';
 import { solveFingerPhrase } from '../tab/strings/phrase';
 import type { PitchSpelling, StringFingering } from '../tab/strings/solver';
 import { attributeOf, scan } from './mei-view';
+import type { ChordsTab } from '../harmony/chord-tab';
 
 export type TabSpec = {
-  /** Notation staff numbers (`@n`) that get a generated TAB staff `100 + n`. */
+  /** Source numbers for authored clones, plus the standalone Chords TAB's own number when present. */
   generate: string[];
+  chords?: ChordsTab & { staff: string; after?: string; symbolsFrom?: string };
   /** Approved fretless charts by notation staff. Custom tuning/capo do not apply. */
   fingers?: Record<string, 'violin' | 'cello'>;
   /** Staff-bound control events of a hidden notation staff move to this TAB staff (`n` → TAB `n`). */
@@ -367,7 +369,7 @@ const withAttribute = (tag: string, name: string, value: string) => {
  * results are added to it.
  */
 export function injectTab(mei: string, spec: TabSpec, memory?: FretMemory): string {
-  const generate = new Set(spec.generate);
+  const generate = new Set(spec.generate.filter(staff => staff !== spec.chords?.staff));
   const refret = spec.refret ?? {};
   const retarget = spec.retarget;
   const retargeting = Object.keys(retarget).length > 0;

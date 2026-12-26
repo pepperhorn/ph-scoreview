@@ -154,6 +154,9 @@
 .pepperscore .header-open-file{color:var(--ps-text-secondary,#486b51);flex:none}
 .pepperscore .mixer-voice-button{width:100%;min-height:32px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 7px;border:1px solid var(--ps-border,#dfe6dc);border-radius:7px;background:var(--ps-surface,#fff);color:var(--ps-accent,#345642);text-align:left;font-size:11px}
 .pepperscore .mixer-voice-button:hover{background:var(--ps-accent-wash,#f2f7f1)}
+.pepperscore .mixer-backing-voice{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.pepperscore .mixer-print-button{width:32px;height:32px;flex:none}
+.pepperscore .mixer-print-button[aria-pressed=false]{color:var(--ps-text-muted,#9ba49b)}
 .pepperscore .mixer-volume{grid-column:2/-1;display:flex;align-items:center;gap:9px;color:var(--ps-text-muted,#78867a);font-size:11px}.pepperscore .mixer-volume input{flex:1;min-width:0;accent-color:var(--ps-accent,#588366)}.pepperscore .mixer-volume output{min-width:34px;text-align:right;color:var(--ps-text-secondary,#345642);font-variant-numeric:tabular-nums}
 .pepperscore .instrument-picker-backdrop{position:absolute;inset:0;z-index:120;display:grid;place-items:center;padding:16px;background:var(--ps-backdrop,#17271b66)}
 .pepperscore .instrument-picker-panel{width:min(680px,100%);max-height:min(88%,760px);display:flex;flex-direction:column;overflow:hidden;padding:19px;border:1px solid var(--ps-border,#e2e9e0);border-radius:16px;background:var(--ps-surface,#fff);box-shadow:0 18px 60px var(--ps-shadow-a40,#15251a40)}

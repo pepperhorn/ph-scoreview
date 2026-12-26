@@ -3,7 +3,7 @@ import { referenceLayer } from '../notation/document';
 import { accidentalDisplay, chordSpellingInterval, parseInterval, transposeSpelled } from '../notation/respell';
 import { transposeInterval, type SpellingKey } from '../spelling';
 import { referencePlan, type ScorePitchView } from '../transpose';
-import { compareFraction, fractionValue, parseFraction } from '../playback/fraction';
+import { compareFraction, fractionValue, parseFraction, type Fraction } from '../playback/fraction';
 import { generatedSegments, measureLengths, roadmapSlices } from '../playback/roadmap';
 import { playbackScale, type BaseTimeline, type PerformanceEvent, type PlaybackPosition } from '../playback/timeline';
 import { selectReference } from './profile-reference';
@@ -111,6 +111,8 @@ export function referenceLayers(part: Part, changes: (Change & { reference?: Pit
 type Attack = Pick<PerformanceEvent, 'partId' | 'midi' | 'velocity' | 'startSeconds' | 'soundEndSeconds'> & { noteId?: string; gmSoundfont?: string };
 type Visit = {
   change: Change | undefined;
+  bar: number;
+  beat: Fraction;
   occurrence: number;
   startSeconds: number;
   restart: boolean;
@@ -159,7 +161,7 @@ export function harmonyVisits(changes: Change[], score: Score, timeline: BaseTim
         current = changes.findLast(change => change.bar < measureIndex
           || (change.bar === measureIndex && compareFraction(change.beat, from) < 0));
       }
-      if (!atEntry) visits.push({ change: current, occurrence, startSeconds: points[0].seconds * scale, restart: backward,
+      if (!atEntry) visits.push({ change: current, bar: measureIndex, beat: from, occurrence, startSeconds: points[0].seconds * scale, restart: backward,
         sourceOccurrence: current && performed.get(current) });
     }
     for (const [i, change] of bar.entries()) {
@@ -171,7 +173,7 @@ export function harmonyVisits(changes: Change[], score: Score, timeline: BaseTim
       const onset = !next || compareFraction(change.beat, next.beat) !== 0;
       const sourceOccurrence = onset ? (performed.get(change) ?? -1) + 1 : undefined;
       if (sourceOccurrence !== undefined) performed.set(change, sourceOccurrence);
-      visits.push({ change, occurrence, startSeconds, restart: backward && entry === 0, sourceOccurrence, onset });
+      visits.push({ change, bar: measureIndex, beat: change.beat, occurrence, startSeconds, restart: backward && entry === 0, sourceOccurrence, onset });
     }
     previous = slice;
   }

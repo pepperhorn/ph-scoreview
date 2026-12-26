@@ -8,6 +8,7 @@ import DrawerControls from './DrawerControls';
 import { skinKey, skinStyle, warnInvalidTheme, type PepperScoreSkin } from '../lib/skin';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { backingEvents, backingParts, BASS, cardPlayback, cardVoice, CHORDS, harmonyChanges, profiledReference, referenceLayers, type CardContext, type SoundPart } from '../lib/harmony/backing';
+import { chordTabFor } from '../lib/harmony/chord-tab';
 import { cardResolver } from '../lib/harmony/cards';
 import { rolesFor } from '../lib/part-roles/source';
 import { profileFor } from '../lib/harmony/profiles';
@@ -15,7 +16,7 @@ import type { PartChange, PartMix, PartPlayback, PepperScorePartRoles } from '..
 import { partMix, partPlayback, performanceEvents } from '../lib/part-roles/reader';
 import { useReaderRoles, useRoleSnapshot } from '../lib/part-roles/use-reader-roles';
 import { flushSync } from 'react-dom';
-import { Music2, Hash, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, FileMusic, Focus, FolderOpen, History, Hourglass, Minus, Pause, Play, Plus, RotateCcw, SlidersHorizontal, Square, Settings2, Trash2, Type, VolumeX, X } from 'lucide-react';
+import { Music2, Hash, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eye, EyeOff, FileMusic, Focus, FolderOpen, History, Hourglass, Minus, Pause, Play, Plus, Printer, RotateCcw, SlidersHorizontal, Square, Settings2, Trash2, Type, VolumeX, X } from 'lucide-react';
 import { exampleScore, gmProgramForSoundfont, gmSoundfontLabel, GM_FAMILIES, GM_SOUNDS, instrumentDetails, type GmFamily, type GmSound, type Part, type Score } from '../lib/score';
 import { cancelImports, importMusicXmlText, importScoreFile, parseAbc } from '../lib/import';
 import { portraitBarLimit, renderScore, staffNumbers, type MeasureGeometry, type RenderResult } from '../lib/render';
@@ -637,6 +638,12 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   }, [cardDocument, needsCardTimeline]);
   const report = useMemo(() => cardTimeline && cardTimeline.document === cardDocument
     ? projectCards(cardInput, cardTimeline.timeline, cardTimeline.timeline.initialBpm) : undefined, [cardDocument, cardInput, cardTimeline]);
+  const chordsTrack = face && roles?.tracks.get(CHORDS);
+  const wantsChordsTab = !!(chordsTrack && (chordsTrack.visible || chordsTrack.print));
+  const chordsTab = useMemo(() => wantsChordsTab && report && cardTimeline && face && backingStaff
+    ? chordTabFor(score, cardTimeline.timeline, report, face, backingStaff) : undefined, [wantsChordsTab, report, cardTimeline, face, backingStaff, score]);
+  const screenChords = chordsTrack && chordsTrack.visible ? chordsTab : undefined;
+  const printChords = chordsTrack && chordsTrack.print ? chordsTab : undefined;
   const gaps = report && [...new Set(report.gaps.map(item => item.missingShape.chord))];
   const shapeStatus = gaps?.length ? report?.rejected ? 'Shape bundle rejected for this song.' : `Shape unavailable for ${gaps.join(', ')}` : '';
   const shownMelody = profileStaff ? instrumentView.score.parts.find(part => part.id === profileStaff) : undefined;
@@ -1379,7 +1386,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     const draw = async () => {
       try {
         if (disposed) return;
-        if (projected && score.document) {
+        if (projected && !screenChords && score.document) {
           const parts = visibleScore.parts;
           const mapped = parts.length && staffNumbers(await verovioBaseline(score.document, channelRef.current), displayScore).byPart;
           if (disposed) return;
@@ -1411,7 +1418,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
         // (loading since mount) arrive first, briefly, so those boxes use its metrics rather than a fallback's.
         await musicFontsReady(prefs.notationFont, FONT_WAIT_MS);
         if (disposed) return;
-        const result = await renderScore(canvas, displayScore, prefs.mode, prefs.names, prefs.counts, prefs.subdivisions, prefs.barsPerLine, prefs.chordSymbols, prefs.inferChordSymbols, availableHeight, requested, 0, { gutterFor: (stavePx, staffPitchPx) => metricsFor(stavePx, staffPitchPx).gutter, fitCap: ENDLESS_STAVE_SCALE[deviceClass()], fitFloor: minimumDefaultStaveScale(deviceClass()), font: prefs.notationFont, textFont: prefs.annotationFont, hiddenPartIds: renderHiddenIds, referenceLayers: reference, generation, focusMeasure: anchor?.index, channel: channelRef.current, annotationScale: { names: ANNOTATION_SCALE[prefs.namesSize], chordSymbols: ANNOTATION_SCALE[prefs.chordSymbolsSize], counts: ANNOTATION_SCALE[prefs.countsSize], subdivisions: ANNOTATION_SCALE[prefs.subdivisionsSize] }, tab: { view: prefs.tabView, tuning: prefs.tabTuning, capo: prefs.capo } });
+        const result = await renderScore(canvas, displayScore, prefs.mode, prefs.names, prefs.counts, prefs.subdivisions, prefs.barsPerLine, prefs.chordSymbols, prefs.inferChordSymbols, availableHeight, requested, 0, { gutterFor: (stavePx, staffPitchPx) => metricsFor(stavePx, staffPitchPx).gutter, fitCap: ENDLESS_STAVE_SCALE[deviceClass()], fitFloor: minimumDefaultStaveScale(deviceClass()), font: prefs.notationFont, textFont: prefs.annotationFont, hiddenPartIds: renderHiddenIds, referenceLayers: reference, generation, focusMeasure: anchor?.index, channel: channelRef.current, annotationScale: { names: ANNOTATION_SCALE[prefs.namesSize], chordSymbols: ANNOTATION_SCALE[prefs.chordSymbolsSize], counts: ANNOTATION_SCALE[prefs.countsSize], subdivisions: ANNOTATION_SCALE[prefs.subdivisionsSize] }, tab: { view: prefs.tabView, tuning: prefs.tabTuning, capo: prefs.capo, chords: screenChords } });
         if (disposed || generation !== renderRunRef.current) { result.dispose(); return; }
         renderRef.current = result;
         // Systems drawn later (scrolling, playback) change block sizes: re-page, and let the playhead find new notes.
@@ -1470,7 +1477,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
     const delay = !quiet && !newSource && hasPaintedRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 260 : 0;
     timer = window.setTimeout(() => void draw(), delay);
     return () => { disposed = true; window.clearTimeout(timer); cancelAnimationFrame(frame); };
-  }, [ready, resizeTick, readyRevision, projected, awaitingProjection, chrome.partControls, renderHiddenIds, reference, switchKey, prefs.mode, prefs.notationFont, prefs.annotationFont, prefs.names, prefs.chordSymbols, prefs.inferChordSymbols, prefs.counts, prefs.subdivisions, prefs.namesSize, prefs.chordSymbolsSize, prefs.countsSize, prefs.subdivisionsSize, prefs.barsPerLine, prefs.zoom, prefs.semitones, prefs.keyFlip, scorePitch, prefs.tabView, tabTuningKey, tabInstrumentsKey, explicitTabTuning, prefs.capo]);
+  }, [ready, resizeTick, readyRevision, projected, awaitingProjection, chrome.partControls, renderHiddenIds, reference, screenChords, switchKey, prefs.mode, prefs.notationFont, prefs.annotationFont, prefs.names, prefs.chordSymbols, prefs.inferChordSymbols, prefs.counts, prefs.subdivisions, prefs.namesSize, prefs.chordSymbolsSize, prefs.countsSize, prefs.subdivisionsSize, prefs.barsPerLine, prefs.zoom, prefs.semitones, prefs.keyFlip, scorePitch, prefs.tabView, tabTuningKey, tabInstrumentsKey, explicitTabTuning, prefs.capo]);
 
   /** Each rendered system's top and bottom in the viewport's scroll coordinates (score title included). */
   const systemSpans = (): SystemSpan[] => {
@@ -2272,8 +2279,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
   </div> : null;
   const octaveSelectionInfo = octaveOn && octaveSelection ? { count: octaveSelection.ids.length, partName: score.parts.find(part => part.id === octaveSelection.partId)?.name ?? '',
     outOfRange: octaveSelection.ids.filter(id => instrumentView.outOfRange.includes(id)).length } : null;
-  const pdfRevision = useMemo(() => ({}), [displayScore, prefs, printHiddenIds, printLayers, themeKey]);
-  const pdfSnapshot = (): PdfCapture => ({ score: displayScore, prefs, hiddenPartIds: printHiddenIds, referenceLayers: printLayers, projected, channel: channelRef.current,
+  const pdfRevision = useMemo(() => ({}), [displayScore, prefs, printHiddenIds, printLayers, printChords, themeKey]);
+  const pdfSnapshot = (): PdfCapture => ({ score: displayScore, prefs, hiddenPartIds: printHiddenIds, referenceLayers: printLayers, chordsTab: printChords, projected, channel: channelRef.current,
     pitchColours: skin?.pitchColours && prefs.pitchColours && rootRef.current ? resolvePitchColours(rootRef.current) : undefined });
   const headerElements: Partial<Record<HeaderControlId, React.ReactNode>> = {
     stop: clock ? null : <button className="icon-button stop-button" aria-label="Stop playback" title="Stop playback" onClick={() => { stop(true); if (followEnabled && !followContainer) viewportRef.current?.scrollTo({ top: 0, left: 0, behavior: scrollBehavior() }); }}><Square size={17} fill="currentColor"/></button>,
@@ -2401,7 +2408,8 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
           const part = 'generated' in row ? readerParts.find(p => p.id === id) : row;
           const edits = track?.key ? roles?.session?.edits.get(track.key) : undefined;
           const independent = track?.bound || roles?.practicing || edits?.mute !== undefined;
-          const hidden = hiddenSet.has(id);
+          const cardTrack = id === CHORDS && chordsTrack;
+          const hidden = cardTrack ? !cardTrack.visible : hiddenSet.has(id);
           const volume = track?.gain ?? trackVolumes[id] ?? 100;
           const changeVolume = (gain: number) => {
             if (track?.bound || roles?.practicing || edits?.gain !== undefined) edit(id, { gain });
@@ -2411,12 +2419,17 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
             <img className="mixer-track-icon" src={instrumentDetails(part ? shownInstrument(part) : row.instrument).icon} alt=""/>
             <span className="mixer-track-name">{name}{!independent && hidden && <small>Muted · hidden</small>}
               {track && !track.audible && <small>Sound disabled</small>}</span>
-            {part && !roles?.practicing ? <button className="icon-button mixer-visibility-button"
+            {(cardTrack || part) && !roles?.practicing ? <button className="icon-button mixer-visibility-button"
               aria-label={`${hidden ? 'Show' : 'Hide'} ${name}`} title={`${hidden ? 'Show' : 'Hide'} ${name}`}
-              aria-pressed={!hidden} onClick={() => togglePart(id)} disabled={!track?.bound && !hidden && visibleScore.parts.length <= 1}>
+              aria-pressed={!hidden} onClick={() => cardTrack ? edit(id, { visible: hidden }) : togglePart(id)} disabled={!track?.bound && !hidden && visibleScore.parts.length <= 1}>
               {hidden ? <EyeOff size={17}/> : <Eye size={17}/>}</button> : <span/>}
             {part ? <button className="mixer-voice-button" aria-label={`Voice for ${name}`} onClick={() => openInstrumentPicker(part)}>
-              {soundLabel(soundPart(part))}<ChevronDown size={14}/></button> : <span>{instrumentDetails(row.instrument).label}</span>}
+              {soundLabel(soundPart(part))}<ChevronDown size={14}/></button> : cardTrack ? <div className="mixer-backing-voice">
+              <span>{instrumentDetails(row.instrument).label}</span>
+              {!roles?.practicing && <button type="button" className="icon-button mixer-print-button"
+                aria-label="Print Chords" title="Print Chords" aria-pressed={cardTrack.print} onClick={() => edit(id, { print: !cardTrack.print })}>
+                <Printer size={17}/></button>}
+            </div> : <span>{instrumentDetails(row.instrument).label}</span>}
             <div className="mixer-volume">
               {independent && track && <button type="button" className="mixer-mute" aria-label={`Mute ${name}`}
                 aria-pressed={track.mute} disabled={!track.audible} onClick={() => edit(id, { mute: !track.mute })}>
@@ -2486,7 +2499,7 @@ export default function PepperScore({ musicXml, file, scoreUrl, abc, chrome: pre
             {score.credits?.map((line, i) => <p className="score-credit" key={`${line}-${i}`}>{line}</p>)}
             {hiddenReader.length > 0 && <div className="hidden-staves" aria-label="Hidden staves">{hiddenReader.map(part => <button key={part.id} onClick={() => togglePart(part.id)} title={`Show ${part.name}`} aria-label={`Show ${part.name}`}><img src={instrumentDetails(part.instrument).icon} alt=""/><EyeOff size={15}/><span>{part.name}</span></button>)}</div>}
           </div>}
-          {projected && !visibleScore.parts.length && <p role="status">No visible staves.</p>}
+          {projected && !screenChords && !visibleScore.parts.length && <p role="status">No visible staves.</p>}
           <div className="score-stage">
             <div className="score-staves" ref={canvasRef} onClick={onScoreClick}/>
             {chrome.partControls && <div className="part-controls" style={{ '--part-icon': `${controlMetrics.icon}px`, '--part-font': `${controlMetrics.font}px`, '--part-eye': `${controlMetrics.eye}px`, '--part-control-height': `${controlMetrics.height}px` } as React.CSSProperties}>{visibleScore.parts.map((part, index) => <div key={part.id} className="part-control" style={{ top: `${staffCenters[part.id] ?? 86 + index * ((prefs.names || prefs.counts) ? 125 : 100)}px` }} title={`Instrument and sound for ${part.name}`}><button className="instrument-control" aria-label={`Instrument for ${part.name}`} aria-haspopup="dialog" onClick={() => openInstrumentPicker(part, 'instrument')}><img className="part-icon" src={instrumentDetails(shownInstrument(part)).icon} alt=""/></button><PartName label={part.id === ukuleleStaff ? { name: part.name, switched: 'Ukulele' } : partLabel(part, displaySwitches)}/>{!roles?.practicing && readerParts.length > 1 && <button className={`staff-eye staff-focus ${focusedId === part.id ? 'is-focused' : ''}`} aria-label={focusedId === part.id ? 'Show all staves' : `Focus on ${part.name}`} title={focusedId === part.id ? 'Show all staves' : `Focus on ${part.name}`} aria-pressed={focusedId === part.id} onClick={() => focusPart(part.id)}><Focus size={17}/></button>}{!roles?.practicing && readerParts.length > 4 && <button className="staff-eye" aria-label={`Hide ${part.name}`} title={`Hide ${part.name}`} onClick={() => togglePart(part.id)} disabled={visibleScore.parts.length <= 1}><Eye size={17}/></button>}</div>)}</div>}

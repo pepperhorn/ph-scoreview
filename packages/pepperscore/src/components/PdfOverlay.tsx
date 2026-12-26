@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ExportProgress, ExportRequest } from '../lib/pdf/export';
+import type { ChordsTab } from '../lib/harmony/chord-tab';
 import type { Score } from '../lib/score';
 import type { PitchColourPaint } from '../lib/pitch-colours';
 import { verovioBaseline } from '../lib/verovio-runtime';
@@ -7,18 +8,18 @@ import { annotationLayout, planStaves, staffNumbers } from '../lib/render';
 import { ANNOTATION_SCALE, BARS_PER_LINE_MAX, clampBarsPerLine, type Prefs } from '../lib/prefs';
 
 type Snapshot = Omit<ExportRequest, 'options'>;
-export type PdfCapture = { score: Score; prefs: Prefs; hiddenPartIds: string[]; referenceLayers?: string[]; projected?: boolean; channel: number; pitchColours?: PitchColourPaint };
-async function prepareSnapshot({ score, prefs: saved, hiddenPartIds, referenceLayers, projected, channel, pitchColours }: PdfCapture): Promise<Snapshot | undefined> {
+export type PdfCapture = { score: Score; prefs: Prefs; hiddenPartIds: string[]; referenceLayers?: string[]; chordsTab?: ChordsTab; projected?: boolean; channel: number; pitchColours?: PitchColourPaint };
+async function prepareSnapshot({ score, prefs: saved, hiddenPartIds, referenceLayers, chordsTab, projected, channel, pitchColours }: PdfCapture): Promise<Snapshot | undefined> {
   if (!score.document) throw new Error('This score has no engraving document.');
   const hidden = new Set(hiddenPartIds);
   const printable = projected && score.parts.filter(part => !part.tabOf && !hidden.has(part.id));
-  if (printable && !printable.length) return;
+  if (printable && !printable.length && !chordsTab) return;
   const info = await verovioBaseline(score.document, channel);
-  if (printable) {
+  if (printable && !chordsTab) {
     const { byPart } = staffNumbers(info, score);
     if (!printable.some(part => byPart.has(part.id))) return;
   }
-  const planned = planStaves(info, score, hidden, { view: saved.tabView, tuning: saved.tabTuning, capo: saved.capo });
+  const planned = planStaves(info, score, hidden, { view: saved.tabView, tuning: saved.tabTuning, capo: saved.capo, chords: chordsTab });
   const reference = referenceLayers && { staff: Math.max(...info.staffDefs.map(def => Number(def.n))) + 1, layers: referenceLayers };
   return { score, input: { data: score.document.engravingText, view: { breakEvery: 0, hiddenStaves: planned.hiddenStaves,
     spelling: planned.spelling, reference, chordSymbols: saved.chordSymbols, ...(planned.tabPlan.spec ? { tab: planned.tabPlan.spec } : {}) } },
@@ -82,7 +83,7 @@ export default function PdfOverlay({ paper, onPaper, snapshot, revision, font, v
           { paper, maxBars: bars, font, files, spacingStaff: layout.spacingStaff, annotationRoom: layout.laneHeight, headingMm: metadata.length ? 8 + metadata.length * 4 : 0 }, controller.signal);
         if (controller.signal.aborted) return;
         const reduced = result.lines.filter(line => line.count < bars).length;
-        setFit(`${reduced} ${reduced === 1 ? 'line will' : 'lines will'} have fewer than ${bars} bars on ${paper.toUpperCase()}.${result.shrunk ? ' A tall system is reduced to fit the page.' : ''}`);
+        setFit(`${reduced} ${reduced === 1 ? 'line will' : 'lines will'} have fewer than ${bars} bars on ${paper.toUpperCase()}.${result.shrunk ? ' A system is reduced to fit the page.' : ''}`);
       } catch (failure) {
         if (!controller.signal.aborted) setFit(`Fit check unavailable: ${failure instanceof Error ? failure.message : String(failure)}. You can still Save.`);
       }
